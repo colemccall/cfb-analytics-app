@@ -1,0 +1,32 @@
+{
+ "id": "2026-wk12-v4.28.2",
+ "season": 2026,
+ "week": 12,
+ "kind": "data",
+ "previous": "2026-wk11-v4.28.1",
+ "release": "v4.28.2",
+ "model_fingerprint": "c33356c8e8a040f368eafa577e0fb2eb74de73e59c70509a1fb1b183b387bcb0",
+ "pipeline": {
+  "commit": "4cfaffe4fb24a4baa612f154b2c51626277006f4",
+  "dirty": false
+ },
+ "frozen_at": "2026-11-26T21:41:12+00:00",
+ "source": {
+  "file": "live_2026.json",
+  "generated_at": "2026-11-26T21:08:08+00:00",
+  "sha256": "447e7b5022d9e02dbafac62be7870eb1d846e62cb242fb8f5ac6a7bde3708a7c"
+ },
+ "games": {
+  "completed": 3657,
+  "scheduled": 3775,
+  "after_through_week": 2
+ },
+ "counts": {
+  "teams": 138,
+  "players": 7978
+ },
+ "files": {
+  "teams.json": "3407ba3272a53630b967fce49b3f74977976810905212456d029f1a768a68fa2",
+  "players.json": "f0b5dea1a7b34d384d34f08c972b9a0fd5a9e0d35a4c3574be10c8e8b5d176f1"
+ }
+}

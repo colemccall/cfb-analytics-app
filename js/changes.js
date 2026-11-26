@@ -33,6 +33,45 @@
 
 const CHANGES = [
   {
+    id: "v4.28.2-week-twelve-and-rank-chart",
+    version: "v4.28.2",
+    date: "2026-11-26",
+    title: "Week 12 added, and a team's page charts its ranking week by week beside its rating",
+    summary: `Two owner requests. Week 12 (November 18 to 21) is in: 71 of 71 FBS-involved games scored, 3,657 of 3,775 games now complete, 7,978 players rated (101 new). Boise State lost 22-20 at home to San Diego State and fell from 8th to 14th on earned. Texas Tech rose from 12th to 7th, Indiana (lost at Washington) fell from 10th to 13th, and UCLA (lost at Michigan) left the top 5. A team's week-by-week panel now has a Ranking chart under the Team rating chart: the site's rank after each week, number one at the top. Nothing about how a number is computed changed.`,
+    motivation: `The owner: "lets add week 12 data", and then: "on the teams page, add the ranking over time, in addition to the team rating over time".`,
+    did: [
+      { what: "Week 12 staged, checked and merged (scripts/01b_refresh_in_season.py, scripts/validate_week_ingest.py), then 09, 17, 17b, 12 --cards, 12 --game-logs and 21, offline",
+        why: `10 requests. The gate passed 14 of 15 checks with 0 failures; the one warning is Idaho's conference, known. The wrong-week check added in v4.27.3 found 0 of 3,767 games out of their week. Merged twice: games.json and stats.json identical (sha256 cd780f7e..., af6af4e0...). The inputs were copied aside first in _snapshots/v4.28.1-pre-week12/ with hashes.`,
+        cost: "About 21 minutes of recompute." },
+      { what: "A ranking chart on the team page (js/ui.js rankChart; js/menuWeekly.js)",
+        why: `The rank plotted is the one the weekly table shows: the earned order, or power before a team has an earned number (rk_earned / rk_power, already in weekly_teams_{season}.json). Number one is at the top, each dot is labelled #N with the week's record in its tooltip, and the axis spans only the ranks the team held (at least 10 places), so 14th to 8th reads as a move. The legend says how many teams are ranked, taken from the weekly file. It uses trendChart's classes, so no colour is set in code and a theme switch needs no hook.`,
+        cost: "The week-by-week panel is one chart taller." },
+    ],
+    tried: [
+      { what: "Draw rank on the rating chart's axis, as a second line", result: "Ratings run 0-99 upward and ranks 1-138 downward; one axis would mislabel one of them.", verdict: "rejected" },
+      { what: "A fixed 1 to 138 axis", result: "A top-25 team's whole season would sit in the top sixth of the chart and look flat.", verdict: "rejected" },
+      { what: "Fetch week 13 too", result: "Week 13 is the holiday weekend and mostly unplayed; only two midweek MAC games are final.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Games complete, 2026", before: "3,486 of 3,726, through week 11", after: "3,657 of 3,775, through week 12" },
+      { label: "Players rated", before: "7,877", after: "7,978; 101 newly rated; mean move 0.93 over those rated before" },
+      { label: "Earned order (the site's rank), top 6", before: "Utah, Miami, Georgia, UCLA, Texas", after: "Utah 11-0 (16.6), Georgia 10-1 (15.7), Miami 10-1 (15.1), Texas 9-2 (13.7), Notre Dame 10-1 (13.7), Alabama 9-2 (12.9)" },
+      { label: "Earned rank moves", before: "-", after: "Boise State 8th to 14th, Texas Tech 12th to 7th, Wake Forest 13th to 10th, Indiana 10th to 13th, LSU 26th to 31st, Oklahoma 28th to 22nd" },
+      { label: "How much the order moved, week 11 to 12 (Spearman, 138 teams)", before: "-", after: "earned 0.982, power 0.988, headline 0.996; teams moving 10+ places: 28, 23 and 4" },
+      { label: "Ingest validation, week 12", before: "-", after: "15 checks: 14 pass, 1 warning (Idaho), 0 fail; 71 of 71 scored; player rows for 70; unlinked box-score entries 2.82% (week 11: 2.81%)" },
+    ],
+    gates: [
+      { check: "pytest tests -q (pipeline)", result: "672 passed, 3 failed: the two known, and test_the_sums_are_what_stats_season_reports, because the API's season totals already hold two week-13 MAC games (Nov 25) that the week-12 box scores do not. Not edited: it clears when week 13 is merged" },
+      { check: "validate_snapshot_invariance.py --season 2026 --weeks 3 6 12 --placebo-week 6; validate_ratings.py --season 2025", result: "(a) 0 rows not cut at their week; (b) 0 of 7,364 earned ratings moved with later stats scrambled or advanced stats dealt; 2025 unchanged (QB 85+ 37, 90+ 7)" },
+      { check: "node --check js/*.js; contrast-check; UI smoke; a11y on the team page", result: "passes; every floor green; smoke 81 of 81 (the team check now requires the ranking chart, one dot per week and #N labels); audit of the team page 0 findings in both modes at both widths" },
+    ],
+    unfixed: `**Four MAC teams' season-total inputs carry one game past week 12** (Eastern Michigan, Kent State, Western Michigan, Miami (OH), from their November 25 games). The API's season endpoints cannot be asked for an earlier date; the live file flags it (games_after_through_week 2). It clears when week 13 is merged.
+      **Unlinked box-score entries stay near 2.8%:** the rosters lag slightly; a re-harvest would cost about 400 requests.
+      **The rank chart shows one order** (the site's rank); the rating's own rank is in the table beside it.`,
+    methods: ["weekly-progression", "earned-ranking"],
+    files: ["js/ui.js", "js/menuWeekly.js", "tools/ui-smoke/smoke.mjs", "data/ (2026)"],
+  },
+  {
     id: "v4.28.1-zero-season-is-the-bottom",
     version: "v4.28.1",
     date: "2026-11-20",
