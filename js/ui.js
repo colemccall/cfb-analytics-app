@@ -336,6 +336,48 @@ function trendChart(points, { label = "", labels = false } = {}) {
   </div>`;
 }
 
+// ── Rank chart — one season's rank by week ──────────────────────────────────
+// points: [{ week, rank, tip }] in week order; rank 1 is best and sits at the TOP (the axis is inverted), null breaks the line.
+// The axis spans the ranks the team actually held, padded and at least 10 places tall, so a team that moved from 14th to 8th
+// shows the move instead of a flat line across 1-138. Same classes and structure as trendChart (lines SVG, labels and dots
+// HTML), so no colour is set here and a theme switch needs no hook. `of` is the number of ranked teams, for the label.
+function rankChart(points, { label = "", of = null } = {}) {
+  const pts = (points || []).filter(p => p.week != null);
+  const ranks = pts.map(p => p.rank).filter(v => v != null);
+  if (!pts.length || !ranks.length) return "";
+  const span = Math.max(...ranks) - Math.min(...ranks);
+  const step = span <= 12 ? 2 : span <= 30 ? 5 : span <= 60 ? 10 : 25;
+  let top = Math.max(1, Math.floor((Math.min(...ranks) - 1) / step) * step);
+  let bot = Math.ceil((Math.max(...ranks) + 1) / step) * step;
+  if (bot - top < 10) bot = top + 10;
+  if (of != null) bot = Math.min(bot, Math.max(of, top + 10));
+  const w0 = pts[0].week, w1 = pts[pts.length - 1].week;
+  const x = w => (w1 === w0 ? 50 : ((w - w0) / (w1 - w0)) * 100);
+  const y = r => ((r - top) / (bot - top)) * 100;
+  const ticks = [top];
+  for (let t = Math.ceil((top + 1) / step) * step; t <= bot; t += step) ticks.push(t);
+  const runs = [];
+  let cur = [];
+  for (const p of pts) {
+    if (p.rank == null) { if (cur.length) runs.push(cur); cur = []; } else cur.push(`${x(p.week).toFixed(2)},${y(p.rank).toFixed(2)}`);
+  }
+  if (cur.length) runs.push(cur);
+  const shown = pts.filter(p => p.rank != null);
+  return `<div class="m-tl m-tl--rank" role="img" aria-label="${_esc(label)}">
+    <div class="m-tl-y">${ticks.map(t => `<span style="top:${y(t).toFixed(2)}%">#${t}</span>`).join("")}</div>
+    <div class="m-tl-plot">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${ticks.map(t => `<line class="m-tl-grid" x1="0" x2="100" y1="${y(t).toFixed(2)}" y2="${y(t).toFixed(2)}"/>`).join("")}
+        ${runs.filter(r => r.length > 1).map(r => `<polyline class="m-tl-line" points="${r.join(" ")}"/>`).join("")}
+      </svg>
+      ${shown.map(p => `<span class="m-tl-dot" style="left:${x(p.week).toFixed(2)}%;top:${y(p.rank).toFixed(2)}%" title="${_esc(p.tip || "")}"></span>`).join("")}
+      ${shown.map(p => `<span class="m-tl-val" style="left:${x(p.week).toFixed(2)}%;top:${y(p.rank).toFixed(2)}%">#${p.rank}</span>`).join("")}
+    </div>
+    <div class="m-tl-x">${pts.map(p => `<span style="left:${x(p.week).toFixed(2)}%">W${p.week}</span>`).join("")}</div>
+    <div class="m-tl-legend"><span><i class="m-tl-key m-tl-key--dot"></i>Rank after the week${of ? ` (of ${of})` : ""}</span></div>
+  </div>`;
+}
+
 // ── States: loading / empty / error ─────────────────────────────────────────
 // Skeletons are shaped like the content they replace. Spinners never.
 function skeletonRows(n = 5) {

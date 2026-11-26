@@ -1171,6 +1171,11 @@ check("menu: a team page shows its week-by-week panel with a chart, a table and 
   assert(rows === WEEKLY.weeks, `the weekly table has ${rows} rows, expected ${WEEKLY.weeks}`);
   assert(await page.locator("#m-weekly .m-tl-dot").count() >= WEEKLY.weeks - 1, "the chart is missing rating dots");
   assert(await page.locator("#m-weekly .m-tl-grade").count() >= WEEKLY.weeks - 2, "the chart is missing game-grade markers");
+  // the ranking over time sits beside the rating over time (v4.28.2): one rank dot per week, labelled #N, axis in ranks
+  assert(await page.locator("#m-weekly .m-tl--rank").count() === 1, "no ranking chart on the team page");
+  assert(await page.locator("#m-weekly .m-tl--rank .m-tl-dot").count() === WEEKLY.weeks, "the ranking chart does not have one dot per week");
+  const rankLabels = await page.locator("#m-weekly .m-tl--rank .m-tl-val").allInnerTexts();
+  assert(rankLabels.length && rankLabels.every(t => /^#\d+$/.test(t.trim())), `rank labels are not #N: ${rankLabels.slice(0, 3)}`);
   const text = await page.locator("#m-weekly").innerText();
   assert(!/\bundefined\b|\bNaN\b|\bnull\b/.test(text), "the weekly panel shows undefined, NaN or null");
   assert(/offensive-line unit is not in these numbers/i.test(text), "the panel does not say the line unit is left out");

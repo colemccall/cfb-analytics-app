@@ -70,8 +70,8 @@ function menuWeeklyUnitsHtml(rows) {
 
 // The weekly section for a team: the summary, a chart with the rating on it, a table of the weeks and the units matrix. `rows` are the
 // team's weekly rows (week, w, l, head, power, earned, rk_head, rk_power, rk_earned, gid, grade, off, def, roster, stats, results, groups);
-// `sched` is its schedule. The rank shown is the earned order's (power's before a team has an earned number); the rating's rank sits beside it.
-function menuWeeklyTeamHtml(team, rows, sched) {
+// `sched` is its schedule; `ranked` the number of teams in the weekly file (the rank chart's "of"). The rank shown is the earned order's (power's before a team has an earned number); the rating's rank sits beside it.
+function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
   const points = rows.map(r => ({
     week: r.week, value: r.head, grade: r.grade ?? null,
@@ -91,8 +91,15 @@ function menuWeeklyTeamHtml(team, rows, sched) {
   const first = rows[0], last = rows[rows.length - 1];
   const siteRank = r => (r.earned != null ? r.rk_earned : r.rk_power);   // the earned order, power before a team has an earned number
   const rankMove = first && last && first !== last ? `<span>Rank #${siteRank(first)} → #${siteRank(last)}</span>` : "";
+  const rankPoints = rows.map(r => ({
+    week: r.week, rank: siteRank(r) ?? null,
+    tip: `Week ${r.week}: rank #${siteRank(r)}${r.earned != null ? " (earned order)" : " (power, before an earned number)"}, ${r.w}-${r.l}; rating #${r.rk_head}`,
+  }));
   return `${menuWeekSummary(rows.map(r => ({ week: r.week, value: r.head })), rankMove)}
+    <h4 class="m-h4">Team rating</h4>
     ${trendChart(points, { label: `${team.school} rating after each week of ${MENU.season}`, labels: true })}
+    <h4 class="m-h4">Ranking</h4>
+    ${rankChart(rankPoints, { label: `${team.school} rank after each week of ${MENU.season}`, of: ranked })}
     ${best && worst && best !== worst ? `<div class="m-facts"><span>Best game: W${best.week}, grade ${Math.round(best.grade)}</span><span>Weakest game: W${worst.week}, grade ${Math.round(worst.grade)}</span></div>` : ""}
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th>REC</th><th title="The team rating after that week's games">RATING</th>
       <th title="Change from the week before">CHANGE</th><th title="The site's rank that week: the earned order (power before a team has an earned number)">RANK</th><th class="m-wk-power" title="Rank by the team rating among all FBS teams that week">RATING #</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
@@ -110,7 +117,7 @@ async function menuFillWeeklyTeam(el, team, d) {
     if (!wk) { el.innerHTML = `${head}<p class="m-empty">${dataFailed(`weekly_teams_${MENU.season}.json`) ? "The weekly file did not load. Use Retry." : "No week-by-week file for this season."}</p>`; return; }
     const rows = wk.teams[String(team.id)]?.weeks || [];
     if (!rows.length) { el.innerHTML = `${head}<p class="m-empty">No rating for this team after any completed week: a team needs a roster or stats reading to be rated.</p>`; return; }
-    el.innerHTML = head + menuWeeklyTeamHtml(team, rows, d.schedules[String(team.id)]);
+    el.innerHTML = head + menuWeeklyTeamHtml(team, rows, d.schedules[String(team.id)], Object.keys(wk.teams || {}).length || null);
   } catch (e) {
     if (el.isConnected) el.innerHTML = `${head}<p class="m-empty" role="alert">The weekly view did not draw: ${_esc(e && e.message ? e.message : e)}.</p>`;
   }
