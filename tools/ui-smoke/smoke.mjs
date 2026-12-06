@@ -1464,8 +1464,13 @@ check("menu: the Transfer Portal searches players and schools", async ctx => {
 
 check(`menu: The Season lists the games still to play and the biggest changes since last year; a played season has the changes and no games to circle`, async ctx => {
   const page = await openMenuIn(ctx, "#/season", CURRENT);
-  await waitCount(page, ".m-row--circle", 11);
-  assert(await page.locator("button.m-row--circle").count() === 25, "not 25 games to circle");
+  // The list is the best 25 of the games left, so its length is what the schedule still holds: 25 all autumn, 1 (Army-Navy) after
+  // the conference championships, 0 once the season is played.
+  const sched = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", `schedules_${CURRENT}.json`), "utf8"));
+  const left = new Set(Object.values(sched).flat().filter(g => g.result == null && g.opp_is_fbs).map(g => g.game_id)).size;
+  await waitCount(page, "button.m-row--moves", 16);
+  const listed = await page.locator("button.m-row--circle").count();
+  assert(listed === Math.min(25, left), `${listed} games to circle, ${left} left on the schedule`);
   const quality = (await page.locator("button.m-row--circle .m-num").allInnerTexts()).map(Number);
   assert(quality.every((q, i) => i === 0 || q <= quality[i - 1]), `games not best first: ${quality}`);
   assert(await page.locator("button.m-row--moves").count() === 16, "not eight gains and eight falls");
