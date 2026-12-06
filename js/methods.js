@@ -1491,6 +1491,7 @@ power        = rating part + results part                              (points p
     changelog: [
       { version: "v4.27", change: "No change to power. Rankings now opens on the earned order and offers power one chip over." },
       { version: "v4.23", change: "Rankings gains a method button (games only, rating + games, rating) and a week selector; script 10 publishes power_blend for a season in progress." },
+      { version: "v4.28.3", change: "The live scripts tell script 10 the season is being played (--in-progress), so the live list stays on games alone after the conference championships. No number changed." },
       { version: "v4.22", change: "A season being played ranks on its games alone: the rating part is 0 for every team. Finished seasons unchanged." },
       { version: "v4.14", change: "Postseason games listed apart in the per-game table, shown and not counted." },
       { version: "v4.12", change: "Added: power from the rating plus a results rating, used by Rankings, the ticker, the hub and the playoff picture." },

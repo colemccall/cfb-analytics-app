@@ -33,6 +33,83 @@
 
 const CHANGES = [
   {
+    id: "v4.28.3-weeks-thirteen-fourteen",
+    version: "v4.28.3",
+    date: "2026-12-06",
+    title: "Weeks 13 and 14 added, conference championships included; what a changed result would do, measured",
+    summary: `Rivalry week (69 of 69 FBS-involved games) and the conference championships (10 of 10) are in. 3,791 of 3,812 games are complete and 8,065 players are rated. Army-Navy is the only FBS game left. Utah is 13-0 and first, Georgia beat Texas and stays second, and Wake Forest beat Miami and rose from 10th to 5th. Boise State won both games, over Colorado State and then San Diego State in the title game, and went from 14th to 15th on earned. The owner also asked what a different result would have done to a ranking. That was measured and not built: had Boise State won the week 12 game it lost 22-20, it would be 11th.`,
+    motivation: `The owner: "lets add the last two weeks of data", and to explore "how does my ranking/strength rating change based on results? for example, if boise state had beaten SDSU insead of lost at home 20-22, where would they be? alternatively, had memphis and western michigan finished our their season stronger".`,
+    did: [
+      { what: "Weeks 13 and 14 staged, checked and merged, then 09, 17, 17b, 12 --cards, 12 --game-logs and 21, offline",
+        why: `12 requests. The gate ran before and after the merge: 22 checks, 21 pass, 1 warning (Idaho's conference, known), 0 fail. Seven championship games were not on file until the merge added them; after it, all 10 have player rows and team box scores. Merged twice: games.json and stats.json identical (sha256 083a1ebc..., e62287b6...).`,
+        cost: "About 37 minutes, 29 of them the recompute." },
+      { what: "scripts/explore_what_if.py: flip any result and solve the earned order again",
+        why: `The earned order is one linear solve over 774 games, so a changed result is solved exactly, not estimated. Unchanged, it reproduces the live file to rounding (0.005) on earned, power and the team rating.`,
+        cost: "A read-only script. Nothing on the site reads it." },
+    ],
+    tried: [
+      { what: "Show the what-if on the team rating too", result: "A flipped game has no box score, so only the results reading can move. It goes by points, and 22-20 for 20-22 is 4 of them: 78.05 to 78.17, 43rd either way.", verdict: "rejected" },
+      { what: "Build the what-if page now", result: "It is a new screen, so the design is agreed first (docs/IDEAS.md). A prototype solves it in JavaScript from power_games_2026.json in 31 ms, within 0.005 of the published numbers, so it needs no new data file.", verdict: "deferred" },
+    ],
+    measured: [
+      { label: "Games complete, 2026", before: "3,657 of 3,775, through week 12", after: "3,791 of 3,812, through week 14" },
+      { label: "Players rated", before: "7,978", after: "8,065; 87 new, none lost; mean move 0.86. The largest (Kyri Shoels, 37.5 to 75.2) are players going from one game to two, who are then rated on their own play (v4.27)" },
+      { label: "Earned order, top 10", before: "Utah, Georgia, Miami, Texas, Notre Dame, Alabama, Texas Tech, UCLA, Tennessee, Wake Forest", after: "Utah, Georgia, Notre Dame, Miami, Wake Forest, Texas, Tennessee, Texas Tech, Indiana, BYU" },
+      { label: "Earned rank moves", before: "-", after: "Alabama 6th to 11th, UCLA 8th to 17th, Oregon 12th to 20th, Memphis 32nd to 50th, Auburn 35th to 25th" },
+      { label: "How much the order moved, week 12 to 14 (Spearman, 138 teams)", before: "-", after: "earned 0.984, power 0.988, headline 0.993; teams moving 10+ places: 29, 16 and 10" },
+      { label: "What if: Boise State beats San Diego State 22-20 in week 12", before: "15th (9.67)", after: "11th (11.46)" },
+      { label: "What if: Memphis beats Navy and Temple, and Western Michigan beats Miami (OH) (all lost by 4)", before: "15th (9.67)", after: "12th (10.25). Control, 500 draws of three close late games among teams Boise State never played: mean move 0.04 against 0.58" },
+      { label: "What if: all four of those games", before: "15th (9.67)", after: "9th (12.04)" },
+      { label: "What if: Boise State beats Oregon 34-27 in week 1", before: "15th (9.67)", after: "8th (12.59); with San Diego State as well, 3rd (14.38)" },
+    ],
+    gates: [
+      { check: "pytest tests -q (pipeline)", result: "674 passed, 2 failed, both known and not edited: recruiting-basis rows, and the weekly file against the live one (largest team gap 1.16, the line unit the weekly run leaves out; the limit is 1.0). The week 12 season-totals failure cleared, as expected" },
+      { check: "validate_snapshot_invariance.py --season 2026 --weeks 6 14 --placebo-week 6; validate_ratings.py --season 2025", result: "0 rows not cut at their week; 0 of 7,364 earned ratings moved with later stats scrambled or advanced stats dealt; 2025 unchanged (QB 85+ 37, 90+ 7)" },
+      { check: "node --check js/*.js; registry, prose, doc, theme and contrast checks; UI smoke", result: "all pass; smoke 80 of 81. The one failure expected exactly 25 games still to play, and one is left. The page is right; the check is corrected in a separate commit to count what the schedule has" },
+    ],
+    unfixed: `**A flipped result leaves the rest of the season as it was.** A different week 12 could have changed who played for the conference title; the what-if does not simulate that.
+      **2026 is still the live season.** After Army-Navy on December 12 the normal chain can rate it as finished; that is its own step.
+      **Bowls and the playoff are not in any of this:** the refresh asks for regular-season games only.`,
+    methods: ["weekly-progression", "earned-ranking"],
+    files: ["scripts/explore_what_if.py", "data/ (2026)"],
+  },
+  {
+    id: "v4.28.3-live-run-declares-itself",
+    version: "v4.28.3",
+    date: "2026-12-06",
+    origin: "claude-initiative",
+    title: "The live list keeps one method through championship week",
+    summary: `Script 10 decided whether a season was still being played by counting unplayed FBS games, and needed at least 5. After the conference championships one is left, so it would have called 2026 finished. The To date list's power would then have gained a team-rating part between weeks 13 and 14 while the page said it uses the games alone, and the rating-plus-games list would have been empty. The live scripts now tell script 10 the season is being played.`,
+    motivation: `Found while checking what merging week 14 would switch, before the recompute ran.`,
+    initiative: {
+      what: "An --in-progress flag on script 10, passed by the live script and by the weekly replay of a season with no postseason played.",
+      why: "Without it, adding the data the owner asked for would have put a wrong explanation and an empty list on Rankings.",
+      how: {
+        steps: ["Add --in-progress to script 10; when it is absent the schedule decides, as before", "Pass it from script 17, and from 17b when no postseason game has been scored", "Add a test that both scripts pass it"],
+        files: ["scripts/10_compute_team_ratings.py", "scripts/17_live_season.py", "scripts/17b_weekly_progression.py", "tests/test_schedule_adjust.py"],
+      },
+      evidence: "After the run every one of 138 teams has a rating part of 0 and a rating-plus-games number at week 14, as at week 13. Earned never uses the rating part. Finished seasons do not get the flag.",
+      reverse: "Revert the three scripts and the test, then rerun 17, 17b, 12 --season 2026 --cards and 21.",
+      questions: ["After Army-Navy, should 2026 move to the finished-season method straight away, or stay on the live method until the playoff ends?"],
+    },
+    did: [
+      { what: "--in-progress on script 10, passed by 17 and 17b", why: "Script 06 already took the same flag, so the player half of the live run never depended on the schedule. Now neither half does.", cost: "One more argument." },
+    ],
+    tried: [
+      { what: "Lower the minimum from 5 games to 1", result: "It would change week 15 of the 2024 and 2025 replays, which the playoff marker test reads, and 2026 would still switch a week later.", verdict: "rejected" },
+      { what: "Let it switch and reword the page", result: "Power would jump between two weeks of one list because the method changed, not the games.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "FBS games left after the merge", before: "the rule needs 5", after: "1 (Army-Navy)" },
+    ],
+    gates: [
+      { check: "pytest tests/test_schedule_adjust.py", result: "29 passed, one of them new" },
+    ],
+    unfixed: "**When 2026 becomes a finished season is now a decision,** not something the schedule triggers.",
+    methods: ["power-rating", "weekly-progression"],
+    files: ["scripts/10_compute_team_ratings.py", "scripts/17_live_season.py", "scripts/17b_weekly_progression.py", "tests/test_schedule_adjust.py"],
+  },
+  {
     id: "v4.28.2-week-twelve-and-rank-chart",
     version: "v4.28.2",
     date: "2026-11-26",
