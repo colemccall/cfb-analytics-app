@@ -865,6 +865,31 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 }
 .m-row.is-selected .m-readbadge { color: var(--m-on-hot); border-color: var(--m-on-hot); }
 
+/* ── What If (v4.30): the game list, the window's three steps, and the rankings window inside it ── */
+.m-split--wi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.m-rowhead.m-row--wi, .m-row--wi { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 6.2rem 5rem; align-items: center; gap: 0.6rem; }
+.m-row--wi.is-changed:not(.is-selected), .m-ptable--wi tr.is-changed td { background: color-mix(in srgb, var(--m-hot) 16%, transparent); }
+.m-wi-how { margin-bottom: 0.8rem; }
+.m-wi-how ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 1.8rem; margin: 0 0 0.4rem; padding-left: 1.3rem; }
+.m-wi-aside { display: grid; gap: 1rem; }
+.m-ovl-panel--wi { width: min(760px, calc(100% - 2rem)); }
+.m-ovl-panel--wi .m-ovl-opts { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.m-wi-steps { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0.7rem; padding: 0; list-style: none; color: var(--m-muted); font-size: var(--fs-sm); }
+.m-wi-steps .is-here { color: var(--m-text); font-weight: 700; box-shadow: 0 2px 0 var(--m-hot); }
+.m-wi-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0.6rem 0; }
+.m-wi-side { display: grid; grid-template-columns: auto minmax(0, 1fr) 5.5rem; align-items: center; gap: 0.5rem; font-weight: 700; }
+.m-wi-side .m-input { width: 100%; min-width: 0; text-align: center; font-size: 1.4rem; }
+.m-wi-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 0.5rem; margin-bottom: 0.7rem; }
+.m-wi-tile { display: grid; gap: 0.15rem; padding: 0.5rem 0.7rem; background: var(--m-bg-0); border-top: 3px solid var(--m-hot); }
+.m-wi-tile > b { font-family: var(--font-display); font-size: 1.5rem; }
+.m-wi-window { padding: 0.6rem; background: var(--m-bg-0); border: 2px solid var(--m-panel-edge); }
+.m-wi-scroll { position: relative; max-height: 19rem; overflow: auto; }
+.m-ptable--wi td:nth-child(2) { max-width: none; white-space: normal; }
+.m-wi-window td:not(:nth-child(2)) { white-space: nowrap; }
+#m-wi-team { max-width: 22rem; }
+.m-wi-scroll th { position: sticky; top: 0; background: var(--m-bg-0); }
+.m-wi-same { color: var(--m-muted); }
+
 @media (max-width: 900px) {
   .m-bd-credit { top: 0.75rem; bottom: auto; max-width: 42vw; }   /* v4.26: the prompt bar is full here; the top row beside the season stepper is free */
   .m-header { padding: 0.5rem 1rem 0.2rem; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0; }
@@ -963,3 +988,4 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; }
   .m-bd-credit[hidden] { display: none; }
 }
+@media (max-width: 900px) { .m-split--wi, .m-wi-how ol, .m-wi-edit { grid-template-columns: minmax(0, 1fr); } }

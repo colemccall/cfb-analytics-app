@@ -33,6 +33,43 @@
 
 const CHANGES = [
   {
+    id: "v4.30-what-if",
+    version: "v4.30",
+    date: "2026-12-06",
+    title: "What If: change a game's score and see the rankings that would follow",
+    summary: `A new page, Season › What If. Click any game, change the score, review the change and confirm it, and the rankings are worked out again inside the window. Scenarios can hold any number of games, and games still to be played can be given a score. Nothing about the real rankings changes.`,
+    motivation: `The owner: "for any given game, you can click on a game, change the score/result, then 'simulate' what happens as a result. there should be a popup thta shows the changes before confirming them, then another window amybe inside the window that shows the newly projected rankings to date".`,
+    did: [
+      { what: "The page and its three-step window (js/menuWhatIf.js)",
+        why: "Change the score, review, new rankings. A change is applied only on Confirm or Add another game; Cancel, Back or a click outside drops it.",
+        cost: "One more script (about 350 lines) and a block of CSS from existing tokens." },
+      { what: "The earned order solved in the browser",
+        why: `The order is one linear solve, so a changed score is solved exactly, not estimated. The matrix depends on which games were played and not on their scores, so it is inverted once and each scenario is one multiplication. That is what lets every game show the rank it would lead to.`,
+        cost: "The solve now exists in Python and in JavaScript. The page compares itself with the published numbers each time it opens and turns itself off above 0.02 points, and a smoke check holds all 11 seasons to 0.01." },
+      { what: "Who they needed: the five results elsewhere that would have helped a team most",
+        why: "From the design logged with the owner's first what-if request (docs/IDEAS.md): a team's rank also rests on what its opponents did.", cost: "About 760 scenarios each time the page is drawn, 0.1 seconds." },
+    ],
+    tried: [
+      { what: "Solve the system again for every scenario", result: "31 ms each, so about 24 seconds to rank 760 flipped games. With the inverse kept, about 0.1 seconds.", verdict: "rejected" },
+      { what: "Count which teams are in power conferences from the published numbers", result: "2016 and 2020 came out 0.03 and 0.02 off for every team. The share is now read from the two published values instead, and both match.", verdict: "replaced" },
+      { what: "Move the team ratings too", result: "A changed score has no box score, so only part of a rating could move.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Browser order against the published one, largest difference", before: "-", after: "0.000 points in each of the 11 seasons, 2016-2026" },
+      { label: "Boise State beats San Diego State 22-20 in week 12", before: "21st", after: "14th, the same as scripts/explore_what_if.py; San Diego State 96th to 108th; 27 of 138 teams change places" },
+    ],
+    gates: [
+      { check: "UI smoke", result: "84 of 84, one new: the full What If flow, its match with the published order, and no sideways scroll on a phone" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; pytest (pipeline)", result: "all site checks pass; 678 passed, 2 failed, both known and not edited" },
+    ],
+    unfixed: `**The rest of the season is not replayed.** A changed week 12 does not change who plays for a title.
+      **A conference championship still to be played counts as one game here, not 1.5,** until it has a score. None is left in 2026.
+      **A scenario cannot be saved or shared by link.**
+      **2026's bowls still need the postseason refresh** (docs/IDEAS.md).`,
+    methods: ["earned-ranking"],
+    files: ["js/menuWhatIf.js", "js/menuChrome.js", "js/menuScreensLeague.js", "js/guide.js", "css/menu.css", "menu.html", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.29-earned-power-gap-postseason",
     version: "v4.29",
     date: "2026-12-06",

@@ -319,6 +319,29 @@ const GUIDE = [
   },
 
   {
+    id: "page-whatif",
+    group: "pages",
+    title: "What If: change a result and see the rankings move",
+    summary: `Season › What If asks what the rankings would be had a game gone differently. Pick a team, click one of its games, change the score and confirm.
+      The whole ranking is worked out again and shown in the window.`,
+    panels: [
+      { name: "Games", what: "The team's games. IF FLIPPED is where the team would rank if that game alone went the other way." },
+      { name: "Your scenario", what: "Every game you have changed, with an Undo for each, and the team's rank before and after." },
+      { name: "Who they needed", what: "The five results in other teams' games that would have helped most had they gone the other way. Click one to try it." },
+    ],
+    controls: [
+      { name: "Click a game", what: "Opens the window on its score. Type a new score, or Swap the result, then Simulate." },
+      { name: "Review", what: "Lists every change before anything is applied. Confirm works out the rankings, Add another game keeps the change and goes back, Cancel drops it." },
+      { name: "New rankings", what: "The teams involved with their old and new places, and a window with the new top 25." },
+      { name: "Reset", what: "Puts every game back to what happened. Reloading the page does the same." },
+    ],
+    tips: ["A game still to be played can be given a score too.", "Change the year to rerun a past season, bowls and playoff included (2016 on)."],
+    methods: ["earned-ranking"],
+    limits: `Only the rankings move. Team and player ratings do not, because a changed score has no box score behind it. Every other game stays as it was played, so a
+      different conference-title matchup or playoff field is not simulated. It says what the ranking would be, not how likely the result was.`,
+  },
+
+  {
     id: "page-home",
     group: "pages",
     page: "#/home",

@@ -90,9 +90,9 @@ const MENU_TEAM_ROUTES = new Set(MENU_TEAM_PAGES.flatMap(p => p[2]));
 const MENU_SECTIONS = [
   { id: "home", label: "Home", to: "#/home", screens: ["home"] },
   { id: "myteam", label: "My Team", screens: [] },
-  { id: "season", label: "Season", to: "#/rankings", screens: ["rankings", "standings", "season", "playoff", "compare"],
+  { id: "season", label: "Season", to: "#/rankings", screens: ["rankings", "standings", "season", "playoff", "compare", "whatif"],
     pages: [["Rankings", "#/rankings", ["rankings"]], ["Standings", "#/standings", ["standings"]], ["The Season", "#/season", ["season"]],
-            ["Playoff", "#/playoff", ["playoff"]], ["Compare", "#/compare", ["compare"]]] },
+            ["Playoff", "#/playoff", ["playoff"]], ["Compare", "#/compare", ["compare"]], ["What If", "#/whatif", ["whatif"]]] },
   { id: "teams", label: "Teams", to: "#/team-select", screens: ["team-select"] },
   { id: "players", label: "Players", to: "#/players", screens: ["players", "player", "scatter"],
     pages: [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] },
@@ -268,7 +268,7 @@ menuChrome.openMenu = function () {
       <h2 class="m-ovl-title">MENU</h2>
       <div class="m-ovl-cols">
         <div>${teamCol}</div>
-        <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "Home")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/season", "The Season")}${item("#/playoff", "Playoff Picture")}${item("#/compare", "Compare ratings")}${item("#/team-select", "All Teams")}</div>
+        <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "Home")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/season", "The Season")}${item("#/playoff", "Playoff Picture")}${item("#/compare", "Compare ratings")}${item("#/whatif", "What If")}${item("#/team-select", "All Teams")}</div>
         <div><h3 class="m-ovl-h">PLAYERS · RECRUITING</h3>${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
         <div><h3 class="m-ovl-h">ABOUT</h3>${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}</div>
       </div>

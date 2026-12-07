@@ -1415,9 +1415,10 @@ a team with no FBS game has no number, not a zero`,
       { label: "A level for every conference (ridge 25), v4.29", basis: "scripts/validate_earned_conference.py", status: "rejected", note: "Texas at 10-3 rises to 3rd and LSU at 7-5 to 24th; 3.4 places off the committee in 2026 against 2.2 for the single gap. The owner chose the gap." },
       { label: "A head-to-head tie-break", basis: "the later-game test above", status: "rejected", note: "No predictive signal to justify it (-2.34, p = 0.21). Not built; the owner may want it as a presentation rule regardless." },
     ],
-    changelog: [{ version: "v4.29", change: "A measured power-conference gap; title, bowl and playoff games count 1.5 times; shown from week 8." },
+    changelog: [{ version: "v4.30", change: "No change to the number. What If solves the same order in the browser with changed scores; it turns itself off if it stops matching the published one." },
+      { version: "v4.29", change: "A measured power-conference gap; title, bowl and playoff games count 1.5 times; shown from week 8." },
       { version: "v4.27", change: "Added: the earned order, the default on Rankings, beside power. No rating moved." }],
-    source: "utils/results_rating.py (earned_ratings, EARNED_CAP, EARNED_BONUS) · scripts/10_compute_team_ratings.py (attach_power) · scripts/17_live_season.py · scripts/17b_weekly_progression.py · scripts/12_export_frontend_json.py · js/menuWeekly.js · js/menuScreensLeague.js (menuEarnedPanel) · scripts/validate_earned_ranking.py · tests/test_earned_ranking.py",
+    source: "utils/results_rating.py (earned_ratings, EARNED_CAP, EARNED_BONUS) · scripts/10_compute_team_ratings.py (attach_power) · scripts/17_live_season.py · scripts/17b_weekly_progression.py · scripts/12_export_frontend_json.py · js/menuWeekly.js · js/menuScreensLeague.js (menuEarnedPanel) · js/menuWhatIf.js (the same solve in the browser) · scripts/validate_earned_ranking.py · tests/test_earned_ranking.py",
   },
 
   {

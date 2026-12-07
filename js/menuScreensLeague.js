@@ -247,7 +247,8 @@ menuRouter.register("rankings", {
       : d.live && !hasLive ? `This is the preseason order. The games rank teams from week ${CONFIG.RANKINGS_FIRST_WEEK} on: fewer is too small a sample.`
       : isProjectedSeason(MENU.season) ? "Preseason has no results yet, so power is the projection alone." : "Final for a played season.";
     return `<div class="m-facts m-viewbar">${chip(href("top", ctx.method, ctx.week), "Top 25", ctx.view === "top")}${chip(href("all", ctx.method, ctx.week), `All FBS · ${ranked.length}`, ctx.view === "all")}
-        <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/compare/earned/${ctx.list === "weeks" ? "pre" : ctx.list}">Compare the readings →</button></div>
+        <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/compare/earned/${ctx.list === "weeks" ? "pre" : ctx.list}">Compare the readings →</button>
+        ${earned ? '<button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/whatif">What if? Change a result →</button>' : ""}</div>
       <div class="m-facts m-viewbar" role="group" aria-label="Rank by"><span class="m-viewlabel">RANK BY</span>${methods.map(([id, label, what]) => chip(href(ctx.view, id, ctx.week), label, ctx.method === id, what)).join("")}</div>
       ${weekChips ? `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>` : ""}
     <div class="m-split m-split--roster">

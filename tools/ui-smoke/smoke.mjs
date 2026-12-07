@@ -610,7 +610,7 @@ check("menu: each of the seven sections lists its own pages, and the page you ar
   const go = async (hash, ready) => { await page.evaluate(h => { location.hash = h; }, hash); await waitCount(page, ready, 1); await page.waitForTimeout(150); };
   const cases = [
     ["#/home", ".m-hp", "HOME", "", ""],
-    ["#/standings", ".m-row--stand", "SEASON", "RANKINGS|STANDINGS|THE SEASON|PLAYOFF|COMPARE", "STANDINGS"],
+    ["#/standings", ".m-row--stand", "SEASON", "RANKINGS|STANDINGS|THE SEASON|PLAYOFF|COMPARE|WHAT IF", "STANDINGS"],
     ["#/team/68/roster", ".m-row", "MY TEAM", "OVERVIEW|ROSTER|DEPTH CHART|RATINGS|SCHEDULE|RECRUITING|TRANSFERS|HISTORY", "ROSTER"],
     ["#/team/68/ratings", ".m-bar", "MY TEAM", "OVERVIEW|ROSTER|DEPTH CHART|RATINGS|SCHEDULE|RECRUITING|TRANSFERS|HISTORY", "RATINGS"],
     ["#/team/70/depth", ".m-drow", "TEAMS", "ALL TEAMS|OVERVIEW|ROSTER|DEPTH CHART|RATINGS|SCHEDULE|RECRUITING|TRANSFERS|HISTORY", "DEPTH CHART"],
@@ -1302,6 +1302,44 @@ check("menu: a finished season's earned panel counts the bowls, and its playoff 
   const seeds = await openMenuIn(ctx, "#/playoff/12", PLAYED);
   await waitCount(seeds, "button.m-row--seed", 12);
   assert((await seeds.locator("button.m-row--seed .m-pname").first().innerText()).includes(top("earned_pre")), "the bracket is not seeded on the order before the bowls");
+  return page;
+});
+
+check("menu: What If changes a game, reviews it, shows the new rankings inside the window, and leaves the real ones alone", async ctx => {
+  const page = await openMenuIn(ctx, "#/whatif", CURRENT);
+  await waitCount(page, "#m-wi-games button.m-row--wi", 8);
+  // The browser's solve against the published numbers, every season it covers: the page must not drift from the pipeline.
+  const gaps = await page.evaluate(async () => {
+    const out = {}, season = MENU.season;
+    for (let s = WHATIF.first; s <= CONFIG.CURRENT_SEASON; s++) out[s] = whatIfModel(await menuTeams(s), await fetchPowerGames(s)).gap;
+    MENU.season = season;
+    return out;
+  });
+  assert(Object.values(gaps).every(g => g <= 0.011), `the browser's order differs from the published one: ${JSON.stringify(gaps)}`);
+  const first = page.locator("#m-wi-games button.m-row--wi", { hasText: /#\d+/ }).first();
+  const flipped = (await first.locator(".m-num").last().innerText()).trim();
+  await first.click();
+  assert(await page.locator('[data-act="review"]').getAttribute("aria-disabled") === "true", "Simulate is on before anything changed");
+  await page.locator("[data-score]").first().fill("7");
+  await page.locator("[data-score]").last().fill("7");
+  assert(/tie/.test(await page.locator("#m-wi-say").innerText()), "a tie is not refused");
+  await page.locator('[data-act="close"]').click();
+  assert(/No changes yet/.test(await page.locator("#m-wi-scenario").innerText()), "Cancel kept a change");
+  await first.click();
+  await page.locator('[data-act="swap"]').click();
+  await page.locator('[data-act="review"]').click();
+  assert(await page.locator(".m-ovl-panel--wi .m-ptable--wi tbody tr").count() === 1, "the review does not list the one change");
+  assert(/No changes yet/.test(await page.locator("#m-wi-scenario").innerText()), "a change was applied before Confirm");
+  await page.locator('[data-act="confirm"]').click();
+  assert(await page.locator(".m-wi-window tbody tr").count() === 25, "the rankings window does not list 25 teams");
+  assert((await page.locator(".m-wi-tile b").first().innerText()).endsWith(flipped), "the new rank is not the one the list promised");
+  await page.locator('[data-act="close"]').click();
+  assert(/→/.test(await page.locator("#m-wi-scenario").innerText()), "the scenario is not kept after Done");
+  await page.locator("#m-wi-scenario [data-reset]").click();
+  assert(/No changes yet/.test(await page.locator("#m-wi-scenario").innerText()), "Reset left a change");
+  const phone = await openMenu(ctx, "#/whatif", { width: 375, height: 740 });
+  await waitCount(phone, "#m-wi-games button.m-row--wi", 8);
+  assert(await noHorizontalScroll(phone), "What If scrolls sideways on a phone");
   return page;
 });
 

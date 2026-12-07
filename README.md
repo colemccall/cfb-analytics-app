@@ -98,7 +98,7 @@ python -m http.server 8000
 4. js/leagueData.js, js/dataTable.js
 5. the registries and their renderers — methods, changes, guide, findings (+ *Page.js)
 6. js/menuInput.js, menuFocus.js, menuChrome.js, menuBackdrop.js, menuRouter.js   — the frame
-7. js/menuScreens*.js, menuCard.js, menuWeekly.js, menuGame.js, menuStorylines.js, menuHome.js — the screens
+7. js/menuScreens*.js, menuCard.js, menuWeekly.js, menuGame.js, menuWhatIf.js, menuStorylines.js, menuHome.js — the screens
 ```
 
 `config.js` must load first — everything else depends on `CONFIG`. A file may use anything defined above it.
