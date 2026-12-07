@@ -1343,6 +1343,59 @@ check("menu: What If changes a game, reviews it, shows the new rankings inside t
   return page;
 });
 
+check("menu: a What If scenario survives a reload, saves, opens from its link on the new rankings, and hints at a different title game", async ctx => {
+  const page = await openMenuIn(ctx, "#/whatif", CURRENT);
+  await waitCount(page, "#m-wi-games button.m-row--wi", 8);
+  // The hint rule must reproduce the real title pairings, or it has nothing to say about other ones.
+  const rule = await page.evaluate(async () => {
+    const out = { leagues: 0, wrong: [], hints: 0 }, season = MENU.season;
+    for (let s = 2024; s <= CONFIG.CURRENT_SEASON; s++) {
+      MENU.season = s;
+      const d = await menuTeams(s), m = whatIfModel(d, await fetchPowerGames(s));
+      for (const t of m.games.filter(g => g.title)) {
+        const league = menuTeamById(d, t.h).conference, real = [t.h, t.a];
+        if (league === "Sun Belt") continue;
+        const games = m.games.filter(g => g.conf && !g.title && !g.post && g.hs != null && g.week <= t.week && menuTeamById(d, g.h).conference === league);
+        const { sure, pool } = whatIfPlaces(games, new Map());
+        out.leagues++;
+        if (![...sure].every(id => real.includes(id)) || !real.every(id => sure.has(id) || pool.has(id))) out.wrong.push(`${s} ${league}`);
+        for (const g of games) if (whatIfTitleHints(d, m, whatIfFlip(new Map(), g)).length) out.hints++;
+      }
+    }
+    MENU.season = season;
+    return out;
+  });
+  assert(rule.leagues >= 25 && !rule.wrong.length && rule.hints > 20, `title pairings by league record: ${JSON.stringify(rule)}`);
+  await page.locator("#m-wi-games button.m-row--wi", { hasText: /#\d+/ }).first().click();
+  await page.locator('[data-act="swap"]').click();
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="confirm"]').click();
+  await page.locator('[data-act="close"]').click();
+  const rank = await page.locator("#m-wi-scenario p b").first().innerText();
+  await page.reload();
+  await waitCount(page, "#m-wi-scenario [data-undo]", 1);
+  assert(await page.locator("#m-wi-scenario p b").first().innerText() === rank, "a reload lost or changed the scenario");
+  await page.locator("#m-wi-name").fill("Smoke <b>test</b>");
+  await page.locator("[data-save]").click();
+  assert((await page.locator("[data-load]").first().innerText()).toLowerCase() === "smoke <b>test</b>", "the saved name is not shown as typed");
+  const hash = await page.evaluate(() => location.hash);
+  await page.locator("#m-wi-scenario [data-reset]").click();
+  await page.locator("[data-load]").first().click();
+  await waitCount(page, "#m-wi-scenario [data-undo]", 1);
+  // The shared link, opened by somebody looking at another season.
+  const other = await openMenuIn(ctx, `${hash}~w1-999998-999999_1-0/show`, PLAYED);
+  await waitCount(other, ".m-wi-window tbody tr", 25);
+  assert(/1 game in that link/.test(await other.evaluate(() => document.querySelector("#m-toast")?.textContent || document.body.textContent)), "an unknown game in a link is not reported");
+  await other.locator('[data-act="close"]').click();
+  assert(await other.locator("#m-wi-scenario p b").first().innerText() === rank, "the link does not give the same scenario");
+  await other.evaluate(() => menuRouter.stepSeason(1));
+  await other.waitForFunction(y => location.hash.includes(`/${y}`), CURRENT - 1, { timeout: 15000 });
+  assert(/No changes yet/.test(await other.locator("#m-wi-scenario").innerText()), "changing the year kept the link's season or games");
+  await page.locator("[data-delete]").first().click();
+  assert(await page.locator("[data-load]").count() === 0, "Delete left the saved scenario");
+  return page;
+});
+
 check("menu: the Games tab and the flipped Rankings do not scroll sideways at 1280px or on a phone", async ctx => {
   assert(WEEKLY && WEEKLY.pid, "no weekly files on disk to check against");
   let last = null;

@@ -887,6 +887,11 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-ptable--wi td:nth-child(2) { max-width: none; white-space: normal; }
 .m-wi-window td:not(:nth-child(2)) { white-space: nowrap; }
 #m-wi-team { max-width: 22rem; }
+.m-wi-hint { margin: 0.6rem 0; padding: 0.5rem 0.7rem; background: var(--m-bg-0); border-left: 4px solid var(--m-hot); font-size: var(--fs-sm); }
+.m-wi-hint p { margin: 0 0 0.2rem; }
+.m-wi-hint small { color: var(--m-muted); font-size: var(--fs-sm); }
+.m-wi-save { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; margin-top: 0.6rem; }
+.m-wi-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin-bottom: 0.4rem; }
 .m-wi-scroll th { position: sticky; top: 0; background: var(--m-bg-0); }
 .m-wi-same { color: var(--m-muted); }
 

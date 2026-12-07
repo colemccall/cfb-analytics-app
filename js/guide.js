@@ -333,12 +333,15 @@ const GUIDE = [
       { name: "Click a game", what: "Opens the window on its score. Type a new score, or Swap the result, then Simulate." },
       { name: "Review", what: "Lists every change before anything is applied. Confirm works out the rankings, Add another game keeps the change and goes back, Cancel drops it." },
       { name: "New rankings", what: "The teams involved with their old and new places, and a window with the new top 25." },
-      { name: "Reset", what: "Puts every game back to what happened. Reloading the page does the same." },
+      { name: "Save", what: "Keeps the scenario in this browser under the name in the box. Saved scenarios lists them, each with a link and a Delete." },
+      { name: "Copy link", what: "Copies an address that opens the same scenario on its new rankings, for anyone. The page's own address holds the scenario too, so a reload keeps it." },
+      { name: "Title-game hint", what: "Says when a change would have put a different team in a conference championship, or left teams level for a place." },
+      { name: "Reset", what: "Puts every game back to what happened." },
     ],
     tips: ["A game still to be played can be given a score too.", "Change the year to rerun a past season, bowls and playoff included (2016 on)."],
     methods: ["earned-ranking"],
-    limits: `Only the rankings move. Team and player ratings do not, because a changed score has no box score behind it. Every other game stays as it was played, so a
-      different conference-title matchup or playoff field is not simulated. It says what the ranking would be, not how likely the result was.`,
+    limits: `Only the rankings move. Team and player ratings do not, because a changed score has no box score behind it. Every other game stays as it was played, title games
+      included. The title-game hint goes by league records from 2024 on, does not work out tiebreakers, and leaves out the Sun Belt, whose divisions it does not know. It says what the ranking would be, not how likely the result was.`,
   },
 
   {

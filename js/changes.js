@@ -33,6 +33,38 @@
 
 const CHANGES = [
   {
+    id: "v4.30.1-what-if-save-share",
+    version: "v4.30.1",
+    date: "2026-12-06",
+    title: "What If: save a scenario, share it by link, and see who else would have played for the title",
+    summary: `A What If scenario can be saved in the browser and shared with a link that opens on its new rankings. A hint says when a change would have put a different team in a conference championship: had Boise State beaten San Diego State in week 12, Texas State would have played for the Pac-12 title instead of San Diego State. The season is still not replayed, and only the rankings move.`,
+    motivation: `The owner: "no need to replay the rest of the season or recalc player or team ratings, just a move the rankings (and maybe hint when someone else makes a conference championship) is perfec.t lets add the scenario saver and shareable links".`,
+    did: [
+      { what: "The scenario lives in the page's address", why: "One text form (game, home score, away score) serves the address, the shared link and the saved list, so a reload keeps a scenario and nothing needs a server. A game in a link that no longer fits, or whose changed score is now the real one, is dropped and the page says how many.", cost: "Long scenarios make long links: about 17 characters a game." },
+      { what: "Saved scenarios (localStorage, up to 50)", why: "Named, opened, linked and deleted on the page.", cost: "They stay in one browser; the link is how they travel." },
+      { what: "The title-game hint", why: "A league's two best records in league games play for its title. The hint compares that with and without the changes, and where teams end level it says tiebreakers would decide.", cost: "It stays quiet before 2024 and for the Sun Belt, where divisions decided it." },
+      { what: "power_games_{season}.json marks league games (conf)", why: "Two members of a league can meet outside its standings: Boise State at Colorado State in week 13 of 2026 did not count. The flag is the API's own, read from the harvest's cache (0 requests).", cost: "About 30 KB a season." },
+    ],
+    tried: [
+      { what: "Treat every game between two members as a league game", result: "Wrong for five Pac-12 and Mountain West games in week 13 of 2026 and for four others in 2024 and 2025.", verdict: "rejected" },
+      { what: "Use the rule back to 2016", result: "It misses pairings in 2016, 2018, 2019 and 2021 to 2023, when division winners met (Purdue in 2022, Iowa in 2023).", verdict: "rejected" },
+      { what: "Work out each league's tiebreakers", result: "Every league has its own list, and some end in outside rankings or a draw. Saying the teams are level is true without them.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Real title pairings the league-record rule allows, 2024-2026 without the Sun Belt", before: "-", after: "25 of 25" },
+      { label: "Boise State beats San Diego State, week 12", before: "Boise State against San Diego State for the Pac-12 title", after: "Boise State against Texas State" },
+    ],
+    gates: [
+      { check: "UI smoke", result: "85 of 85, one new: reload, save, link, an unknown game in a link, changing the year, delete, and the title rule" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; pytest (pipeline)", result: "all site checks pass; 678 passed, 2 failed, both known and not edited" },
+    ],
+    unfixed: `**The Standings page still counts title games, and games like Boise State at Colorado State in week 13, in conference records.** It does not read the new mark.
+      **A link holds the scenario, not its name.**
+      **2026's bowls still need the postseason refresh** (docs/IDEAS.md).`,
+    methods: ["earned-ranking"],
+    files: ["js/menuWhatIf.js", "js/guide.js", "css/menu.css", "scripts/12_export_frontend_json.py", "data/power_games_*.json", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.30-what-if",
     version: "v4.30",
     date: "2026-12-06",
