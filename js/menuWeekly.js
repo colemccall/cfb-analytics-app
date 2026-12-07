@@ -73,25 +73,28 @@ function menuWeeklyUnitsHtml(rows) {
 // `sched` is its schedule; `ranked` the number of teams in the weekly file (the rank chart's "of"). The rank shown is the earned order's (power's before a team has an earned number); the rating's rank sits beside it.
 function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
+  // The site's rank after a week: the earned order, power before a team has an earned number, and none before the first ranked week.
+  const siteRank = r => (r.week < CONFIG.RANKINGS_FIRST_WEEK ? null : r.earned != null ? r.rk_earned : r.rk_power);
+  const rankText = r => (siteRank(r) == null ? "—" : `#${siteRank(r)}`);
   const points = rows.map(r => ({
     week: r.week, value: r.head, grade: r.grade ?? null,
-    tip: `Week ${r.week}: rating ${r.head == null ? "none" : Math.round(r.head)} (rating #${r.rk_head}), rank #${r.earned != null ? r.rk_earned : r.rk_power}${r.gid != null ? `; ${menuWeekGameText(byGame.get(r.gid))}, game grade ${Math.round(r.grade)}` : "; no game"}`,
+    tip: `Week ${r.week}: rating ${r.head == null ? "none" : Math.round(r.head)} (rating #${r.rk_head}), rank ${rankText(r)}${r.gid != null ? `; ${menuWeekGameText(byGame.get(r.gid))}, game grade ${Math.round(r.grade)}` : "; no game"}`,
   }));
   const body = rows.map((r, i) => {
     const g = r.gid != null ? byGame.get(r.gid) : null;
     const prev = i ? rows[i - 1] : null;
     return `<tr><td>W${r.week}</td><td>${r.w}-${r.l}</td><td>${menuWeekPill(r.head, `Rating after week ${r.week}`)}</td>
       <td>${prev ? menuWeekChange(r.head, prev.head, `Change from week ${prev.week}`) : '<span class="trio-na">—</span>'}</td>
-      <td>#${r.earned != null ? r.rk_earned : r.rk_power}</td><td class="m-wk-power">#${r.rk_head}</td><td class="m-wk-game">${_esc(r.gid != null ? menuWeekGameText(g) : "Bye")}</td>
+      <td>${rankText(r)}</td><td class="m-wk-power">#${r.rk_head}</td><td class="m-wk-game">${_esc(r.gid != null ? menuWeekGameText(g) : "Bye")}</td>
       <td>${r.grade != null ? menuWeekPill(r.grade, `Game grade, week ${r.week}`) : '<span class="trio-na">—</span>'}</td></tr>`;
   }).join("");
   const graded = rows.filter(r => r.grade != null);
   const best = graded.length ? graded.reduce((a, b) => (b.grade > a.grade ? b : a)) : null;
   const worst = graded.length ? graded.reduce((a, b) => (b.grade < a.grade ? b : a)) : null;
-  const first = rows[0], last = rows[rows.length - 1];
-  const siteRank = r => (r.earned != null ? r.rk_earned : r.rk_power);   // the earned order, power before a team has an earned number
+  const ranked8 = rows.filter(r => siteRank(r) != null);
+  const first = ranked8[0], last = ranked8[ranked8.length - 1];
   const rankMove = first && last && first !== last ? `<span>Rank #${siteRank(first)} → #${siteRank(last)}</span>` : "";
-  const rankPoints = rows.map(r => ({
+  const rankPoints = ranked8.map(r => ({
     week: r.week, rank: siteRank(r) ?? null,
     tip: `Week ${r.week}: rank #${siteRank(r)}${r.earned != null ? " (earned order)" : " (power, before an earned number)"}, ${r.w}-${r.l}; rating #${r.rk_head}`,
   }));
@@ -99,10 +102,10 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
     <h4 class="m-h4">Team rating</h4>
     ${trendChart(points, { label: `${team.school} rating after each week of ${MENU.season}`, labels: true })}
     <h4 class="m-h4">Ranking</h4>
-    ${rankChart(rankPoints, { label: `${team.school} rank after each week of ${MENU.season}`, of: ranked })}
+    ${rankPoints.length ? rankChart(rankPoints, { label: `${team.school} rank after each week of ${MENU.season}`, of: ranked }) : `<p class="m-note">Rankings start after week ${CONFIG.RANKINGS_FIRST_WEEK}.</p>`}
     ${best && worst && best !== worst ? `<div class="m-facts"><span>Best game: W${best.week}, grade ${Math.round(best.grade)}</span><span>Weakest game: W${worst.week}, grade ${Math.round(worst.grade)}</span></div>` : ""}
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th>REC</th><th title="The team rating after that week's games">RATING</th>
-      <th title="Change from the week before">CHANGE</th><th title="The site's rank that week: the earned order (power before a team has an earned number)">RANK</th><th class="m-wk-power" title="Rank by the team rating among all FBS teams that week">RATING #</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
+      <th title="Change from the week before">CHANGE</th><th title="The site's rank that week, from week ${CONFIG.RANKINGS_FIRST_WEEK} on: the earned order (power before a team has an earned number)">RANK</th><th class="m-wk-power" title="Rank by the team rating among all FBS teams that week">RATING #</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
       <tbody>${body}</tbody></table></div>
     ${menuWeeklyUnitsHtml(rows)}
     <p class="m-note">Rating is the team rating (roster, stats and results) as it stood after that week, built from the games through it and nothing later. Grade is that one game as a team: its margin (capped at 28, the home edge taken off) plus the opponent's strength that week (every FCS opponent is one pooled team, so a win over one grades low), on the same scale. The offensive-line unit is not in these numbers, so the latest week can differ from the team's current rating by up to about one point.</p>`;
@@ -245,7 +248,7 @@ async function menuFillGames(el, p, team, pid, pg) {
 // The ways to rank, in the order the chips show them: [id, label, what it is]. The first is the default. A season being played offers all four; a
 // played season has the games-only version only inside its power (rating part plus results part), so it offers earned, power and the rating. A
 // list with no results yet (a preseason list) has no earned number, so it does not offer it.
-const MENU_RANK_EARNED = ["earned", "Earned", "What the team has done: wins and losses first. Each game is worth 12 for a win or minus 12 for a loss, plus the margin up to 7, against the opponents it played, in points per game above an average team."];
+const MENU_RANK_EARNED = ["earned", "Earned", "What the team has done: wins and losses first. Each game is worth 12 for a win or minus 12 for a loss, plus the margin up to 7, against the opponents it played, in points per game above an average team. Conference championships, bowls and the playoff count one and a half times, and power-conference teams carry the gap their results have shown over everyone else."];
 const MENU_RANK_LIVE = [
   MENU_RANK_EARNED,
   ["games", "Games only", "Power from the results alone: margin (capped at 28) and win or loss against the opponents played, in points per game above an average team."],
@@ -268,7 +271,7 @@ function menuRankMethod(list, id) { const ms = menuRankMethods(list); return (ms
 // the file does not have).
 function menuRankWeek(param, wk, latest) {
   const n = /^w(\d+)$/.test(param || "") ? parseInt(param.slice(1)) : null;
-  return n != null && wk && wk.weeks.includes(n) && n !== latest ? n : null;
+  return n != null && n >= CONFIG.RANKINGS_FIRST_WEEK && wk && wk.weeks.includes(n) && n !== latest ? n : null;
 }
 
 // Every team's numbers as they stood after `week` of the season being played: Map(team_id -> { head, games, blend, earned }). A null week
@@ -302,7 +305,7 @@ function menuRankOrder(snap, method) {
 function menuRankPrev(d, wk, week, method) {
   const latest = d.live ? d.live.through_week : null;
   const prevWeek = (week ?? latest) - 1;
-  if (!wk || !(prevWeek >= 1) || !wk.weeks.includes(prevWeek)) return null;
+  if (!wk || !(prevWeek >= CONFIG.RANKINGS_FIRST_WEEK) || !wk.weeks.includes(prevWeek)) return null;
   return new Map(menuRankOrder(menuRankSnapshot(d, wk, prevWeek), method).map((id, i) => [id, i + 1]));
 }
 

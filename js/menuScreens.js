@@ -41,16 +41,31 @@ function menuTeamOvr(t, d) {
   return lv?.overall_rating ?? t.overall_rating ?? null;
 }
 
+// False while a season being played has not reached CONFIG.RANKINGS_FIRST_WEEK: its games do not rank anybody yet, so every rank is the
+// preseason one. True for every other season.
+function menuRankingsOpen(d) {
+  return !d.live || d.live.through_week >= CONFIG.RANKINGS_FIRST_WEEK;
+}
+
+// What the playoff picture picks and seeds by: the site's rank before the bowls and the playoff, because a field cannot be chosen with the
+// results of its own bracket. The same number as menuTeamRankValue until a postseason game has been played.
+function menuTeamSeedValue(t, d) {
+  if (!menuRankingsOpen(d)) return menuTeamRankValue(t, d);
+  return d.liveById[t.id]?.earned_pre ?? t.earned_pre ?? menuTeamRankValue(t, d);
+}
+
 // The number teams are RANKED by, everywhere a rank is shown: the earned order (v4.27), wins and losses counted first, in points per game
 // above an average team. A season with no results yet has no earned number, so it falls back to power, which for a projected season
 // is quality alone. To date when the season is being played, else the season's own.
 function menuTeamRankValue(t, d) {
+  if (!menuRankingsOpen(d)) return t.power_rating ?? null;
   const lv = d.liveById[t.id];
   return lv?.earned_rating ?? t.earned_rating ?? lv?.power_rating ?? t.live_power_rating ?? t.power_rating ?? null;
 }
 
 // True when the list a screen is showing is in the earned order (false for a season with no results, which ranks on power).
 function menuRanksByEarned(d) {
+  if (!menuRankingsOpen(d)) return false;
   return d.teams.some(t => (d.liveById[t.id]?.earned_rating ?? t.earned_rating) != null);
 }
 

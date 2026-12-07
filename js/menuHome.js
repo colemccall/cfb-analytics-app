@@ -127,7 +127,7 @@ menuRouter.register("home", {
     const playoff = menuHomePanel("Playoff picture · 12 teams", field.slice(0, 8).map(f => `
       <button class="m-row m-row--mini" type="button" data-nav data-nav-group="hp-po" data-to="${menuTeamPath(f.team.id)}">
         <span class="m-rank">${f.seed}</span><span class="m-pname">${teamMark(f.team, "m-row-mark")} ${_esc(f.team.school)}${f.why ? ` <span class="m-tag m-tag--c">${_esc(f.why.toUpperCase())}</span>` : ""}</span>
-        <span class="m-num">${menuPowerText(menuTeamRankValue(f.team, d))}</span></button>`).join(""), ["Full bracket", "#/playoff"]);
+        <span class="m-num">${menuPowerText(menuTeamSeedValue(f.team, d))}</span></button>`).join(""), ["Full bracket", "#/playoff"]);
     const movers = d.live ? [...d.live.teams].filter(t => t.change != null).sort((a, b) => b.change - a.change) : [];
     const moverRow = t => {
       const team = d.teams.find(x => x.id === t.team_id);

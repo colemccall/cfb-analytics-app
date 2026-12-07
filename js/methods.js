@@ -1362,14 +1362,19 @@ EDGE    = sum(game score x opponent multiplier) / sqrt(games)   then the frozen 
     summary: `Power says how good a team is, and it rewards margin, so in 2026 through week 10 it had two-loss Alabama first, ahead of the Georgia
       team that beat it, and three-loss LSU seventh. The owner's objection was not that power predicts badly: it was that a ranking should not read
       that way. Earned is a second number beside power that answers a different question, what the team has done. Every game is worth 12 for a win or minus 12
-      for a loss, plus the margin up to 7, and all games are solved at once against the opponents played. Nothing about a team's players or last season goes in.
+      for a loss, plus the margin up to 7, and all games are solved at once against the opponents played. Since v4.29 a conference championship, bowl or playoff game counts as one and a half
+      games, and power-conference teams carry the gap their results have shown over the rest. Nothing about a team's players or last season goes in.
       Rankings opens on it. Power, the games-only method and the rating are one chip away, and no rating changed.`,
     inputs: [
-      { name: "Games", source: "data/raw/games.json, regular season, both teams FBS (bowls and the playoff are listed on the team's panel and not counted)", coverage: "2008-2026; 2026 through week 12" },
+      { name: "Games", source: "data/raw/games.json, regular season, bowls and playoff, both teams FBS", coverage: "2008-2026; 2026 through week 14" },
     ],
     formula: `value(game)  = clip(margin, +-7) + 12 if won, - 12 if lost            (from the team's side; a tie is 0)
 earned       = ridge solution over all teams and games at once, with a home edge        (lambda = 2)
              = utils/results_rating.power_components with every rating part 0, cap 7, bonus 12
+weight(game) = 1.5 for a conference championship, bowl or playoff game, else 1
+power gap    = one more unknown: power-conference teams against the rest   (lambda = 75), centred so an average team is 0
+earned_pre   = the same without the bowls and the playoff: what the playoff picture seeds by
+shown        = from week 8 of a season being played
 a team with no FBS game has no number, not a zero`,
     reality: `The solve is power's own solve with different constants and no rating part, in every season, finished or not. Script 10 writes earned_rating beside power_rating; script 17 carries it to the live file and script 17b to each replayed week; script 12 exports it and each game's earned_value for the panel. A preseason list has no results, so it does not offer the chip. The panel shows every game's value and where the opponent stands in this same order.`,
     why: `A ranking is read as a verdict on what a team has done, and a number that predicts the next game well is not that verdict. Changing power to fit the verdict would have cost it accuracy and hidden the disagreement, so the two are published side by side. The constants are a judgement about what the order should reward, and they are labelled as that: see limits.`,
@@ -1382,6 +1387,7 @@ a team with no FBS game has no number, not a zero`,
       { label: "The committee's 12 in each order's top 12 (a reference, never an input)", value: "2024 and 2025: power 8 and 8, earned 10 and 9" },
       { label: "Does the loss column predict later games beyond points? Margin on the power gap, home and the loss difference", value: "each extra loss is worth +1.83 points after week 8 and +1.54 after week 10 (shuffled -0.01, sd 0.16): at equal power, the team with more losses did better afterwards, so power already counts a loss for more than it predicts" },
       { label: "A team ranked above one that beat it, top 25: the later error of the winner minus the loser's", value: "after week 8, 43 pairs, -0.86 (s.e. 1.66, sign-flip placebo p = 0.61); after week 10, 62 pairs, -2.34 (s.e. 1.76, p = 0.21). No sign the head-to-head winner was underrated; too few pairs to rule out a small effect" },
+      { label: "v4.29: the power gap and the 1.5 weight", value: "later games after week 10, 70.70% to 70.80%; the national champion first in 12 of 12 final orders, 2014-2025, against 6 of 12 (scripts/validate_earned_big_games.py)" },
       { label: "Reproduction", value: "python scripts/validate_earned_ranking.py prints every number above and the 108-setting sweep" },
     ],
     limits: `**The two constants were searched for an answer.** The owner set four conditions on 2026 through week 10: Alabama outside the top 5, LSU outside the top 15, Liberty and New Mexico outside the top 15. 43 of 108 settings of cap and bonus meet them, every one with a cap of 7 or lower, and cap 7, bonus 12 has the lowest average miss among the settings near the best hit rate. So its fit to 2026 is evidence of nothing. What can be read is the backtest above and how the order behaves in other seasons.
@@ -1394,7 +1400,7 @@ a team with no FBS game has no number, not a zero`,
 
       **Teams from outside the big conferences rise a little** (2.3 in the top 15 a season against 1.6), because a margin that counts less gives a strong schedule less room to show itself.
 
-      **Only regular-season games between two FBS teams count,** as with power, so a finished season's order leaves out its bowls and playoff.`,
+      **The gap and the 1.5 (v4.29) are judgements too.** They were set for the owner's view of Boise State in 2026 and of what a title game is worth. All power conferences share one gap, so the SEC and the ACC are treated alike. The numbers above that compare earned with power are from v4.27, before both.`,
     alternatives: [
       { label: "Change power's own constants to these", basis: "the same backtest", status: "rejected", note: "Winners 72.0% to 69.3% after week 10 and 46 teams moved 10 or more places. A separate number gives the order the owner wanted and costs power nothing." },
       { label: "Win bonus 14, cap 28", basis: "the sweep", status: "rejected", note: "71.5% after week 10; Alabama 3rd and LSU 9th: does not meet the conditions." },
@@ -1406,9 +1412,11 @@ a team with no FBS game has no number, not a zero`,
       { label: "A conference term in the earned solve (ridge 8), v4.27.4", basis: "scripts/validate_earned_variants.py", status: "experiment", note: "Winners after week 10, 2016-2025: 71.01% against 70.70%. 2026 through week 11: Boise State 8th to 15th, Texas Tech 12th to 10th, Wake Forest 13th to 12th, Indiana 10th to 11th, and the SEC back up (LSU 26th to 18th, Florida 22nd to 16th, Ole Miss 25th to 17th). The SEC went 28-2 against other FBS conferences and the Pac-12 9-16; without the term every team is shrunk toward average, which under-credits a schedule in the first and over-credits one in the second. The owner decides: it moves the ranking toward the owner's view of Boise State and away from the owner's view of the SEC." },
       { label: "Margin cap 14 in the earned order (with or without the conference term), v4.27.4", basis: "same", status: "experiment", note: "The best backtest of the variants: 71.64% (mean miss 13.51; 13.47 with the term). Boise State 9th (16th with the term); LSU 17th (12th with the term), which breaks the v4.27 condition that LSU stay outside the top 15." },
       { label: "Count FCS games (one pooled FCS team), more or less shrinkage, win bonus 8 or 16, v4.27.4", basis: "same", status: "rejected", note: "70.54% to 70.96% against 70.70%, and Boise State stays 7th to 9th: none answers the question that prompted it." },
+      { label: "A level for every conference (ridge 25), v4.29", basis: "scripts/validate_earned_conference.py", status: "rejected", note: "Texas at 10-3 rises to 3rd and LSU at 7-5 to 24th; 3.4 places off the committee in 2026 against 2.2 for the single gap. The owner chose the gap." },
       { label: "A head-to-head tie-break", basis: "the later-game test above", status: "rejected", note: "No predictive signal to justify it (-2.34, p = 0.21). Not built; the owner may want it as a presentation rule regardless." },
     ],
-    changelog: [{ version: "v4.27", change: "Added: the earned order, the default on Rankings, beside power. No rating moved." }],
+    changelog: [{ version: "v4.29", change: "A measured power-conference gap; title, bowl and playoff games count 1.5 times; shown from week 8." },
+      { version: "v4.27", change: "Added: the earned order, the default on Rankings, beside power. No rating moved." }],
     source: "utils/results_rating.py (earned_ratings, EARNED_CAP, EARNED_BONUS) · scripts/10_compute_team_ratings.py (attach_power) · scripts/17_live_season.py · scripts/17b_weekly_progression.py · scripts/12_export_frontend_json.py · js/menuWeekly.js · js/menuScreensLeague.js (menuEarnedPanel) · scripts/validate_earned_ranking.py · tests/test_earned_ranking.py",
   },
 

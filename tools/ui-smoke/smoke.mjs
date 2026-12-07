@@ -1173,7 +1173,7 @@ check("menu: a team page shows its week-by-week panel with a chart, a table and 
   assert(await page.locator("#m-weekly .m-tl-grade").count() >= WEEKLY.weeks - 2, "the chart is missing game-grade markers");
   // the ranking over time sits beside the rating over time (v4.28.2): one rank dot per week, labelled #N, axis in ranks
   assert(await page.locator("#m-weekly .m-tl--rank").count() === 1, "no ranking chart on the team page");
-  assert(await page.locator("#m-weekly .m-tl--rank .m-tl-dot").count() === WEEKLY.weeks, "the ranking chart does not have one dot per week");
+  assert(await page.locator("#m-weekly .m-tl--rank .m-tl-dot").count() === WEEKLY.weeks - 7, "the ranking chart does not have one dot per week from week 8");
   const rankLabels = await page.locator("#m-weekly .m-tl--rank .m-tl-val").allInnerTexts();
   assert(rankLabels.length && rankLabels.every(t => /^#\d+$/.test(t.trim())), `rank labels are not #N: ${rankLabels.slice(0, 3)}`);
   const text = await page.locator("#m-weekly").innerText();
@@ -1250,7 +1250,7 @@ check("menu: Rankings flips the method and shows any completed week, with moveme
   const weeks = await page.locator('[aria-label="Week"] .m-chip').count();
   assert(weeks >= 5, `${weeks} week chips`);
   assert(await page.locator('[aria-label="Week"] .m-chip', { hasText: /^CURRENT$/ }).count() === 1, "the newest week is not labelled CURRENT");
-  assert(await page.locator('[aria-label="Week"] .m-chip', { hasText: /^W[1-4]$/ }).count() === 0, "rankings offer a week before week 5");
+  assert(await page.locator('[aria-label="Week"] .m-chip', { hasText: /^W[1-7]$/ }).count() === 0, "rankings offer a week before week 8");
   const first = async () => (await page.locator("button.m-row--rank .m-pname").first().innerText()).trim();
   const games = await first();
   assert(await page.locator("button.m-row--rank .m-mv").count() > 0, "no movement markers on the current list");
@@ -1261,22 +1261,54 @@ check("menu: Rankings flips the method and shows any completed week, with moveme
   await page.locator('[aria-label="Rank by"] .m-chip', { hasText: /^rating$/i }).click();
   await page.waitForFunction(() => location.hash.includes("/rating"), null, { timeout: 15000 });
   await waitCount(page, "button.m-row--rank", 20);
-  await page.locator('[aria-label="Week"] .m-chip', { hasText: /^W5$/ }).click();
-  await page.waitForFunction(() => location.hash.includes("/w5"), null, { timeout: 15000 });
+  await page.locator('[aria-label="Week"] .m-chip', { hasText: /^W9$/ }).click();
+  await page.waitForFunction(() => location.hash.includes("/w9"), null, { timeout: 15000 });
   await waitCount(page, "button.m-row--rank", 20);
-  assert(/after week 5/.test(await page.locator(".m-foot").last().innerText()), "the footer does not say which week it shows");
+  assert(/after week 9/.test(await page.locator(".m-foot").last().innerText()), "the footer does not say which week it shows");
   const listed = await page.locator("button.m-row--rank").count();
   assert(listed === 25 || listed === 26, `an earlier week lists ${listed} teams (25, plus the followed team when it ranks lower)`);
   await page.locator("button.m-row--rank").nth(2).hover();
-  await page.waitForFunction(() => /after week 5/.test(document.querySelector("#m-detail")?.innerText || ""), null, { timeout: 15000 });
+  await page.waitForFunction(() => /after week 9/.test(document.querySelector("#m-detail")?.innerText || ""), null, { timeout: 15000 });
   assert(games && await first(), "no team in the first row");
+  return page;
+});
+
+check("menu: before week 8 a season being played ranks nobody on its games: Rankings opens on the preseason list and says why", async ctx => {
+  const early = await ctx.browser().newContext();
+  await early.route(`**/live_${CURRENT}.json*`, async route => {
+    const doc = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", `live_${CURRENT}.json`), "utf8"));
+    await route.fulfill({ json: { ...doc, through_week: 5 } });
+  });
+  const page = await openMenuIn(early, "#/rankings/live/top", CURRENT);
+  await waitCount(page, "button.m-row--rank", 20);
+  const foot = await page.locator(".m-foot").last().innerText();
+  assert(/preseason order/i.test(foot) && /week 8/.test(foot), `the list does not say rankings wait for week 8: ${foot.slice(-200)}`);
+  assert(await page.locator('[aria-label="Week"]').count() === 0, "week chips before week 8");
+  const problems = [...page.problems];
+  await early.close();
+  assert(!problems.length, problems.join("; "));
+  return openMenuIn(ctx, "#/rankings", CURRENT);
+});
+
+check("menu: a finished season's earned panel counts the bowls, and its playoff picture does not", async ctx => {
+  const rows = Object.values(JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "team_ratings.json"), "utf8"))).filter(r => r.season === PLAYED && r.earned_rating != null);
+  const top = k => rows.slice().sort((a, b) => b[k] - a[k])[0].school;
+  const page = await openMenuIn(ctx, "#/rankings/pre/top/earned", PLAYED);
+  await waitCount(page, "button.m-row--rank", 20);
+  assert((await page.locator("button.m-row--rank .m-pname").first().innerText()).includes(top("earned_rating")), "the final list is not in earned order");
+  await page.locator("button.m-row--rank").nth(1).hover();
+  await page.waitForFunction(() => /POST/.test(document.querySelector("#m-detail .m-ptable")?.innerText || "") && /×1\.5/.test(document.querySelector("#m-detail .m-ptable").innerText), null, { timeout: 20000 });
+  assert(!/not counted/i.test(await page.locator("#m-detail").innerText()), "the earned panel still says the postseason is not counted");
+  const seeds = await openMenuIn(ctx, "#/playoff/12", PLAYED);
+  await waitCount(seeds, "button.m-row--seed", 12);
+  assert((await seeds.locator("button.m-row--seed .m-pname").first().innerText()).includes(top("earned_pre")), "the bracket is not seeded on the order before the bowls");
   return page;
 });
 
 check("menu: the Games tab and the flipped Rankings do not scroll sideways at 1280px or on a phone", async ctx => {
   assert(WEEKLY && WEEKLY.pid, "no weekly files on disk to check against");
   let last = null;
-  for (const [hash, sel] of [[`#/player/${WEEKLY.pid}/${WEEKLY.tid}/games`, "#m-games .m-ptable--glog"], ["#/rankings/live/all/blend/w5", "button.m-row--rank"]]) {
+  for (const [hash, sel] of [[`#/player/${WEEKLY.pid}/${WEEKLY.tid}/games`, "#m-games .m-ptable--glog"], ["#/rankings/live/all/blend/w9", "button.m-row--rank"]]) {
     for (const [width, height] of [[1280, 800], [375, 740]]) {
       const page = await openMenu(ctx, hash, { width, height });
       await page.waitForSelector(sel, { timeout: 20000 });

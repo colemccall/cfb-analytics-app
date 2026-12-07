@@ -4,7 +4,7 @@ const CONFIG = {
   DATA_BASE:      "./data/",
   // The release shown in the quick menu and at the foot of the home page: always the newest Build Log entry's version
   // (js/changes.js). cfb-analytics-pipeline/tests/test_frontend_config.py fails if they differ.
-  VERSION:        "v4.28.3",
+  VERSION:        "v4.29",
 
   // ── Seasons ───────────────────────────────────────────────────────────────
   // Three constants, because "the current season" means two different things:
@@ -59,10 +59,9 @@ const CONFIG = {
   // each completed week). Guarded against the files on disk by tests/test_frontend_config.py.
   WEEKLY_SEASONS:     [2024, 2025, 2026],
 
-  // The first week the Rankings week selector offers (every season with a weekly file). Earlier weeks are mostly
-  // non-conference games against opponents whose strength is not known yet, so a ranking after them says little;
-  // the weekly files still hold them (the team and player panels show every week).
-  RANKINGS_FIRST_WEEK: 5,
+  // The first week with a ranking (the owner's rule, v4.29: fewer games than that is too small a sample). Before it a season being
+  // played has ratings to date and no rank from its games: Rankings shows the preseason list, and the weekly rank and its chart are blank.
+  RANKINGS_FIRST_WEEK: 8,
 
   // Seasons with a gamelog_{season}_{team_id}.json per team (script 12: every player's box score for every game; the player card's
   // Games tab). Guarded against the files on disk by tests/test_frontend_config.py.

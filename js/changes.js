@@ -33,6 +33,53 @@
 
 const CHANGES = [
   {
+    id: "v4.29-earned-power-gap-postseason",
+    version: "v4.29",
+    date: "2026-12-06",
+    title: "Earned: power conferences carry a measured gap, title games and the postseason count 1.5 times, and rankings start at week 8",
+    summary: `Three owner decisions about the site's rank. (1) The earned order did not know how strong a league is. It now measures one gap between power-conference teams and everyone else from the season's own games: 4.4 points in 2026. (2) Conference championships, bowls and playoff games count as one and a half games. Bowls and the playoff did not count at all before. The national champion now finishes first in 12 of 12 seasons from 2014 to 2025, against 6 of 12. (3) A season being played has no ranking before week 8. Boise State goes from 15th to 21st. Power and every team and player rating are unchanged.`,
+    motivation: `The owner: results between conferences "should matter, and im not sure it matters enough right now", with Boise State at 20-25 as played, 15-20 if it had beaten San Diego State or its opponents had finished stronger, and 10-15 with both. Then, choosing the single power gap over a level for each conference: "Lets go with A for sure", "lets delay rankings until week 8", and "bowls, conference championships, and playoffs absolutely count, and in some ways should count more than regular season".`,
+    did: [
+      { what: "A power-conference gap in the earned solve (utils/results_rating.py, EARNED_LAM_TIER 75)",
+        why: `One more unknown in the same solve, shrunk toward 0. Power means the SEC, Big Ten, Big 12, ACC and Notre Dame, the Pac-12 through 2023 and the Big East through 2012. No conference is given points: if those teams lost to the rest, the gap would be negative. It is centred, so 0 is still an average team (2026: +2.2 for power teams, -2.2 for the rest).`,
+        cost: `Agreement with the committee's last 2024 list gets worse: 3.1 places off on average to 4.0. 2025 goes from 3.4 to 2.8 and 2026 from 2.6 to 2.2.` },
+      { what: "Title, bowl and playoff games weigh 1.5 (EARNED_BIG_GAME, title_games)",
+        why: `The data labels championship games only from 2022, so they are found from the schedule: a league's last in-conference game, between teams that have played more games than is typical. It matches all 48 labelled games of 2022-2026 with no extras. Leagues without a title game are listed by season, and 2020's nine are named.`,
+        cost: `Postseason winners picked from the regular season fall from 56.95% to 56.42% of 374 games when title games weigh 1.5 instead of 1. The weight is a judgement about what to reward, not a better forecast.` },
+      { what: "The playoff picture seeds on the order before the bowls (earned_pre)",
+        why: "A field cannot be picked with the results of its own bracket.", cost: "A second earned number in the data." },
+      { what: "Rankings start at week 8 (RANKINGS_FIRST_WEEK, was 5)",
+        why: "Before it, Rankings shows the preseason list and says why. The week-by-week table and the ranking chart are blank for those weeks. Ratings to date still show.", cost: "Weeks 5 to 7 leave the week selector in every season." },
+      { what: "scripts/refresh_earned.py recomputes only the earned order",
+        why: `Earned reads games and conferences alone, so the 9-hour chain is not needed. The old solve reproduced every stored number first (63 sets, within 0.005), and the live chain (script 17) gave the same file as the patch.`,
+        cost: "One more script to keep in step with script 10." },
+    ],
+    tried: [
+      { what: "A level for each conference (ridge 25)", result: "Boise State 22nd, but Texas at 10-3 rises to 3rd and LSU at 7-5 to 24th, and 2026 moves away from the committee (2.6 to 3.4 places off).", verdict: "rejected" },
+      { what: "The gap at ridge 100, as first shown to the owner", result: "With title games at 1.5 Boise State is 19th, because it won its title game. Ridge 75 puts it back at 21st.", verdict: "rejected" },
+      { what: "Ridge 50", result: "Boise State 24 / 16 / 21 / 14: as close to the targets, but further from the setting the owner approved.", verdict: "rejected" },
+      { what: "Weigh them 2 or 3", result: "The champion is first in 12 of 12 at any weight from 1 up, and postseason picks fall further (55.88% and 54.55%).", verdict: "rejected" },
+      { what: "Deal the conference labels out at random (placebo, ridge 10)", result: "Postseason winners 56.20% against 58.56% with the real labels; later games 70.74% against 70.80%. The gap shows up in bowls, not in the rest of the regular season.", verdict: "measured" },
+    ],
+    measured: [
+      { label: "Boise State, as played / beats San Diego State / Memphis and Western Michigan finish stronger / both", before: "15 / 11 / 12 / 9", after: "21 / 14 / 17 / 13 (the owner's targets: 20-25 / 15-20 / 15-20 / 10-15)" },
+      { label: "2026 top 10", before: "Utah, Georgia, Notre Dame, Miami, Wake Forest, Texas, Tennessee, Texas Tech, Indiana, BYU", after: "Utah, Georgia, Wake Forest, Notre Dame, Miami, Tennessee, Texas, Indiana, Texas Tech, BYU" },
+      { label: "National champion's final place, 2014-2025", before: "first in 6 of 12 (as low as 5th)", after: "first in 12 of 12" },
+      { label: "Higher-ranked team won, later games after week 10, 2016-2025 (1,918)", before: "70.70%, mean miss 13.74", after: "70.80%, 13.70: two games" },
+      { label: "The committee's last top 25 in our top 25, 2024 / 2025 / 2026 (a reference, never an input)", before: "23 / 22 / 22", after: "22 / 22 / 23" },
+    ],
+    gates: [
+      { check: "pytest tests -q (pipeline)", result: "678 passed, 2 failed, both known and not edited (recruiting-basis rows; weekly against live, 1.16 against a limit of 1.0)" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; UI smoke", result: "all pass; smoke 83 of 83. Two checks are new: no ranking before week 8, and bowls counted on the final list but not in the playoff picture" },
+    ],
+    unfixed: `**The settings were searched for the owner's targets,** so meeting them is not evidence. One is missed by a place (14th, not 15-20).
+      **Bowls and the playoff weigh the same.** Opt-outs make bowls noisier.
+      **The weekly refresh does not fetch the postseason yet,** so 2026's bowls will not count until it does. That has to be built before the first bowl.
+      **Power still leaves the postseason out.**`,
+    methods: ["earned-ranking", "weekly-progression"],
+    files: ["utils/results_rating.py", "scripts/10_compute_team_ratings.py", "scripts/12_export_frontend_json.py", "scripts/17_live_season.py", "scripts/refresh_earned.py", "scripts/validate_earned_big_games.py", "scripts/validate_earned_conference.py", "js/menuScreens.js", "js/menuScreensLeague.js", "js/menuScreensClass.js", "js/menuWeekly.js", "js/config.js"],
+  },
+  {
     id: "v4.28.3-weeks-thirteen-fourteen",
     version: "v4.28.3",
     date: "2026-12-06",

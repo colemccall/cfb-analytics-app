@@ -165,7 +165,7 @@ menuRouter.register("rankings", {
     const d = ctx.d;
     if (!d) return null;
     const items = [];
-    if (d.live) items.push({ id: "live", label: `To date · wk ${d.live.through_week}` });
+    if (d.live && menuRankingsOpen(d)) items.push({ id: "live", label: `To date · wk ${d.live.through_week}` });
     items.push({ id: "pre", label: isProjectedSeason(MENU.season) ? "Preseason" : "Final" });
     if (ctx.weekly && !d.live) items.push({ id: "weeks", label: "By week" });     // a finished season replayed week by week (script 17b)
     items.push({ id: "polls", label: "Polls" });
@@ -179,10 +179,11 @@ menuRouter.register("rankings", {
     ctx.weekly = await fetchWeeklyTeams(MENU.season);     // null for a season with no weekly file
     // The address names a list (#/rankings/live/...), and it survives a change of season: stepping from 2026 to 2024 keeps "live",
     // which a finished season does not have. A list the season does not offer falls back to its default instead of failing.
-    const fallback = d.live ? "live" : "pre";
+    const hasLive = d.live && menuRankingsOpen(d);
+    const fallback = hasLive ? "live" : "pre";
     ctx.list = ctx.params[0] || fallback;
     if (!["live", "pre", "weeks", "polls"].includes(ctx.list)) ctx.list = fallback;
-    if (ctx.list === "live" && !d.live) ctx.list = "pre";
+    if (ctx.list === "live" && !hasLive) ctx.list = "pre";
     if (ctx.list === "weeks" && (!ctx.weekly || d.live)) ctx.list = fallback;
     ctx.view = ctx.params[1] === "all" ? "all" : "top";
     if (ctx.list === "polls") {
@@ -200,7 +201,7 @@ menuRouter.register("rankings", {
     const lastWeek = wk ? wk.weeks[wk.weeks.length - 1] : null;
     ctx.method = menuRankMethod(ctx.list, ctx.params[2]);
     ctx.week = live ? menuRankWeek(ctx.params[3], wk, d.live.through_week)
-      : weekly ? (/^w(\d+)$/.test(ctx.params[3] || "") && wk.weeks.includes(parseInt(ctx.params[3].slice(1))) ? parseInt(ctx.params[3].slice(1)) : lastWeek) : null;
+      : weekly ? (/^w(\d+)$/.test(ctx.params[3] || "") && wk.weeks.includes(parseInt(ctx.params[3].slice(1))) && parseInt(ctx.params[3].slice(1)) >= CONFIG.RANKINGS_FIRST_WEEK ? parseInt(ctx.params[3].slice(1)) : lastWeek) : null;
     const snap = weekly ? menuRankSnapshot(d, wk, ctx.week) : null;
     const prev = weekly ? menuRankPrev(d, wk, ctx.week, ctx.method) : null;
     ctx.snap = snap;
@@ -243,6 +244,7 @@ menuRouter.register("rankings", {
       : live
       ? (ctx.week != null ? `This is the ranking as it stood after week ${ctx.week}, from the games through it; the arrows are movement since week ${ctx.week - 1}.`
         : "To date is built from this season's games so far; provisional. The arrows are movement since the week before.")
+      : d.live && !hasLive ? `This is the preseason order. The games rank teams from week ${CONFIG.RANKINGS_FIRST_WEEK} on: fewer is too small a sample.`
       : isProjectedSeason(MENU.season) ? "Preseason has no results yet, so power is the projection alone." : "Final for a played season.";
     return `<div class="m-facts m-viewbar">${chip(href("top", ctx.method, ctx.week), "Top 25", ctx.view === "top")}${chip(href("all", ctx.method, ctx.week), `All FBS · ${ranked.length}`, ctx.view === "all")}
         <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/compare/earned/${ctx.list === "weeks" ? "pre" : ctx.list}">Compare the readings →</button></div>
@@ -328,22 +330,22 @@ function menuPowerPanel(t, rank, ctx, games) {
 // a win is worth what the team it beat has done. `byId` is the ranked list from the screen.
 function menuEarnedPanel(t, rank, ctx, games, byId) {
   const d = ctx.d, st = d.standings[t.id];
+  const tier = (ctx.list === "live" ? d.liveById[t.id]?.earned_tier : t.earned_tier) ?? null;
   const gameRow = g => {
     const opp = g.opp_id != null ? byId.get(String(g.opp_id)) : null;
     return `<tr class="${g.margin > 0 ? "is-win" : g.margin < 0 ? "is-loss" : ""}">
-      <td>${g.post ? "POST" : `W${g.week ?? "—"}`}</td><td>${g.home ? "vs" : g.neutral ? "n" : "@"} ${opp ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(g.opp_id)}">${_esc(g.opp || "—")}</button>` : _esc(g.opp || "—")}</td>
-      <td>${opp ? `#${opp.rank}` : "—"}</td><td>${g.margin > 0 ? "W" : g.margin < 0 ? "L" : "T"} ${g.score}–${g.opp_score}</td><td><b>${menuPowerText(g.earned_value)}</b></td></tr>`;
+      <td>${g.post ? "POST" : g.title ? "TITLE" : `W${g.week ?? "—"}`}</td><td>${g.home ? "vs" : g.neutral ? "n" : "@"} ${opp ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(g.opp_id)}">${_esc(g.opp || "—")}</button>` : _esc(g.opp || "—")}</td>
+      <td>${opp ? `#${opp.rank}` : "—"}</td><td>${g.margin > 0 ? "W" : g.margin < 0 ? "L" : "T"} ${g.score}–${g.opp_score}</td><td><b>${menuPowerText(g.earned_value)}</b>${g.earned_weight ? ` <small title="Counts as ${g.earned_weight} games">×${g.earned_weight}</small>` : ""}</td></tr>`;
   };
-  const rows = games.filter(g => !g.post).map(gameRow).join("");
-  const postRows = games.filter(g => g.post).map(gameRow).join("");
+  const rows = games.map(gameRow).join("");      // the bowls and the playoff count here (v4.29), so they share the table
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
     <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
       <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(t.id)}">Open team page →</button></div>
     <div class="m-pparts"><div class="is-total"><span>EARNED</span><b>${menuPowerText(ctx.pw(t))}</b><small>points a game above an average team</small></div></div>
     ${rows ? `<table class="m-ptable"><thead><tr><th>WK</th><th>OPPONENT</th><th title="Where the opponent stands in this order">OPP</th><th>RESULT</th><th title="12 for a win or minus 12 for a loss, plus the margin up to 7">VALUE</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="m-note">Each game is worth 12 for a win or minus 12 for a loss, plus the margin up to 7. Every game is solved at once, so beating a team that has also won counts for more. Nothing about a team's players or last season goes in. Power, one chip over, is the better predictor of the next game; this is what the team has done.</p>`
+      <p class="m-note">Each game is worth 12 for a win or minus 12 for a loss, plus the margin up to 7. A conference championship, bowl or playoff game counts as one and a half games. Every game is solved at once, so beating a team that has also won counts for more. ${tier ? `This number includes ${menuPowerText(tier)} for being ${tier > 0 ? "a" : "outside the"} power-conference team${tier > 0 ? "" : "s"}: the gap between those teams and the rest, measured from this season's games.` : ""} Nothing about a team's players or last season goes in. Power, one chip over, is the better predictor of the next game; this is what the team has done.</p>`
       : '<p class="m-note">No games on file for this list.</p>'}
-    ${postRows ? `<h3 class="m-h3">Postseason: shown, not counted</h3><table class="m-ptable"><tbody>${postRows}</tbody></table>` : ""}`;
+`;
 }
 
 // The detail panel when the rankings are by the rating itself: the three readings it is made of, their shares and the numbers.
@@ -492,7 +494,7 @@ menuRouter.register("compare", {
     const w = CONFIG.HEADLINE_WEIGHTS || {};
     const preNote = ctx.list !== "live" && isProjectedSeason(MENU.season)
       ? '<p class="m-note">A preseason list has only the rating and power: the roster, stats and results readings are blank because the games have not been played.</p>' : "";
-    return `<div class="m-facts m-viewbar">${d.live ? srcChip("live", `To date · wk ${d.live.through_week}`) : ""}${srcChip("pre", isProjectedSeason(MENU.season) ? "Preseason" : "Final")}
+    return `<div class="m-facts m-viewbar">${d.live && menuRankingsOpen(d) ? srcChip("live", `To date · wk ${d.live.through_week}`) : ""}${srcChip("pre", isProjectedSeason(MENU.season) ? "Preseason" : "Final")}
         <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/rankings/${ctx.list}/all">All FBS ranking →</button></div>
       ${preNote}
       <div class="m-split m-split--roster">
