@@ -33,6 +33,35 @@
 
 const CHANGES = [
   {
+    id: "v4.30.2-what-if-report-and-back",
+    version: "v4.30.2",
+    date: "2026-12-06",
+    title: "What If: a one-page report to send, and going back keeps your scores",
+    summary: `The new-rankings step can be saved as a PDF or downloaded as a page: what changed, what it did to the teams involved, the title-game hint and the new top 25. Back now goes one step back inside the window with everything typed kept, so a score can be tweaked without starting again. The browser's own Back does the same instead of leaving the page.`,
+    motivation: `The owner: "can we specifically share the what changed and what results tab. maybe export that as an html or pdf. it owuld be great if going back would allow you to slightly tweak whatever you wanted and continue without restarting".`,
+    did: [
+      { what: "The report (js/menuWhatIf.js whatIfReportHtml)", why: "One self-contained page serves both buttons. It loads nothing, so it opens offline and in an email, and it links back to the live scenario. It says it is a made-up scenario, because a sheet with a score on it can travel without its context.", cost: "No team logos: they would have to be fetched from another site." },
+      { what: "Save as PDF is the browser's print window on that page alone", why: "The site has no runtime dependencies, and every browser can print to PDF.", cost: "One extra click: the reader picks PDF in the print window." },
+      { what: "Back, Edit and the browser's Back", why: "Results to review to score, with the scores kept. Edit in the review reopens any game in the scenario. The window holds one history entry while it is open, so the browser's or a phone's Back steps through it.", cost: "The address is updated just after the window closes, not while it is open." },
+    ],
+    tried: [
+      { what: "A PDF library", result: "It would be the site's first runtime dependency, for what the print window already does.", verdict: "rejected" },
+      { what: "An image of the rankings window", result: "A browser cannot draw the page to an image without a library, and text in an image cannot be searched or copied.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "The Boise State report (one game changed)", before: "-", after: "a file under 6 KB; one page on US Letter" },
+    ],
+    gates: [
+      { check: "UI smoke", result: "86 of 86, one new: the download, the print page, and Back by button, Escape and browser with the scores kept" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; pytest (pipeline)", result: "all site checks pass; 678 passed, 2 failed, both known and not edited" },
+    ],
+    unfixed: `**A long scenario prints on more than one page.**
+      **Some phones print from the share sheet, not a print window.** Not tested on a real phone.
+      **2026's bowls still need the postseason refresh** (docs/IDEAS.md).`,
+    methods: ["earned-ranking"],
+    files: ["js/menuWhatIf.js", "js/guide.js", "css/menu.css", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.30.1-what-if-save-share",
     version: "v4.30.1",
     date: "2026-12-06",

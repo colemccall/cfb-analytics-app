@@ -335,6 +335,8 @@ const GUIDE = [
       { name: "New rankings", what: "The teams involved with their old and new places, and a window with the new top 25." },
       { name: "Save", what: "Keeps the scenario in this browser under the name in the box. Saved scenarios lists them, each with a link and a Delete." },
       { name: "Copy link", what: "Copies an address that opens the same scenario on its new rankings, for anyone. The page's own address holds the scenario too, so a reload keeps it." },
+      { name: "Save as PDF / Download page", what: "On the new rankings: what changed, what it did and the new top 25 on one sheet. Save as PDF opens the browser's print window (choose PDF there); Download page saves an .html file that opens anywhere." },
+      { name: "Back", what: "Goes one step back in the window with your scores kept, so you can tweak one and carry on. Escape and the browser's Back do the same. Edit, in the review, reopens any game." },
       { name: "Title-game hint", what: "Says when a change would have put a different team in a conference championship, or left teams level for a place." },
       { name: "Reset", what: "Puts every game back to what happened." },
     ],

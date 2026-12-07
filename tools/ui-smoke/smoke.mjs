@@ -1371,6 +1371,7 @@ check("menu: a What If scenario survives a reload, saves, opens from its link on
   await page.locator('[data-act="review"]').click();
   await page.locator('[data-act="confirm"]').click();
   await page.locator('[data-act="close"]').click();
+  await page.waitForFunction(() => /_\d+-\d+$/.test(location.hash), null, { timeout: 5000 });
   const rank = await page.locator("#m-wi-scenario p b").first().innerText();
   await page.reload();
   await waitCount(page, "#m-wi-scenario [data-undo]", 1);
@@ -1393,6 +1394,39 @@ check("menu: a What If scenario survives a reload, saves, opens from its link on
   assert(/No changes yet/.test(await other.locator("#m-wi-scenario").innerText()), "changing the year kept the link's season or games");
   await page.locator("[data-delete]").first().click();
   assert(await page.locator("[data-load]").count() === 0, "Delete left the saved scenario");
+  return page;
+});
+
+check("menu: What If steps back without losing anything, with the browser's Back too, and exports what changed as a page and a PDF", async ctx => {
+  const page = await openMenuIn(ctx, "#/whatif", CURRENT);
+  await waitCount(page, "#m-wi-games button.m-row--wi", 8);
+  const at = async id => assert(await page.locator(".m-wi-steps .is-here").innerText().then(t => t.startsWith(id)), `not on step ${id}`);
+  await page.locator("#m-wi-games button.m-row--wi", { hasText: /#\d+/ }).first().click();
+  await page.locator("[data-score]").first().fill("61");
+  await page.locator("[data-score]").last().fill("3");
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="confirm"]').click();
+  await at("3");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.locator('[data-act="page"]').click()]);
+  const html = fs.readFileSync(await file.path(), "utf8");
+  for (const want of ["What changed", "The new top 25", " 61", "/show", "not a real result"]) assert(html.includes(want), `the report has no "${want}"`);
+  assert(/^what-if-\d{4}-.+\.html$/.test(file.suggestedFilename()) && !/\bundefined\b|\bNaN\b|\bnull\b/.test(html), "the report's name or text is broken");
+  await page.locator('[data-act="pdf"]').click();
+  await page.waitForFunction(() => /The new top 25/.test(document.querySelector("#m-wi-print")?.contentDocument?.body?.innerText || ""), null, { timeout: 10000 });
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(() => document.querySelector(".m-wi-steps .is-here")?.innerText.startsWith("2"), null, { timeout: 5000 });
+  await page.locator("[data-edit]").first().click();
+  assert(await page.locator("[data-score]").first().inputValue() === "61", "going back lost the typed score");
+  await page.locator("[data-score]").first().fill("62");
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="confirm"]').click();
+  await page.keyboard.press("Escape");
+  await at("2");
+  await page.locator('[data-act="back"]').click();
+  await at("1");
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(() => !document.querySelector(".m-overlay") && /_(62-3|3-62)$/.test(location.hash), null, { timeout: 5000 });
+  assert(await page.locator("#m-wi-scenario [data-undo]").count() === 1, "the confirmed scenario was lost on the way out");
   return page;
 });
 

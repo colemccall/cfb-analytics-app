@@ -873,7 +873,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-wi-how ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 1.8rem; margin: 0 0 0.4rem; padding-left: 1.3rem; }
 .m-wi-aside { display: grid; gap: 1rem; }
 .m-ovl-panel--wi { width: min(760px, calc(100% - 2rem)); }
-.m-ovl-panel--wi .m-ovl-opts { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.m-ovl-panel--wi .m-ovl-opts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .m-wi-steps { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0.7rem; padding: 0; list-style: none; color: var(--m-muted); font-size: var(--fs-sm); }
 .m-wi-steps .is-here { color: var(--m-text); font-weight: 700; box-shadow: 0 2px 0 var(--m-hot); }
 .m-wi-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0.6rem 0; }
@@ -887,6 +887,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-ptable--wi td:nth-child(2) { max-width: none; white-space: normal; }
 .m-wi-window td:not(:nth-child(2)) { white-space: nowrap; }
 #m-wi-team { max-width: 22rem; }
+#m-wi-print { position: fixed; width: 0; height: 0; border: 0; visibility: hidden; }
 .m-wi-hint { margin: 0.6rem 0; padding: 0.5rem 0.7rem; background: var(--m-bg-0); border-left: 4px solid var(--m-hot); font-size: var(--fs-sm); }
 .m-wi-hint p { margin: 0 0 0.2rem; }
 .m-wi-hint small { color: var(--m-muted); font-size: var(--fs-sm); }
