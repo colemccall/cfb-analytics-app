@@ -16,6 +16,7 @@ const WHATIF_STORE_MAX = 50;
 const WHATIF = { cap: 7, bonus: 12, lam: 2, lamTier: 75, big: 1.5, tolerance: 0.02, first: 2016 };
 const _whatIfChanges = {};        // season -> Map(game key -> { hs, as })
 
+let _whatIfTeam = null;           // the team last looked at, so By team comes back to it
 let _whatIfSynced = null;         // the season and games part of the address this page last wrote (whatIfScenarioPart)
 
 // The part of a What If address that is the scenario: its season and games, without the team.
@@ -229,9 +230,20 @@ function whatIfHash(team, season, code, show = false) {
   return `#/whatif/${team}/${season}${code ? `/${code}${show ? "/show" : ""}` : ""}`;
 }
 
+// A scenario's full address. Always through the What If front door, which is the one made for somebody new.
+function whatIfUrl(hash) { return location.href.split(/[?#]/)[0].replace(/[^/]*$/, "whatif.html") + hash; }
+
+// The team a scenario is about when no team's page is open: the one in a changed game that gains the most places, else the top team.
+function whatIfLead(d, m, changes) {
+  const now = whatIfOrder(m, changes), ids = new Set(m.games.filter(g => changes.has(g.key)).flatMap(g => [g.h, g.a]));
+  const gain = id => (whatIfRank(m.base, id) ?? 999) - (whatIfRank(now, id) ?? 999);
+  const pool = ids.size ? [...ids].sort((a, b) => gain(b) - gain(a)) : [...m.base.keys()].sort((a, b) => m.base.get(b) - m.base.get(a));
+  return menuTeamById(d, pool[0]);
+}
+
 // Copies a scenario's link, or shows it to be copied by hand where the browser does not allow that.
 async function whatIfCopy(stage, hash) {
-  const url = location.href.split("#")[0] + hash;
+  const url = whatIfUrl(hash);
   try { await navigator.clipboard.writeText(url); menuChrome.toast("Link copied"); }
   catch (e) {
     const box = stage.querySelector("[data-linkbox]");
@@ -252,6 +264,7 @@ function whatIfSavedHtml() {
 // ── The panels ────────────────────────────────────────────────────────────
 
 const _wiWhen = g => (g.post ? "POST" : g.title ? "TITLE" : `W${g.week}`);
+const _wiWhenLong = g => (g.post ? "Postseason" : g.title ? "Conference championship" : `Week ${g.week}`);
 const _wiName = (d, id) => _esc(menuTeamById(d, id)?.school || "—");
 const _wiMark = (d, id) => teamMark(menuTeamById(d, id), "m-row-mark");
 
@@ -377,16 +390,18 @@ function whatIfProblem(game, s) {
   return s.hs === game.hs && s.as === game.as ? "That is what happened. Change the score to see what moves." : "";
 }
 
-// Opens the window. `game` opens it on that game's score; without one it opens on the new rankings. The scenario changes only on Confirm (or
+// Opens the window. `game` opens it on that game's score (with `flip`, already swapped); without one it opens on the new rankings. `teamFor(changes)`
+// is the team the results are about. The scenario changes only on Confirm (or
 // "Add another game"). Back, on screen, on a controller, Escape or the browser's own, goes one step back with everything typed kept, and closes
 // the window from its first step; Cancel and a click outside close it at once. `done(gameKey)` redraws the page when it closes and `sync()`
 // then puts the scenario in the address: the window holds one history entry while it is open, so the address may only change after that is gone.
-function whatIfOpen(d, m, team, game, done, sync) {
+function whatIfOpen(d, m, teamFor, game, done, sync, flip = false) {
   if (menuChrome.overlay) return;
   const saved = whatIfChanges(), draft = new Map(saved);
   let step = game ? "edit" : "result";
   const scoreOf = g => ({ hs: (draft.get(g.key) || g).hs, as: (draft.get(g.key) || g).as });
   let score = game ? scoreOf(game) : null;
+  if (flip) score = { hs: score.as, as: score.hs };
   const el = document.createElement("div");
   el.className = "m-overlay";
   menuChrome.root.appendChild(el);
@@ -413,9 +428,9 @@ function whatIfOpen(d, m, team, game, done, sync) {
     return true;
   };
   // The browser's Back has already used the window's history entry: put it back after a step, or finish closing.
-  const onPop = () => { if (stepBack()) history.pushState(null, "", location.hash); else if (shut()) { done(game?.key); sync(); } };
+  const onPop = () => { if (stepBack()) history.pushState({ wi: true }, "", location.hash); else if (shut()) { done(game?.key); sync(); } };
   const offs = [menuInput.on("back", () => stepBack() || close()), menuInput.on("home", close)];
-  history.pushState(null, "", location.hash);
+  history.pushState({ wi: true }, "", location.hash);
   window.addEventListener("popstate", onPop);
   menuRouter.cleanups.push(shut);          // leaving the screen (the browser's Back) takes the window with it
   const keep = () => { saved.clear(); for (const [k, v] of draft) saved.set(k, v); };
@@ -426,16 +441,22 @@ function whatIfOpen(d, m, team, game, done, sync) {
     const bad = whatIfProblem(game, score);
     el.querySelector("#m-wi-say").textContent = bad || `What if ${menuTeamById(d, score.hs > score.as ? game.h : game.a)?.school} won by ${Math.abs(score.hs - score.as)}?`;
     el.querySelector('[data-act="review"]').setAttribute("aria-disabled", String(!!bad));
+    const wins = score.hs == null || score.as == null || score.hs === score.as ? null : score.hs > score.as ? "hs" : "as";
+    el.querySelectorAll("[data-win]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.win === wins)));
   };
-  const box = (id, k) => `<label class="m-wi-side">${_wiMark(d, id)}<span>${_wiName(d, id)}</span>
-      <input class="m-input" type="number" inputmode="numeric" min="0" max="200" data-score="${k}" data-nav data-nav-group="wi-score" value="${score[k] ?? ""}" aria-label="${_wiName(d, id)} score"></label>`;
+  // Puts the score into the boxes after a button changed it.
+  const fill = () => { el.querySelectorAll("[data-score]").forEach(i => { i.value = score[i.dataset.score] ?? ""; }); say(); };
+  const box = (id, k) => `<div class="m-wi-side"><button class="m-wi-win" type="button" data-nav data-nav-group="wi-win" data-win="${k}" aria-pressed="false">${_wiMark(d, id)}<b>${_wiName(d, id)}</b><small>wins</small></button>
+      <div class="m-wi-score"><button class="m-chip" type="button" data-nav data-nav-group="wi-score" data-bump="-1" data-for="${k}" aria-label="One point less for ${_wiName(d, id)}">−</button>
+      <input class="m-input" type="number" inputmode="numeric" min="0" max="200" data-score="${k}" data-nav data-nav-group="wi-score" value="${score[k] ?? ""}" aria-label="${_wiName(d, id)} score">
+      <button class="m-chip" type="button" data-nav data-nav-group="wi-score" data-bump="1" data-for="${k}" aria-label="One point more for ${_wiName(d, id)}">+</button></div></div>`;
   const bodies = {
-    edit: () => `<p class="m-note">${_wiWhen(game)}${game.neutral ? ", neutral site" : `, at ${_wiName(d, game.h)}`}. What happened: <b>${whatIfScore(d, game)}</b></p>
+    edit: () => `<p class="m-note">${_wiWhenLong(game)}${game.neutral ? ", neutral site" : `, at ${_wiName(d, game.h)}`}. What happened: <b>${whatIfScore(d, game)}</b></p><p><b>Who wins?</b> Tap a team, or set the exact score.</p>
       <div class="m-wi-edit">${box(game.a, "as")}${box(game.h, "hs")}</div><p class="m-note" id="m-wi-say" role="status"></p>
-      <div class="m-ovl-opts">${game.hs == null ? "" : btn("swap", "Swap the result")}${btn("review", "Simulate", true)}${btn("close", "Cancel")}</div>`,
+      <div class="m-ovl-opts">${btn("review", "Simulate", true)}${btn("close", "Cancel")}</div>`,
     review: () => `<p>${draft.size === 1 ? "This is the change" : `These are the ${draft.size} changes`} the new rankings will use. Nothing is applied until you confirm.</p>${whatIfChangesHtml(d, m, draft, true)}
       <div class="m-ovl-opts">${btn("confirm", "Confirm", true)}${game ? btn("back", "Back") : ""}${btn("another", "Add another game")}${btn("close", "Cancel")}</div>`,
-    result: () => `${whatIfResultHtml(d, m, draft, team)}<div class="m-ovl-opts">${btn("close", "Done", true)}${btn("back", "Back and tweak")}${btn("share", "Copy link")}${btn("pdf", "Save as PDF")}${btn("page", "Download page")}${btn("reset", "Reset")}</div><div data-linkbox></div>`,
+    result: () => `${whatIfResultHtml(d, m, draft, teamFor(draft))}<div class="m-ovl-opts">${btn("close", "Done", true)}${btn("back", "Back and tweak")}${btn("share", "Copy link")}${btn("pdf", "Save as PDF")}${btn("page", "Download page")}${btn("reset", "Reset")}</div><div data-linkbox></div>`,
   };
   const draw = () => {
     el.innerHTML = `<div class="m-ovl-panel m-ovl-panel--wi m-panel" role="dialog" aria-modal="true" aria-label="What if">
@@ -444,7 +465,7 @@ function whatIfOpen(d, m, team, game, done, sync) {
     // The rankings window opens with the team being looked at in view.
     const row = el.querySelector(".m-wi-scroll [data-pick]"), win = el.querySelector(".m-wi-scroll");
     if (row) win.scrollTop = row.offsetTop - win.clientHeight / 2;
-    menuFocus.set(el.querySelector(step !== "edit" ? "[data-main]" : game.hs == null ? "[data-score]" : '[data-act="swap"]'), { scroll: false });
+    menuFocus.set(el.querySelector(step !== "edit" || !whatIfProblem(game, score) ? "[data-main]" : '[data-win][aria-pressed="false"]'), { scroll: false });
   };
   el.addEventListener("input", e => {
     const k = e.target.dataset.score;
@@ -457,18 +478,27 @@ function whatIfOpen(d, m, team, game, done, sync) {
     const edit = e.target.closest("[data-edit]")?.dataset.edit;
     if (edit) { game = m.games.find(g => g.key === edit); score = scoreOf(game); step = "edit"; draw(); return; }
     if (undo) { draft.delete(undo); if (draft.size) draw(); else { saved.clear(); close(); } return; }
+    const win = e.target.closest("[data-win]")?.dataset.win, bump = e.target.closest("[data-bump]");
+    if (win) {
+      const lose = win === "hs" ? "as" : "hs";
+      if (score.hs == null || score.as == null || score.hs === score.as) score = { [win]: 24, [lose]: 21 };      // no result to swap: a place to start from
+      else if (score[win] < score[lose]) score = { hs: score.as, as: score.hs };
+      fill();
+      if (!whatIfProblem(game, score)) menuFocus.set(el.querySelector("[data-main]"), { scroll: false });
+      return;
+    }
+    if (bump) { const k = bump.dataset.for; score[k] = Math.max(0, Math.min(200, (score[k] ?? 0) + Number(bump.dataset.bump))); fill(); return; }
     if (!act || b.getAttribute("aria-disabled") === "true") return;
-    if (act === "swap") { score = { hs: score.as, as: score.hs }; el.querySelectorAll("[data-score]").forEach(i => { i.value = score[i.dataset.score] ?? ""; }); say(); menuFocus.set(el.querySelector("[data-main]"), { scroll: false }); return; }
     if (act === "review") {
       if (whatIfProblem(game, score)) return;
       draft.set(game.key, { ...score }); step = "review"; draw(); return;
     }
     if (act === "confirm") { keep(); step = "result"; draw(); return; }
     if (act === "back") { stepBack(); return; }
-    const link = whatIfHash(team.id, MENU.season, whatIfCode(draft), true);
+    const team = teamFor(draft), link = whatIfHash(team.id, MENU.season, whatIfCode(draft), true);
     if (act === "share") { whatIfCopy(el, link); return; }
     if (act === "pdf" || act === "page") {
-      const html = whatIfReportHtml(d, m, draft, team, location.href.split("#")[0] + link);
+      const html = whatIfReportHtml(d, m, draft, team, whatIfUrl(link));
       if (act === "pdf") whatIfPrint(html); else whatIfDownload(html, team);
       return;
     }
@@ -485,11 +515,15 @@ menuRouter.register("whatif", {
   title: "What If",
   crumb: () => "LEAGUE › WHAT IF",
   prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Change a game" }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
-  prefer: () => "#m-wi-games button.m-row--wi",
+  prefer: () => "#m-wi-ideas button, #m-wi-games button.m-row--wi, #m-wi-cards button",
+  tabs: ctx => (ctx.model ? { items: [{ id: "start", label: "Start" }, { id: "team", label: "By team" }, { id: "week", label: "By week" }], active: ctx.view,
+    go: id => menuRouter.go(`#/whatif/${id === "team" ? ctx.pick.id : id}`) } : null),
   async render(ctx) {
-    // A link names its season and games. The address this page wrote itself is not read back, so changing the year or the team keeps working.
-    const [, linkSeason, code, show] = ctx.params;
-    const arrived = linkSeason && whatIfScenarioPart(ctx.params) !== _whatIfSynced;
+    // #/whatif/{start, week or a team id}/{season}/{games}. A link's season and games are read when the visit starts with them or they come from
+    // outside. An address this page wrote (history.state.wi) is not read back, so changing the year or going Back to another team keeps the scenario.
+    const [view, linkSeason, code, show] = ctx.params;
+    const arrived = linkSeason && (_whatIfSynced === null || (!history.state?.wi && whatIfScenarioPart(ctx.params) !== _whatIfSynced));
+    ctx.view = ["start", "week"].includes(view) ? view : Number(view) || (!MENU_ENTRY && MENU.teamId) ? "team" : "start";
     const year = Number(linkSeason);
     if (arrived && year >= CONFIG.FIRST_SEASON && year <= CONFIG.CURRENT_SEASON) MENU.season = year;
     const d = await menuTeams(MENU.season);
@@ -510,26 +544,39 @@ menuRouter.register("whatif", {
       ctx.dropped = read.dropped;
     }
     const ranked = d.teams.filter(t => m.base.has(t.id));
-    ctx.pick = ranked.find(t => t.id === Number(ctx.params[0])) || ranked.find(t => t.id === MENU.teamId) || ranked.slice().sort((a, b) => m.base.get(b.id) - m.base.get(a.id))[0];
-    const options = ranked.slice().sort((a, b) => a.school.localeCompare(b.school)).map(t => `<option value="${t.id}"${t === ctx.pick ? " selected" : ""}>${_esc(t.school)}</option>`).join("");
-    return `<section class="m-panel m-wi-how" aria-label="How it works"><ol>
-          <li><b>Pick a game.</b> Choose a team, then click any of its games.</li>
-          <li><b>Change the score.</b> Type a new one or swap the result, then press Simulate.</li>
-          <li><b>Review and confirm.</b> You see every change first, then the rankings that would follow.</li></ol>
-        <p class="m-note">Add as many games as you like. Save a scenario to come back to it, or copy its link to share it. The real rankings never change.</p></section>
-      <div class="m-facts m-viewbar"><label class="m-viewlabel" for="m-wi-team">TEAM</label><select class="m-input" id="m-wi-team" data-nav data-nav-group="filters">${options}</select></div>
-      <div class="m-split m-split--wi"><section class="m-panel m-list" id="m-wi-games" aria-label="Games"></section>
-        <div class="m-wi-aside"><section class="m-panel" id="m-wi-scenario" aria-live="polite"></section><section class="m-panel" id="m-wi-root"></section><section class="m-panel" id="m-wi-saved"></section></div></div>`;
+    ctx.pick = ranked.find(t => t.id === Number(view)) || ranked.find(t => t.id === _whatIfTeam) || ranked.find(t => t.id === MENU.teamId) || whatIfLead(d, m, whatIfChanges());
+    if (ctx.view === "team") _whatIfTeam = ctx.pick.id;
+    const help = '<button class="m-chip m-chip--lead" type="button" data-nav data-nav-group="wi-help" data-help>How it works</button>';
+    const search = `<input class="m-input" id="m-wi-q" type="search" placeholder="Search a team or a conference" aria-label="Search teams and conferences" autocomplete="off" value="${_esc(_whatIfPick.q)}" data-nav data-nav-group="filters">`;
+    const aside = `<div class="m-wi-aside"><section class="m-panel" id="m-wi-scenario" aria-live="polite"></section>${ctx.view === "team" ? '<section class="m-panel" id="m-wi-root"></section>' : ""}<section class="m-panel" id="m-wi-saved"></section></div>`;
+    if (ctx.view === "start") return `<section class="m-panel m-wi-hero"><div><h2 class="m-ovl-title">What if that game had gone the other way?</h2>
+          <p>Change any result and see where every team would rank.</p></div>${help}</section>
+      <div class="m-split m-split--roster"><div class="m-wi-aside">
+          <section class="m-panel"><h3 class="m-h3">Try one of these</h3><div class="m-wi-cards" id="m-wi-ideas">${whatIfIdeasHtml(d, m)}</div></section>
+          <section class="m-panel"><h3 class="m-h3">Or pick a team</h3>${search}<div class="m-tilegrid" id="m-wi-teams"></div></section></div>${aside}</div>`;
+    if (ctx.view === "week") return `<div class="m-facts m-viewbar">${help}${search}</div><div class="m-facts m-viewbar" id="m-wi-weeks" role="group" aria-label="Week"></div>
+      <div class="m-split m-split--roster"><section class="m-panel"><div class="m-wi-cards" id="m-wi-cards"></div></section>${aside}</div>`;
+    return `<div class="m-facts m-viewbar">${help}<span class="m-wi-picked">${teamMark(ctx.pick, "m-row-mark")} <b>${_esc(ctx.pick.school)}</b></span>
+        <button class="m-chip" type="button" data-nav data-nav-group="wi-help" data-to="#/whatif/start">Change team</button></div>
+      <div class="m-split m-split--wi"><section class="m-panel m-list" id="m-wi-games" aria-label="Games"></section>${aside}</div>`;
   },
   mount(stage, ctx) {
-    const { d, model: m, pick: team } = ctx;
+    const { d, model: m } = ctx;
     if (!m) return;
-    const changes = whatIfChanges();
-    // Draws the three panels from the scenario as it stands.
+    const changes = whatIfChanges(), teamFor = c => (ctx.view === "team" ? ctx.pick : whatIfLead(d, m, c));
+    const $ = sel => stage.querySelector(sel);
+    // Draws the list the view chooses games or teams from.
+    const drawList = () => {
+      if (ctx.view === "start") $("#m-wi-teams").innerHTML = whatIfTeamsHtml(d, m);
+      else if (ctx.view === "week") { $("#m-wi-weeks").innerHTML = whatIfWeekBarHtml(m); $("#m-wi-cards").innerHTML = whatIfWeekHtml(d, m, changes); }
+      else $("#m-wi-games").innerHTML = whatIfGamesHtml(d, m, changes, ctx.pick);
+    };
+    // Draws every panel from the scenario as it stands.
     const draw = () => {
+      const team = teamFor(changes);
+      drawList();
       const was = whatIfRank(m.base, team.id), now = whatIfRank(whatIfOrder(m, changes), team.id);
-      stage.querySelector("#m-wi-games").innerHTML = whatIfGamesHtml(d, m, changes, team);
-      stage.querySelector("#m-wi-root").innerHTML = whatIfRootingHtml(d, m, changes, team);
+      if ($("#m-wi-root")) $("#m-wi-root").innerHTML = whatIfRootingHtml(d, m, changes, team);
       stage.querySelector("#m-wi-scenario").innerHTML = `<h3 class="m-h3">Your scenario</h3>${changes.size
         ? `<p><b>${_esc(team.school)}: #${was} → #${now}</b> ${_wiMove(was, now)}</p>${whatIfChangesHtml(d, m, changes)}
            <div class="m-facts"><button class="m-chip" type="button" data-nav data-nav-group="wi-scn" data-show>See the new rankings</button><button class="m-chip" type="button" data-nav data-nav-group="wi-scn" data-copy>Copy link</button><button class="m-chip" type="button" data-nav data-nav-group="wi-scn" data-reset>Reset</button></div>
@@ -541,13 +588,13 @@ menuRouter.register("whatif", {
     // The address follows the scenario, without a new step in the history.
     const sync = () => {
       if (menuRouter.current?.ctx !== ctx) return;
-      const hash = whatIfHash(team.id, MENU.season, whatIfCode(changes));
+      const hash = whatIfHash(ctx.view === "team" ? ctx.pick.id : ctx.view, MENU.season, whatIfCode(changes));
       _whatIfSynced = whatIfScenarioPart(hash.split("/").slice(2));
-      if (location.hash !== hash) history.replaceState(null, "", hash);
+      if (location.hash !== hash || !history.state?.wi) history.replaceState({ wi: true }, "", hash);
     };
     // Saves the scenario under the name in the box; the same games saved again replace the old entry.
     const save = () => {
-      const code = whatIfCode(changes), name = stage.querySelector("#m-wi-name").value.trim() || `${team.school} ${MENU.season}`;
+      const team = teamFor(changes), code = whatIfCode(changes), name = stage.querySelector("#m-wi-name").value.trim() || `${team.school} ${MENU.season}`;
       const rest = whatIfSaved().filter(s => !(s.code === code && s.season === MENU.season && s.team === team.id));
       menuChrome.toast(whatIfStore([{ name, season: MENU.season, team: team.id, code }, ...rest]) ? "Scenario saved" : "This browser will not store it. Copy the link instead.");
       stage.querySelector("#m-wi-saved").innerHTML = whatIfSavedHtml();
@@ -555,14 +602,21 @@ menuRouter.register("whatif", {
     const again = key => {
       if (menuRouter.current?.ctx !== ctx) return;
       draw();
-      menuFocus.set((key && stage.querySelector(`[data-game="${key}"]`)) || stage.querySelector("button.m-row--wi"), { scroll: false });
+      menuFocus.set((key && stage.querySelector(`[data-game="${key}"]`)) || stage.querySelector("#m-wi-games button.m-row--wi, #m-wi-ideas button, #m-wi-cards button"), { scroll: false });
     };
     const onClick = e => {
       const key = e.target.closest("[data-game]")?.dataset.game, undo = e.target.closest("[data-undo]")?.dataset.undo;
-      if (key) whatIfOpen(d, m, team, m.games.find(g => g.key === key), again, sync);
+      const week = e.target.closest("[data-week]")?.dataset.week;
+      if (key) { const g = m.games.find(x => x.key === key); whatIfOpen(d, m, teamFor, g, again, sync, !!e.target.closest("[data-flip]") && !changes.has(key)); }
+      else if (week || e.target.closest("[data-close-games]")) {
+        if (week) _whatIfPick.week = week; else _whatIfPick.close = !_whatIfPick.close;
+        drawList();
+        menuFocus.set($(week ? `[data-week="${week}"]` : "[data-close-games]"), { scroll: false });
+      }
+      else if (e.target.closest("[data-help]")) whatIfTour(() => menuFocus.set($("[data-help]"), { scroll: false }));
       else if (undo) { changes.delete(undo); again(); sync(); }
-      else if (e.target.closest("[data-show]")) whatIfOpen(d, m, team, null, again, sync);
-      else if (e.target.closest("[data-copy]")) whatIfCopy(stage, whatIfHash(team.id, MENU.season, whatIfCode(changes), true));
+      else if (e.target.closest("[data-show]")) whatIfOpen(d, m, teamFor, null, again, sync);
+      else if (e.target.closest("[data-copy]")) whatIfCopy(stage, whatIfHash(teamFor(changes).id, MENU.season, whatIfCode(changes), true));
       else if (e.target.closest("[data-save]")) save();
       else if (e.target.closest("[data-load], [data-link], [data-delete]")) {
         const b = e.target.closest("[data-load], [data-link], [data-delete]"), i = Number(b.dataset.load ?? b.dataset.link ?? b.dataset.delete), all = whatIfSaved(), s = all[i];
@@ -575,10 +629,11 @@ menuRouter.register("whatif", {
     };
     draw();
     sync();
-    stage.querySelector("#m-wi-team").addEventListener("change", e => menuRouter.go(`#/whatif/${e.target.value}`));
+    $("#m-wi-q")?.addEventListener("input", e => { _whatIfPick.q = e.target.value; drawList(); });
     stage.addEventListener("click", onClick);
     ctx.cleanups.push(() => stage.removeEventListener("click", onClick));
     if (ctx.dropped) menuChrome.toast(`${ctx.dropped} game${ctx.dropped === 1 ? "" : "s"} in that link could not be used`);
-    if (ctx.show) whatIfOpen(d, m, team, null, again, sync);
+    if (ctx.show) whatIfOpen(d, m, teamFor, null, again, sync);
+    else if (MENU_ENTRY && !changes.size && whatIfFirstVisit()) whatIfTour(() => menuFocus.reset("#m-wi-ideas button"));
   },
 });

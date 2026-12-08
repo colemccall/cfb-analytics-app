@@ -17,6 +17,11 @@
 //
 // Load order: after menuChrome.js, before menuScreens.js.
 
+// Which front door this visit came through: "whatif" (whatif.html) or null (menu.html). The What If door opens on What If with a shorter
+// section bar; every screen is the same. Its own name goes back in the address, so a reload or a copied address comes through it again.
+const MENU_ENTRY = new URLSearchParams(location.search).get("entry") === "whatif" ? "whatif" : null;
+if (MENU_ENTRY) { try { history.replaceState(history.state, "", `whatif.html${location.hash}`); } catch (e) { /* the address stays as it was */ } }
+
 const MENU = { season: CONFIG.CURRENT_SEASON, teamId: null };
 
 // Reads what the menu remembers. Anything missing or malformed is ignored.
@@ -56,7 +61,7 @@ const MENU_TEAM_SCREENS = new Set(["team", "team-ratings", "roster", "depth", "s
 // home page. A team screen with no team to show (no team in the route, none followed) is team select.
 menuRouter.parse = function (hash) {
   const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
-  let id = parts[0] || "home", params = parts.slice(1), teamId = null;
+  let id = parts[0] || MENU_ENTRY || "home", params = parts.slice(1), teamId = null;
   if (id === "team" && /^\d+$/.test(parts[1] || "")) {
     teamId = Number(parts[1]);
     id = parts[2] ? (MENU_TEAM_SUBS[parts[2]] || "team") : "team";
@@ -85,9 +90,9 @@ menuRouter.go = function (path) {
 // instead of doing nothing.
 menuRouter.back = function () {
   const id = this.current && this.current.id;
-  if (id === "home") { menuChrome.openMenu(); return; }
+  if (id === (MENU_ENTRY || "home") && (!MENU_ENTRY || this.current.ctx.view === "start")) { menuChrome.openMenu(); return; }
   if (history.length > 1 && this.current) history.back();
-  else this.go("#/home");
+  else this.go(MENU_ENTRY ? "#/whatif/start" : "#/home");
 };
 
 // Moves the season one step (±1) within the seasons that exist, wrapping, and
@@ -170,10 +175,10 @@ menuRouter.render = async function () {
     catch (e) { stage.insertAdjacentHTML("afterbegin", menuErrorPanel(`Part of this screen failed to start: ${e && e.message ? e.message : e}`, true)); }
   }
   stage.querySelectorAll("[data-retry]").forEach(b => b.addEventListener("click", () => menuRouter.render()));
-  menuFocus.reset(def.prefer ? def.prefer(ctx) : null);
+  if (!menuChrome.overlay) menuFocus.reset(def.prefer ? def.prefer(ctx) : null);      // a window the screen opened keeps the selection
   // The slideshow behind the screen (home: famous stadiums; a team's screens: that team). Never waits on or blocks the screen.
   fetchBackdrops().then(b => menuBackdrop.apply(route, b, ctx.team)).catch(() => menuBackdrop.show({ kind: "none" }));
-  document.title = `${title} — CFB Analytics`;
+  document.title = `${title} — ${MENU_ENTRY ? "College Football What If" : "CFB Analytics"}`;
 };
 
 // Old addresses (v4.25). The classic pages are retired; each is a stub that forwards its query string to this page, and this turns

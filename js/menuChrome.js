@@ -58,6 +58,7 @@ menuChrome.build = function (root) {
   this.el.season.querySelectorAll(".m-step").forEach(b =>
     b.addEventListener("click", () => menuRouter.stepSeason(parseInt(b.dataset.step))));
   this.root = root;
+  if (MENU_ENTRY) root.dataset.entry = MENU_ENTRY;
   this.setMode(menuChrome.savedMode(), false);
   menuInput.on("mode", () => { this.setMode(this.mode === "light" ? "dark" : "light", true); return true; });
   this.loadTicker();
@@ -103,6 +104,15 @@ const MENU_SECTIONS = [
     pages: [["How It Works", "#/guide", ["guide"]], ["Methods", "#/methods", ["methods"]], ["Research", "#/research", ["research"]], ["Build Log", "#/changes", ["changes"]]] },
 ];
 
+// The sections of the front door in use. The What If door (MENU_ENTRY) leads with What If and leaves out Home and My Team, which belong
+// to the full site; every screen can still be reached from the Menu.
+menuChrome.sections = function () {
+  if (!MENU_ENTRY) return MENU_SECTIONS;
+  return [{ id: "whatif", label: "What If", to: "#/whatif/start", screens: ["whatif"] },
+          ...MENU_SECTIONS.filter(s => !["home", "myteam"].includes(s.id)).map(s => (s.id !== "season" ? s
+            : { ...s, label: "Rankings", screens: s.screens.filter(x => x !== "whatif"), pages: s.pages.filter(p => p[1] !== "#/whatif") }))];
+};
+
 // Which section a route is in, and which team its pages belong to. A team's own screens are My Team when the team is the one
 // followed, else Teams; a game is Teams. `team` is the team the screen is showing (the router's banner team).
 menuChrome.locate = function (route, team) {
@@ -111,9 +121,9 @@ menuChrome.locate = function (route, team) {
   if (teamScreen) {
     const teamId = route.teamId || (team && team.id) || MENU.teamId;
     const mine = id !== "game" && teamId && teamId === MENU.teamId;
-    return { section: mine ? "myteam" : "teams", teamId };
+    return { section: mine && !MENU_ENTRY ? "myteam" : "teams", teamId };
   }
-  const s = MENU_SECTIONS.find(x => x.screens.includes(id));
+  const s = this.sections().find(x => x.screens.includes(id));
   return { section: s ? s.id : null, teamId: null };
 };
 
@@ -124,7 +134,7 @@ menuChrome.pagesOf = function (section, route, teamId) {
     const own = MENU_TEAM_PAGES.map(([label, sub, ids]) => ({ label, to: menuTeamPath(teamId, sub), here: ids.includes(route.id) }));
     return section === "teams" ? [{ label: "All Teams", to: "#/team-select", here: false }, ...own] : own;
   }
-  const s = MENU_SECTIONS.find(x => x.id === section);
+  const s = this.sections().find(x => x.id === section);
   return (s && s.pages ? s.pages : []).map(([label, to, ids, test]) => ({ label, to, here: ids.includes(route.id) && (!test || test(route)) }));
 };
 
@@ -133,13 +143,15 @@ menuChrome.pagesOf = function (section, route, teamId) {
 menuChrome.drawNav = function (route, team) {
   route = route || { id: "home", params: [] };
   const { section, teamId } = this.locate(route, team);
-  const bar = MENU_SECTIONS.map(s => {
+  const bar = this.sections().map(s => {
     const to = s.id === "myteam" ? (MENU.teamId ? menuTeamPath(MENU.teamId) : "#/team-select") : s.to;
     const here = s.id === section;
     return `<button class="m-navbtn${here ? " is-here" : ""}" type="button" data-nav data-nav-group="nav" data-to="${to}"${here ? ' aria-current="page"' : ""}>${s.label}</button>`;
-  }).join("") + `<button class="m-navbtn m-navbtn--menu" type="button" data-nav data-nav-group="nav" data-nav-more aria-label="Open the menu">Menu</button>`;
+  }).join("") + (MENU_ENTRY ? '<button class="m-navbtn" type="button" data-nav data-nav-group="nav" data-full-site>Full site ↗</button>' : "")
+    + `<button class="m-navbtn m-navbtn--menu" type="button" data-nav data-nav-group="nav" data-nav-more aria-label="Open the menu">Menu</button>`;
   this.el.nav.innerHTML = bar;
   this.el.nav.querySelector("[data-nav-more]").addEventListener("click", () => this.openMenu());
+  this.el.nav.querySelector("[data-full-site]")?.addEventListener("click", () => { location.href = `menu.html${location.hash.startsWith("#/whatif/start") ? "" : location.hash}`; });
   const pages = section ? this.pagesOf(section, route, teamId) : [];
   const sub = this.el.subnav;
   sub.hidden = pages.length < 2;

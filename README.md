@@ -16,6 +16,8 @@ The app surfaces EDGE ratings — opponent-adjusted per-game production scores �
 
 ## The site is one menu
 
+`whatif.html` is a second front door: the same app, opened on What If with a shorter section bar.
+
 `menu.html` is the whole app. Seven sections run along the top, a second bar lists the pages of the one you are in, and a
 quick menu (Start / H) lists every screen. How the files fit together is in [`js/README.md`](js/README.md),
 [`css/README.md`](css/README.md), [`data/README.md`](data/README.md) and [`tools/README.md`](tools/README.md); where the
@@ -98,7 +100,7 @@ python -m http.server 8000
 4. js/leagueData.js, js/dataTable.js
 5. the registries and their renderers — methods, changes, guide, findings (+ *Page.js)
 6. js/menuInput.js, menuFocus.js, menuChrome.js, menuBackdrop.js, menuRouter.js   — the frame
-7. js/menuScreens*.js, menuCard.js, menuWeekly.js, menuGame.js, menuWhatIf.js, menuStorylines.js, menuHome.js — the screens
+7. js/menuScreens*.js, menuCard.js, menuWeekly.js, menuGame.js, menuWhatIf.js, menuWhatIfPick.js, menuStorylines.js, menuHome.js — the screens
 ```
 
 `config.js` must load first — everything else depends on `CONFIG`. A file may use anything defined above it.

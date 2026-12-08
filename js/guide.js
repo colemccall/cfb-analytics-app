@@ -322,15 +322,18 @@ const GUIDE = [
     id: "page-whatif",
     group: "pages",
     title: "What If: change a result and see the rankings move",
-    summary: `Season › What If asks what the rankings would be had a game gone differently. Pick a team, click one of its games, change the score and confirm.
+    summary: `Season › What If asks what the rankings would be had a game gone differently. Pick a game, say who wins and confirm.
       The whole ranking is worked out again and shown in the window.`,
     panels: [
-      { name: "Games", what: "The team's games. IF FLIPPED is where the team would rank if that game alone went the other way." },
+      { name: "Start", what: "Six ready-made scenarios (close losses that would have moved a top-40 team most) and every team, with a search by team or conference." },
+      { name: "By week", what: "Every game of a week as a card. Close games only keeps the one-score ones." },
+      { name: "By team", what: "The team's games. IF FLIPPED is where the team would rank if that game alone went the other way." },
       { name: "Your scenario", what: "Every game you have changed, with an Undo for each, and the team's rank before and after." },
       { name: "Who they needed", what: "The five results in other teams' games that would have helped most had they gone the other way. Click one to try it." },
     ],
     controls: [
-      { name: "Click a game", what: "Opens the window on its score. Type a new score, or Swap the result, then Simulate." },
+      { name: "Click a game", what: "Opens the window on its score. Tap the team that should win, or set the score with the buttons or by typing, then Simulate." },
+      { name: "How it works", what: "A six-page window that explains the steps and the ranking. It opens by itself on a first visit to the What If site." },
       { name: "Review", what: "Lists every change before anything is applied. Confirm works out the rankings, Add another game keeps the change and goes back, Cancel drops it." },
       { name: "New rankings", what: "The teams involved with their old and new places, and a window with the new top 25." },
       { name: "Save", what: "Keeps the scenario in this browser under the name in the box. Saved scenarios lists them, each with a link and a Delete." },
@@ -340,7 +343,7 @@ const GUIDE = [
       { name: "Title-game hint", what: "Says when a change would have put a different team in a conference championship, or left teams level for a place." },
       { name: "Reset", what: "Puts every game back to what happened." },
     ],
-    tips: ["A game still to be played can be given a score too.", "Change the year to rerun a past season, bowls and playoff included (2016 on)."],
+    tips: ["To send What If to somebody, give them `whatif.html`: the same site, opened on What If with a shorter menu. Copied links already go there.", "A game still to be played can be given a score too.", "Change the year to rerun a past season, bowls and playoff included (2016 on)."],
     methods: ["earned-ranking"],
     limits: `Only the rankings move. Team and player ratings do not, because a changed score has no box score behind it. Every other game stays as it was played, title games
       included. The title-game hint goes by league records from 2024 on, does not work out tiebreakers, and leaves out the Sun Belt, whose divisions it does not know. It says what the ranking would be, not how likely the result was.`,

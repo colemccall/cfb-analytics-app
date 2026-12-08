@@ -1326,7 +1326,7 @@ check("menu: What If changes a game, reviews it, shows the new rankings inside t
   await page.locator('[data-act="close"]').click();
   assert(/No changes yet/.test(await page.locator("#m-wi-scenario").innerText()), "Cancel kept a change");
   await first.click();
-  await page.locator('[data-act="swap"]').click();
+  await page.locator('[data-win][aria-pressed="false"]').click();
   await page.locator('[data-act="review"]').click();
   assert(await page.locator(".m-ovl-panel--wi .m-ptable--wi tbody tr").count() === 1, "the review does not list the one change");
   assert(/No changes yet/.test(await page.locator("#m-wi-scenario").innerText()), "a change was applied before Confirm");
@@ -1367,7 +1367,7 @@ check("menu: a What If scenario survives a reload, saves, opens from its link on
   });
   assert(rule.leagues >= 25 && !rule.wrong.length && rule.hints > 20, `title pairings by league record: ${JSON.stringify(rule)}`);
   await page.locator("#m-wi-games button.m-row--wi", { hasText: /#\d+/ }).first().click();
-  await page.locator('[data-act="swap"]').click();
+  await page.locator('[data-win][aria-pressed="false"]').click();
   await page.locator('[data-act="review"]').click();
   await page.locator('[data-act="confirm"]').click();
   await page.locator('[data-act="close"]').click();
@@ -1427,6 +1427,58 @@ check("menu: What If steps back without losing anything, with the browser's Back
   await page.evaluate(() => history.back());
   await page.waitForFunction(() => !document.querySelector(".m-overlay") && /_(62-3|3-62)$/.test(location.hash), null, { timeout: 5000 });
   assert(await page.locator("#m-wi-scenario [data-undo]").count() === 1, "the confirmed scenario was lost on the way out");
+  return page;
+});
+
+check("menu: whatif.html opens on What If with the tour, and a new visitor can flip a game from an idea, a search or a week", async ctx => {
+  const page = await openPage(ctx, "whatif.html");
+  await page.waitForSelector("[data-tour]", { timeout: 45000 });
+  for (let i = 0; i < 5; i++) await page.locator('[data-tour="next"]').click();
+  assert(/How the ranking works/i.test(await page.locator(".m-ovl-title").last().innerText()), "the tour does not end on how the ranking works");
+  await page.locator('[data-tour="next"]').click();
+  assert(/whatif\.html#\/whatif\/start/.test(page.url()), `the address is not the What If door's: ${page.url()}`);
+  const nav = (await page.locator("#m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
+  assert(nav[0] === "WHAT IF" && nav.some(t => t.startsWith("FULL SITE")) && !nav.includes("HOME"), `sections: ${nav}`);
+  assert(await page.locator("#m-wi-ideas .m-wi-card").count() === 6, "not six ready-made scenarios");
+  const promised = (await page.locator("#m-wi-ideas .m-wi-card strong").first().innerText()).trim();
+  await page.locator("#m-wi-ideas .m-wi-card").first().click();
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="confirm"]').click();
+  assert((await page.locator(".m-wi-tile b").first().innerText()).trim() === promised, "a ready-made scenario does not give the move it promised");
+  await page.locator('[data-act="close"]').click();
+  await page.fill("#m-wi-q", "big ten");
+  const tiles = await page.locator("#m-wi-teams .m-tile").count();
+  assert(tiles >= 14 && tiles <= 20, `a conference search shows ${tiles} teams`);
+  await page.locator("#m-wi-teams .m-tile").first().click();
+  await waitCount(page, "#m-wi-games button.m-row--wi", 8);
+  assert(await page.locator("#m-wi-scenario [data-undo]").count() === 1, "picking a team lost the scenario");
+  await page.locator(".m-tab", { hasText: /by week/i }).click();
+  await waitCount(page, "#m-wi-cards .m-wi-card", 1);
+  await page.fill("#m-wi-q", "");
+  const all = await waitCount(page, "#m-wi-cards .m-wi-card", 5);
+  await page.locator("[data-close-games]").click();
+  const close = await page.locator("#m-wi-cards .m-wi-card").count();
+  assert(close > 0 && close < all, `close games only: ${close} of ${all}`);
+  await page.locator("#m-wi-cards .m-wi-card:not(.is-changed)").first().click();
+  await page.locator('[data-win][aria-pressed="false"]').click();
+  await page.locator('[data-bump="1"]').first().click();
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="another"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#m-wi-scenario [data-undo]").length === 2 && location.hash.includes("~"), null, { timeout: 5000 });
+  // The browser's Back goes to the team looked at before and keeps both games.
+  await page.evaluate(() => history.back());
+  await waitCount(page, "#m-wi-games button.m-row--wi", 8);
+  assert(await page.locator("#m-wi-scenario [data-undo]").count() === 2, "Back to another view lost a change");
+  await page.reload();
+  await waitCount(page, "#m-wi-scenario [data-undo]", 2);
+  assert(page.url().includes("whatif.html") && await page.locator("[data-tour]").count() === 0, "a reload left the What If door or showed the tour again");
+  for (const view of ["start", "week"]) {
+    const phone = await openPage(ctx, `whatif.html#/whatif/${view}`, { width: 375, height: 740 });
+    await waitCount(phone, ".m-wi-card", 1);
+    assert(await noHorizontalScroll(phone), `What If ${view} scrolls sideways on a phone`);
+  }
+  await page.locator("[data-full-site]").click();
+  await page.waitForFunction(() => location.pathname.endsWith("menu.html") && document.querySelector("#m-nav")?.innerText.toUpperCase().includes("MY TEAM"), null, { timeout: 20000 });
   return page;
 });
 

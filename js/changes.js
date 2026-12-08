@@ -33,6 +33,37 @@
 
 const CHANGES = [
   {
+    id: "v4.31-what-if-front-door",
+    version: "v4.31",
+    date: "2026-12-08",
+    title: "A second front door that opens on What If, easier ways to pick a game, and a How it works window",
+    summary: `whatif.html opens the same site on What If, for people who have never seen it. It has a shorter section bar, a window that explains the steps and the ranking, and a button to the full site. Choosing is easier in both: ready-made scenarios, a searchable wall of teams, every game by week, and a tap on the team that should win. Copied links and reports now open through it.`,
+    motivation: `The owner: "can we make a second niterface for this app? in a lot of ways, i want the full functions to be there, but i want to enter through the what if, being able to share this with others, and have ti easy for them to use. improve the selcetion methods and create a tutorial/explanation button that laucnhes a window explaining".`,
+    did: [
+      { what: "whatif.html, a second entry to the same app", why: "It forwards to menu.html and its own name stays in the address, so a reload or a copied address comes back through it. Every screen is the same code; only the section bar, the opening screen and the ticker differ. Its tags give a shared link a title and a line of text in a message.", cost: "One short redirect on the way in." },
+      { what: "Three ways to choose: Start, By team, By week (js/menuWhatIfPick.js)", why: "The old way was a drop-down of 138 names. Start has six ready-made scenarios and the teams by rank, searched by name or conference. By week shows every game as a card, with a button for one-score games.", cost: "Start works out about 100 scenarios when it opens." },
+      { what: "Tap who wins", why: "Two team buttons replace Swap the result, and plus and minus buttons sit beside each score. An unplayed game starts from 24-21, which can be changed.", cost: "None." },
+      { what: "How it works", why: "Six short pages: the steps, sharing, and the ranking in plain words. It opens by itself once, on a first visit through whatif.html, and never over a shared result. Its numbers are read from the solve.", cost: "A first visit has one window to skip." },
+      { what: "The browser's Back keeps the scenario between views", why: "Going Back to a team looked at earlier could bring back the scenario as it was then, losing later changes.", cost: "None." },
+    ],
+    tried: [
+      { what: "A separate copy of the app", result: "Two of everything to keep in step. The front door is one short file.", verdict: "rejected" },
+      { what: "Ready-made scenarios picked by hand", result: "They would go stale every week and say nothing about past seasons. They are worked out from the games.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Clicks from opening the site to new rankings, for a ready-made scenario", before: "-", after: "3: the scenario, Simulate, Confirm" },
+    ],
+    gates: [
+      { check: "UI smoke", result: "87 of 87, one new: the front door, the tour, all three ways to choose, Back, reload, phone width and the way to the full site" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; pytest (pipeline)", result: "all site checks pass; 678 passed, 2 failed, both known and not edited" },
+    ],
+    unfixed: `**A shared link shows the same title and text whatever the scenario,** and no picture: the scenario is in the part of the address a messaging app does not read.
+      **Not tried with people who have never seen the site.**
+      **2026's bowls still need the postseason refresh** (docs/IDEAS.md).`,
+    methods: ["earned-ranking"],
+    files: ["whatif.html", "js/menuWhatIfPick.js", "js/menuWhatIf.js", "js/menuRouter.js", "js/menuChrome.js", "css/menu.css", "js/guide.js", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.30.2-what-if-report-and-back",
     version: "v4.30.2",
     date: "2026-12-06",
