@@ -33,6 +33,39 @@
 
 const CHANGES = [
   {
+    id: "v4.32-what-if-ripple-and-schedule",
+    version: "v4.32",
+    date: "2026-12-11",
+    title: "What If: see how a change spreads through the schedule, and change the schedule itself",
+    summary: `Two additions to What If. The new rankings now have a Ripple effect view: every team whose number moved, grouped by how far it is along the schedule from the changed game, and the game that links it. A scenario can also change the schedule: give a game another opponent, take it off, or add a game in an open week. Two results surprised. Adding a 38-10 win over Northern Illinois drops Indiana from 8th to 10th. And a team given a new opponent takes the game away from the team it really played.`,
+    motivation: `The owner: "the ability to see how one game has downstream effects ... would it not also raise boise state, who dominated western michigan. would it not also lower oklahoma", and "the ability to actually change the schedule ... indiana plays so few p4 non conference games, id love to see what a win or loss there would do ... what if they played NIU instead".`,
+    did: [
+      { what: "Ripple effect (whatIfRipple)", why: "The solve already moved every connected team: this shows it. Teams are grouped as in the changed games, played them, played their opponents, and further. Each row has its change in points and places and the game that links it to the group before.", cost: "None: it reads the same solve." },
+      { what: "Schedule changes: another opponent, taken off, added", why: "A change is now a score, a score with new teams, removed, or a new game. Score changes still reuse the season's inverse; a schedule change builds the matrix again (about 8 ms) and keeps it while the scenario has the same games. Links carry all of them.", cost: "The window has a schedule row and an opponent picker. Every function that read a game's teams now reads them through the scenario." },
+      { what: "The window names the team that loses its game", why: "Giving a game another opponent removes it from the other team's schedule. UCLA drops from 16th to 20th when California plays Northern Illinois instead.", cost: "None." },
+    ],
+    tried: [
+      { what: "Give the dropped team a replacement game", result: "There is no honest choice for who it would have played, so the window says what happens instead.", verdict: "rejected" },
+      { what: "Show only the teams that change places in the ripple", result: "Western Michigan over Michigan moves Boise State 0.17 points and Oklahoma 0.18, and neither changes places. That is exactly what the question was about.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Western Michigan beats Michigan 13-12 (week 1)", before: "-", after: "Western Michigan +2.07 (63rd to 49th), Michigan -1.89 (59th to 70th), Boise State +0.17 (21st), Oklahoma -0.18 (17th), Ohio State -0.22 (23rd to 24th)" },
+      { label: "Indiana adds a week 2 game", before: "8th", after: "beats Oregon 27-24: 7th; loses 24-27: 10th; beats Northern Illinois 38-10: 10th. A win counts its margin only to 7, and the order expected Indiana to beat Northern Illinois by more" },
+      { label: "An SEC or ACC team's non-conference loss to a power team, replaced by a win over Northern Illinois", before: "-", after: "South Carolina 39th to 34th (Clemson 32nd to 33rd); Florida State 79th to 70th; Boston College 85th to 74th" },
+      { label: "Browser order against the published one, 2016-2026", before: "0.000", after: "0.000 points in every season" },
+    ],
+    gates: [
+      { check: "UI smoke", result: "88 of 88, one new: the ripple reaches Boise State and Oklahoma in opposite directions; a game added, one given another opponent, one taken off; the review, the ripple view and a link that carries all three" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; pytest (pipeline)", result: "all site checks pass; 678 passed, 2 failed, both known and not edited" },
+    ],
+    unfixed: `**The team that loses its game gets nothing in its place.**
+      **An added game counts once, never 1.5,** even in title week.
+      **A game can be added in a week the opponent is already playing.** Only the team whose page is open is limited to its open weeks.
+      **2026's bowls still need the postseason refresh** (docs/IDEAS.md).`,
+    methods: ["earned-ranking"],
+    files: ["js/menuWhatIf.js", "js/menuWhatIfPick.js", "js/guide.js", "css/menu.css", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.31-what-if-front-door",
     version: "v4.31",
     date: "2026-12-08",

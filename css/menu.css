@@ -894,6 +894,10 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-wi-score .m-input { width: 100%; min-width: 0; text-align: center; font-size: 1.4rem; appearance: textfield; }
 .m-wi-score .m-input::-webkit-inner-spin-button { appearance: none; }
 .m-wi-tour { min-height: 11rem; }
+.m-wi-sched { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.5rem 0; }
+.m-wi-opps { max-height: 22rem; margin: 0.5rem 0; }
+.m-wi-more summary { cursor: pointer; color: var(--m-muted); font-size: var(--fs-sm); margin: 0.3rem 0; }
+.m-wi-addrow .m-pname { color: var(--m-accent); font-weight: 700; }
 .m-wi-tour li, .m-wi-tour p { margin-bottom: 0.6rem; }
 .menu-app[data-entry="whatif"] .m-ticker { display: none; }
 .m-ovl-panel--wi { width: min(760px, calc(100% - 2rem)); }

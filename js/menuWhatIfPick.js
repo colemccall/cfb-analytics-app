@@ -70,13 +70,13 @@ function whatIfWeek(m) {
 function whatIfWeekHtml(d, m, changes) {
   const q = _whatIfPick.q.trim().toLowerCase(), week = whatIfWeek(m), order = whatIfOrder(m, changes);
   const place = id => whatIfRank(order, id) ?? 999;
-  const games = m.games.filter(g => _wiWhen(g) === week && (whatIfMatches(menuTeamById(d, g.h), q) || whatIfMatches(menuTeamById(d, g.a), q))
+  const games = whatIfLineup(m, changes, true).filter(g => _wiWhen(g) === week && (whatIfMatches(menuTeamById(d, g.h), q) || whatIfMatches(menuTeamById(d, g.a), q))
     && (!_whatIfPick.close || (g.hs != null && Math.abs(g.hs - g.as) <= WHATIF_CLOSE))).sort((a, b) => Math.min(place(a.h), place(a.a)) - Math.min(place(b.h), place(b.a)));
   const side = (g, s, id, mine, theirs) => `<span class="m-wi-cardline${s.hs != null && mine > theirs ? " is-winner" : ""}">${_wiMark(d, id)}<span>${_wiName(d, id)} <small>#${place(id)}</small></span><b>${mine ?? "–"}</b></span>`;
   return games.map(g => {
-    const s = changes.get(g.key) || g;
+    const tag = g.gone ? "TAKEN OFF THE SCHEDULE" : g.added ? "ADDED" : g.moved ? "NEW OPPONENT" : changes.has(g.key) ? "CHANGED" : null;
     return `<button class="m-wi-card${changes.has(g.key) ? " is-changed" : ""}" type="button" data-nav data-nav-group="wi-cards" data-game="${g.key}">
-      ${side(g, s, g.a, s.as, s.hs)}${side(g, s, g.h, s.hs, s.as)}<small>${changes.has(g.key) ? "CHANGED" : s.hs == null ? "To play" : g.neutral ? "Neutral site" : `At ${_wiName(d, g.h)}`}</small></button>`;
+      ${side(g, g, g.a, g.as, g.hs)}${side(g, g, g.h, g.hs, g.as)}<small>${tag || (g.hs == null ? "To play" : g.neutral ? "Neutral site" : `At ${_wiName(d, g.h)}`)}</small></button>`;
   }).join("") || '<p class="m-empty">No game here matches that.</p>';
 }
 
@@ -97,8 +97,10 @@ function whatIfTourPages() {
     ["1. Pick a game", `<ul><li><b>Start</b> has ready-made scenarios and every team. Type a team or a conference to narrow it down.</li>
       <li><b>By team</b> lists one team's games. "If flipped" shows where each one alone would put the team.</li>
       <li><b>By week</b> shows every game that week. "Close games only" keeps the one-score ones.</li></ul>`],
-    ["2. Say who wins", `<p>Tap the team that should win, and the score swaps. To be exact, change the score with the buttons or type it.</p><p>Then press <b>Simulate</b>.</p>`],
+    ["2. Say who wins, or who they play", `<p>Tap the team that should win, and the score swaps. To be exact, change the score with the buttons or type it.</p>
+      <p>To change the schedule, give a game another opponent, take it off, or use <b>Add a game</b> on a team's list. Then press <b>Simulate</b>.</p>`],
     ["3. Review, then see the rankings", `<p>You see every change before it counts. Press <b>Confirm</b> and the new top 25 appears, with how far each team moved.</p>
+      <p><b>Ripple effect</b> shows how the change spread: teams that beat the new winner rise, teams that lost to the new loser fall.</p>
       <p><b>Back</b> keeps your scores, so you can tweak one and carry on. <b>Add another game</b> builds a bigger scenario.</p>`],
     ["4. Share it", `<ul><li><b>Copy link</b> sends a friend your scenario, and they can change it.</li><li><b>Save as PDF</b> and <b>Download page</b> put it on one sheet.</li><li><b>Save</b> keeps it in this browser.</li></ul>`],
     ["How the ranking works", `<ul><li><b>Winning comes first.</b> A win is worth ${WHATIF.bonus} points and a loss costs ${WHATIF.bonus}. The margin adds up to ${WHATIF.cap} more, so running up the score does not help.</li>

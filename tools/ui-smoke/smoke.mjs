@@ -1482,6 +1482,54 @@ check("menu: whatif.html opens on What If with the tour, and a new visitor can f
   return page;
 });
 
+check("menu: What If changes the schedule (a new opponent, a game taken off, one added), shows the ripple, and a link carries all three", async ctx => {
+  const page = await openMenuIn(ctx, "#/whatif/start", CURRENT);
+  await waitCount(page, "#m-wi-ideas .m-wi-card", 1);
+  const ids = await page.evaluate(async () => { const d = await menuTeams(MENU.season); const id = s => d.teams.find(t => t.school === s).id; return { ind: id("Indiana"), wmu: id("Western Michigan"), boise: id("Boise State"), ok: id("Oklahoma") }; });
+  // Western Michigan over Michigan reaches Boise State (which beat Western Michigan) and Oklahoma (which lost to Michigan), in opposite directions.
+  const moves = await page.evaluate(async ({ wmu, boise, ok }) => {
+    const d = await menuTeams(MENU.season), m = whatIfModel(d, await fetchPowerGames(MENU.season));
+    const g = m.games.find(x => x.week === 1 && [x.h, x.a].includes(wmu)), c = whatIfFlip(new Map(), g), now = m.solve(c);
+    const rip = whatIfRipple(d, m, c), at = id => rip.findIndex(gr => gr.rows.some(r => r.id === id));
+    return { boise: now.get(boise) - m.base.get(boise), ok: now.get(ok) - m.base.get(ok), boiseGroup: at(boise), groups: rip.map(gr => gr.title) };
+  }, ids);
+  assert(moves.boise > 0.05 && moves.ok < -0.05 && moves.boiseGroup === 1, `the change does not spread as it should: ${JSON.stringify(moves)}`);
+  await page.evaluate(id => menuRouter.go(`#/whatif/${id}`), ids.ind);
+  await waitCount(page, "#m-wi-games [data-add]", 1);
+  await page.locator("[data-add]").click();
+  await page.fill("#m-wi-oq", "oregon");
+  await page.locator("[data-opp]").first().click();
+  await page.locator('[data-win="hs"]').click();
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="another"]').click();
+  await waitCount(page, "#m-wi-games .m-tag", 1);
+  assert(/ADDED/.test(await page.locator("#m-wi-games").innerText()), "the added game is not on Indiana's list");
+  const real = page.locator("#m-wi-games button.m-row--wi:not(.is-changed):not([data-add])");
+  await real.first().click();
+  await page.locator("[data-replace]").first().click();
+  await page.locator('[data-power="no"]').click();
+  await page.locator("[data-opp]").first().click();
+  assert(/loses this game from its schedule/.test(await page.locator(".m-ovl-panel").innerText()), "the window does not say who loses the game");
+  await page.locator('[data-win][aria-pressed="false"]').first().click();
+  await page.locator('[data-act="review"]').click();
+  await page.locator('[data-act="another"]').click();
+  await real.first().click();
+  await page.locator("[data-remove]").click();
+  await page.locator('[data-act="review"]').click();
+  assert(await page.locator(".m-ovl-panel--wi .m-ptable--wi tbody tr").count() === 3, "the review does not list the three schedule changes");
+  await page.locator('[data-act="confirm"]').click();
+  await page.locator('[data-view="ripple"]').click();
+  assert(/in the changed games/i.test(await page.locator(".m-wi-window").innerText()), "no ripple view");
+  await page.locator('[data-act="close"]').click();
+  await page.waitForFunction(() => /x\d+-\d+-\d+n?_\d+-\d+/.test(location.hash) && /_x(~|$)/.test(location.hash) && /_\d+-\d+_\d+-\d+/.test(location.hash), null, { timeout: 5000 });
+  const rank = await page.locator("#m-wi-scenario p b").first().innerText();
+  const other = await openMenuIn(ctx, `${await page.evaluate(() => location.hash)}/show`, PLAYED);
+  await waitCount(other, ".m-wi-window tbody tr", 25);
+  await other.locator('[data-act="close"]').click();
+  assert(await other.locator("#m-wi-scenario [data-undo]").count() === 3 && await other.locator("#m-wi-scenario p b").first().innerText() === rank, "the link does not carry the schedule changes");
+  return page;
+});
+
 check("menu: the Games tab and the flipped Rankings do not scroll sideways at 1280px or on a phone", async ctx => {
   assert(WEEKLY && WEEKLY.pid, "no weekly files on disk to check against");
   let last = null;

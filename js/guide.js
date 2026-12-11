@@ -338,6 +338,8 @@ const GUIDE = [
       { name: "New rankings", what: "The teams involved with their old and new places, and a window with the new top 25." },
       { name: "Save", what: "Keeps the scenario in this browser under the name in the box. Saved scenarios lists them, each with a link and a Delete." },
       { name: "Copy link", what: "Copies an address that opens the same scenario on its new rankings, for anyone. The page's own address holds the scenario too, so a reload keeps it." },
+      { name: "Change the schedule", what: "In a game's window: give it another opponent (the team whose page is open keeps its place), or take it off the schedule. On a team's list, Add a game puts a new one in an open week, at home, away or at a neutral site. The team that loses its game is named in the window." },
+      { name: "Ripple effect", what: "On the new rankings: every team whose number moved, grouped by how far it is along the schedule from the changed games, with the game that links it." },
       { name: "Save as PDF / Download page", what: "On the new rankings: what changed, what it did and the new top 25 on one sheet. Save as PDF opens the browser's print window (choose PDF there); Download page saves an .html file that opens anywhere." },
       { name: "Back", what: "Goes one step back in the window with your scores kept, so you can tweak one and carry on. Escape and the browser's Back do the same. Edit, in the review, reopens any game." },
       { name: "Title-game hint", what: "Says when a change would have put a different team in a conference championship, or left teams level for a place." },
@@ -346,7 +348,7 @@ const GUIDE = [
     tips: ["To send What If to somebody, give them `whatif.html`: the same site, opened on What If with a shorter menu. Copied links already go there.", "A game still to be played can be given a score too.", "Change the year to rerun a past season, bowls and playoff included (2016 on)."],
     methods: ["earned-ranking"],
     limits: `Only the rankings move. Team and player ratings do not, because a changed score has no box score behind it. Every other game stays as it was played, title games
-      included. The title-game hint goes by league records from 2024 on, does not work out tiebreakers, and leaves out the Sun Belt, whose divisions it does not know. It says what the ranking would be, not how likely the result was.`,
+      included. A team given a new opponent loses the game it really played, and the team it played does not get a replacement. The title-game hint goes by league records from 2024 on, does not work out tiebreakers, and leaves out the Sun Belt, whose divisions it does not know. It says what the ranking would be, not how likely the result was.`,
   },
 
   {
