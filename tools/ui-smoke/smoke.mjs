@@ -288,7 +288,8 @@ check("retired: every old page is a stub, the classic scripts are gone, and the 
     if (fs.existsSync(path.join(APP_ROOT, "js", `${f}.js`))) bad.push(`js/${f}.js is still there`);
   }
   const menu = fs.readFileSync(path.join(APP_ROOT, "menu.html"), "utf8");
-  for (const m of menu.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)) {
+  for (const m of menu.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)(?:\?v=([^"]*))?"/g)) {
+    if (m[2] !== CONFIG_SRC.match(/VERSION:\s*"([^"]+)"/)[1]) bad.push(`menu.html loads ${m[1]} as ?v=${m[2]}, not the release`);
     if (!fs.existsSync(path.join(APP_ROOT, m[1]))) bad.push(`menu.html loads ${m[1]}, which does not exist`);
   }
   assert(!bad.length, bad.join("\n      "));

@@ -274,9 +274,9 @@ function whatIfRippleHtml(d, m, changes) {
   return `<p class="m-note">Every game is worked out together, so a change spreads along the schedule. Beat a team that now looks better and you rise;
       lose to a team that now looks worse and you fall. The effect fades with each step.</p>
     ${whatIfRipple(d, m, changes).map(g => {
-      const row = r => `<tr><td>${_wiMark(d, r.id)} ${_wiName(d, r.id)}</td><td class="m-note">${_wiVia(d, r.via, r.id)}</td>
+      const row = r => `<tr><td>${_wiMark(d, r.id)} ${_wiName(d, r.id)}<small class="m-wi-via">${_wiVia(d, r.via, r.id)}</small></td>
         <td>${r.delta >= 0 ? "+" : "−"}${Math.abs(r.delta).toFixed(2)}</td><td>#${r.was ?? "—"} → #${r.now ?? "—"}</td><td>${r.was === r.now ? '<span class="m-wi-same">–</span>' : _wiMove(r.was, r.now)}</td></tr>`;
-      const table = rows => `<div class="m-twrap"><table class="m-ptable m-ptable--wi"><tbody>${rows.map(row).join("")}</tbody></table></div>`;
+      const table = rows => `<div class="m-twrap"><table class="m-ptable m-ptable--wi m-wi-rip"><tbody>${rows.map(row).join("")}</tbody></table></div>`;
       return `<h4 class="m-h4">${g.title}</h4>${table(g.rows.slice(0, 8))}${g.rows.length > 8 ? `<details class="m-wi-more"><summary>and ${g.rows.length - 8} more, by less</summary>${table(g.rows.slice(8))}</details>` : ""}`;
     }).join("")}`;
 }

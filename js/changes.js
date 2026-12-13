@@ -33,6 +33,35 @@
 
 const CHANGES = [
   {
+    id: "v4.32.1-cache-and-ripple-phone",
+    version: "v4.32.1",
+    date: "2026-12-13",
+    title: "After a push, browsers load the new code; the ripple fits a phone",
+    summary: `The owner saw none of v4.32 on the site. Two causes: v4.32 had not been pushed (the live site was v4.31), and the site's scripts and styles had no release in their addresses. GitHub Pages lets a browser keep each file for 10 minutes, so even after a push a visitor could run old code, or old scripts beside a new page. Every file menu.html loads now carries ?v=<release>. A full walkthrough of v4.32 as a new visitor, at desktop and phone width, found one more fault: the Ripple effect table was squeezed on a phone.`,
+    motivation: `The owner: "i dont see any of these features or results in the app. please review, test, and make changes if needed".`,
+    did: [
+      { what: "?v=<release> on every local script and stylesheet in menu.html", why: "A new release is a new address, so the browser fetches it; between releases the cache still works. A pipeline test fails when any of them differs from CONFIG.VERSION, and the smoke check of what the menu loads reads the same stamp.", cost: "Every release changes 34 addresses in menu.html." },
+      { what: "The ripple's linking game moved under the team name", why: "At 390px its own column wrapped to four lines and pushed the place column off the table.", cost: "None." },
+      { what: "A walkthrough of v4.32 from whatif.html, at 1400px and 390px", why: "Tour, team search, change an opponent, pick a winner, review, new rankings, ripple, add a game, By week, take a game off, reload: 17 steps, each a screenshot. All passed, with no script errors.", cost: "Kept as tools/ui-smoke/walk.mjs, a dev script." },
+    ],
+    tried: [
+      { what: "A build step that names files by their content", result: "The site has no build step by design.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "The live site (colemccall.github.io/cfb-analytics-app) on 2026-12-13", before: "-", after: "v4.31 (config.js); v4.32 is committed locally only" },
+      { label: "Walkthrough steps that pass, desktop and phone", before: "-", after: "17 of 17 at each width; one request fails, /favicon.ico, which the site has never had" },
+    ],
+    gates: [
+      { check: "UI smoke", result: "88 of 88; the check of what the menu loads now also requires the release stamp; the walkthrough 17 of 17 at 1400px and 390px" },
+      { check: "node --check; registry, prose, doc, theme and contrast checks; pytest (pipeline)", result: "all site checks pass; 679 passed, 2 failed, both known and not edited (one new test: every file the menu loads carries the release)" },
+    ],
+    unfixed: `**Nothing is live until it is pushed.** This release and v4.32 are committed locally.
+      **data/ files have no release in their addresses,** so new data can still take up to 10 minutes to reach a browser.
+      **The site has no tab icon.**`,
+    methods: [],
+    files: ["menu.html", "js/menuWhatIf.js", "css/menu.css", "tools/ui-smoke/smoke.mjs", "tools/ui-smoke/walk.mjs", "../cfb-analytics-pipeline/tests/test_frontend_config.py"],
+  },
+  {
     id: "v4.32-what-if-ripple-and-schedule",
     version: "v4.32",
     date: "2026-12-11",
