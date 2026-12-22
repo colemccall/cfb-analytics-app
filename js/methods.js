@@ -831,8 +831,10 @@ back-test does: provisional numbers must not be able to leak into anything that 
       frozen), so part-season volume pushes some players from a production to a recruiting basis. The
       basis chip says so; the effect is measured above and not corrected.
 
-      **Records can be a game short** for the 30 games with no opponent score, and independents and
-      conference games are derived from the schedule rather than read from a flag.`,
+      **Records can be a game short** for the 30 games with no opponent score, and independents are
+      derived from the schedule. Conference records read the data's conference-game flag (through power_games, 2016 on;
+      v4.33.1), so a conference championship or a second meeting outside the league schedule is not a conference game.
+      Before 2016 a conference game is still any game against an FBS team in the same conference.`,
     alternatives: [
       { label: "Rate the level he played at, through a curve by games played (PART_SEASON_CURVE)", basis: "scripts/validate_part_time_rating.py, 2021-2025, four cuts, leave-one-season-out, scored on how he plays afterwards", status: "shipped (v4.24)", note: "Mean absolute error against his later level, 50-75% of team games: 10.79 today, 10.03 level only, 9.09 shrunk by reliability, 8.80 the curve. Cost: the top of a short sample is lowered (85+ players play 3.6 lower afterwards)." },
       { label: "Keep the availability term (sqrt of his share of the team's games, v4.20)", basis: "same", status: "rejected", note: "No better than a placebo that deals the share to other players at 75% of team games or fewer (10.79 against 10.58 at 50-75%); it measures how often a player plays, not how well." },

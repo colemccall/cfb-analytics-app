@@ -23,9 +23,10 @@ const _menuTeamsCache = {};
 // this freely, and dataLoader serves the files from memory after the first fetch.
 async function menuTeams(season) {
   if (!_menuTeamsCache[season]) {
-    const [teams, schedules, live] = await Promise.all([
-      fetchTeams(season), fetchSeasonSchedules(season), fetchLive(season),
+    const [teams, schedules, live, powerGames] = await Promise.all([
+      fetchTeams(season), fetchSeasonSchedules(season), fetchLive(season), fetchPowerGames(season),
     ]);
+    markScheduleGames(schedules, powerGames);         // league and title marks, before the standings read them
     const standings = computeStandings(schedules, teams);
     const liveById = {};
     for (const t of live?.teams || []) liveById[t.team_id] = t;

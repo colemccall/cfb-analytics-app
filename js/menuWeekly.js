@@ -26,7 +26,7 @@ function menuWeekChange(cur, prev, title = "") {
 function menuWeekGameText(g) {
   if (!g) return "Bye";
   const where = g.is_home ? "vs" : g.neutral_site ? "n" : "@";
-  return `${g.result || ""} ${g.team_score}–${g.opp_score} ${where} ${g.opponent || "TBD"}`.trim();
+  return `${g.result || ""} ${g.team_score}–${g.opp_score} ${where} ${g.opponent || "TBD"}${g.is_title ? " · Championship" : ""}`.trim();
 }
 
 // One line above a chart: where the number started, where it is, its high and its low. `rows` are {week, value}; a week with no
@@ -73,6 +73,10 @@ function menuWeeklyUnitsHtml(rows) {
 // `sched` is its schedule; `ranked` the number of teams in the weekly file (the rank chart's "of"). The rank shown is the earned order's (power's before a team has an earned number); the rating's rank sits beside it.
 function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
+  // A week after the team's last regular-season game is not a bye: its regular season is over (week 15 is Army-Navy alone).
+  const lastReg = Math.max(...(sched || []).filter(g => g.season_type === "regular" && g.week).map(g => g.week));
+  const noGame = r => (r.week > lastReg ? "Season over" : "Bye");
+  const post = (sched || []).filter(g => g.season_type === "postseason" && (g.result === "W" || g.result === "L"));
   // The site's rank after a week: the earned order, power before a team has an earned number, and none before the first ranked week.
   const siteRank = r => (r.week < CONFIG.RANKINGS_FIRST_WEEK ? null : r.earned != null ? r.rk_earned : r.rk_power);
   const rankText = r => (siteRank(r) == null ? "—" : `#${siteRank(r)}`);
@@ -85,7 +89,7 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
     const prev = i ? rows[i - 1] : null;
     return `<tr><td>W${r.week}</td><td>${r.w}-${r.l}</td><td>${menuWeekPill(r.head, `Rating after week ${r.week}`)}</td>
       <td>${prev ? menuWeekChange(r.head, prev.head, `Change from week ${prev.week}`) : '<span class="trio-na">—</span>'}</td>
-      <td>${rankText(r)}</td><td class="m-wk-power">#${r.rk_head}</td><td class="m-wk-game">${_esc(r.gid != null ? menuWeekGameText(g) : "Bye")}</td>
+      <td>${rankText(r)}</td><td class="m-wk-power">#${r.rk_head}</td><td class="m-wk-game">${_esc(r.gid != null ? menuWeekGameText(g) : noGame(r))}</td>
       <td>${r.grade != null ? menuWeekPill(r.grade, `Game grade, week ${r.week}`) : '<span class="trio-na">—</span>'}</td></tr>`;
   }).join("");
   const graded = rows.filter(r => r.grade != null);
@@ -107,6 +111,7 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th>REC</th><th title="The team rating after that week's games">RATING</th>
       <th title="Change from the week before">CHANGE</th><th title="The site's rank that week, from week ${CONFIG.RANKINGS_FIRST_WEEK} on: the earned order (power before a team has an earned number)">RANK</th><th class="m-wk-power" title="Rank by the team rating among all FBS teams that week">RATING #</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
       <tbody>${body}</tbody></table></div>
+    ${post.length ? `<p class="m-note">Postseason: ${post.map(g => _esc(menuWeekGameText(g))).join("; ")}. Bowls and the playoff are not weeks of this table: they count in the earned order (the rank on Rankings), not in the weekly ratings.</p>` : ""}
     ${menuWeeklyUnitsHtml(rows)}
     <p class="m-note">Rating is the team rating (roster, stats and results) as it stood after that week, built from the games through it and nothing later. Grade is that one game as a team: its margin (capped at 28, the home edge taken off) plus the opponent's strength that week (every FCS opponent is one pooled team, so a win over one grades low), on the same scale. The offensive-line unit is not in these numbers, so the latest week can differ from the team's current rating by up to about one point.</p>`;
 }
@@ -136,16 +141,19 @@ function menuWeeklyPlayerHtml(p, rows, sched) {
     week: r.week, value: r.rating, grade: r.grade,
     tip: `Week ${r.week}: rating ${Math.round(r.rating)} after ${r.games} games${r.gid != null ? `; ${menuWeekGameText(byGame.get(r.gid))}, game grade ${Math.round(r.grade)}` : "; no game"}`,
   }));
-  const body = objs.map((r, i) => `<tr><td>W${r.week}</td><td>${menuWeekPill(r.rating, `Rating after week ${r.week}`)}</td>
-      <td>${i ? menuWeekChange(r.rating, objs[i - 1].rating, `Change from week ${objs[i - 1].week}`) : '<span class="trio-na">—</span>'}</td><td>${r.games ?? "—"}</td>
-      <td>${_esc(r.basis === "P" ? "Production" : "Blended")}</td><td class="m-wk-game">${_esc(r.gid != null ? menuWeekGameText(byGame.get(r.gid)) : "Did not play")}</td>
+  // The table lists the games he played; a week without one (a bye, a game he missed, a week after his team's season) is left out.
+  // The chart keeps every week, so the line still shows where his rating stood.
+  const played = objs.filter(r => r.gid != null);
+  const body = played.map((r, i) => `<tr><td>W${r.week}</td><td>${menuWeekPill(r.rating, `Rating after week ${r.week}`)}</td>
+      <td>${i ? menuWeekChange(r.rating, played[i - 1].rating, `Change from week ${played[i - 1].week}, his previous game`) : '<span class="trio-na">—</span>'}</td><td>${r.games ?? "—"}</td>
+      <td>${_esc(r.basis === "P" ? "Production" : "Blended")}</td><td class="m-wk-game">${_esc(menuWeekGameText(byGame.get(r.gid)))}</td>
       <td>${r.grade != null ? menuWeekPill(r.grade, `Game grade, week ${r.week}`) : '<span class="trio-na">—</span>'}</td></tr>`).join("");
   return `${menuWeekSummary(objs.map(r => ({ week: r.week, value: r.rating })))}
     ${trendChart(points, { label: `${p.name} rating after each week of ${MENU.season}`, labels: true })}
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th title="His rating after that week's games">RATING</th><th title="Change from the week before">CHANGE</th><th>GAMES</th>
       <th title="Production: from his stats alone. Blended: stats with his recruiting profile, while the sample is small.">BASIS</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <p class="m-note">Rating is his earned rating to date after that week, rescaled to full-season pace: a scale, not a shrink. A week he held no rating (no game with a counted stat yet) is missing from the table. Grade is that one game's adjusted score read as if every game of a 12-game season looked like it, so a single game swings far more than the running rating does. His box score for each game is on the Games tab.</p>`;
+    <p class="m-note">Rating is his earned rating to date after that week, rescaled to full-season pace: a scale, not a shrink. The table lists only the games he played: a bye, a game he missed or a week after his team's regular season has no row, and change is from his previous game. Bowl and playoff games are not in the weekly numbers. Grade is that one game's adjusted score read as if every game of a 12-game season looked like it, so a single game swings far more than the running rating does. His box score for each game is on the Games tab.</p>`;
 }
 
 // Fills a player card's Week by week panel after the card is drawn.

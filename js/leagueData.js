@@ -11,10 +11,31 @@
 // Load order: config.js → dataLoader.js → ui.js, then this file, before leaguePage.js,
 // teamsPage.js or the menu.
 
+// Copies the marks power_games_{season}.json carries (script 12, v4.30.1) onto each schedule game:
+// is_league (the game counts in the league standings) and is_title (a conference championship).
+// Power games carry no game id, so a game is matched on opponent, week and postseason. A team
+// with no power games (non-FBS, or a season before 2016) is left unmarked and keeps the derived rule.
+function markScheduleGames(schedules, powerGames) {
+  for (const [tid, games] of Object.entries(schedules || {})) {
+    const pg = (powerGames || {})[tid];
+    if (!pg || !pg.length) continue;
+    const key = (opp, week, post) => `${opp}|${week}|${post ? 1 : 0}`;
+    const byKey = new Map(pg.map(x => [key(x.opp_id, x.week, x.post), x]));
+    for (const g of games) {
+      const oppId = String(g.home_team_id) === String(tid) ? g.away_team_id : g.home_team_id;
+      const m = byKey.get(key(oppId, g.week, g.season_type === "postseason"));
+      g.is_league = !!(m && m.conf);
+      g.is_title = !!(m && m.title);
+    }
+  }
+}
+
 // Builds one standings row per team from its schedule. A game counts once it has
-// a result and is not postseason. It is a CONFERENCE game when the opponent is an
-// FBS team in the same conference that season; the schedule carries no conference
-// flag, so this is derived, and independents get no conference record.
+// a result and is not postseason. It is a CONFERENCE game when markScheduleGames marked
+// it a league game; an unmarked game (no power games for the team) is one when the opponent
+// is an FBS team in the same conference that season. That derived rule counted conference
+// championships and second meetings such as Boise State at Colorado State in 2026 week 13
+// (v4.33.1). Independents get no conference record.
 // Returns { team, w, l, cw, cl, pf, pa, pw, pl } keyed by team id. w and l are the REGULAR
 // season (what a conference standing is); pw and pl are the postseason (bowls and the
 // playoff), kept apart so a record can be shown both ways and never mixed up.
@@ -36,8 +57,9 @@ function computeStandings(schedules, teams) {
       r.pf += g.team_score || 0;  r.pa += g.opp_score || 0;
       const oppId = String(g.home_team_id) === String(tid) ? g.away_team_id : g.home_team_id;
       const opp = byId[oppId];
-      if (g.opp_is_fbs && opp && opp.conference && opp.conference === team.conference
-          && team.conference !== "FBS Independents") {
+      const league = g.is_league !== undefined ? g.is_league
+        : !!(g.opp_is_fbs && opp && opp.conference && opp.conference === team.conference);
+      if (league && team.conference !== "FBS Independents") {
         r.cw += win ? 1 : 0;  r.cl += win ? 0 : 1;
       }
     }

@@ -33,6 +33,37 @@
 
 const CHANGES = [
   {
+    id: "v4.33.1-title-bowl-gamelog",
+    version: "v4.33.1",
+    date: "2026-12-22",
+    title: "Conference championships stop counting as conference games, get a TITLE label, and a player's week-by-week lists only the games he played",
+    summary: `The owner reported bugs in how conference championships and bowl games display, using Boise State. Boise's schedule header read "8-1 in conference": it counted the Pac-12 championship (week 14, San Diego State) and a second meeting with Colorado State (week 13) that is outside the league schedule. The real league record is 6-1. The title game was labeled "W14" like any regular-season game. The team's week-by-week table called week 15 a "Bye" although Boise's regular season was over (week 15 is Army-Navy alone), and the CFP game at Texas appeared nowhere in it. A player's week-by-week table listed "Did not play" for byes and for weeks after the season, Dylan Riley's W7 and W15 among them.`,
+    motivation: `Owner: "We have some bugs regarding how conference championships and bowl games are displayed. Check Boise state." And: "For a players game log, don't list the games they did not play in, but keep the ones they did."`,
+    did: [
+      { what: "markScheduleGames() copies power_games' league (conf) and title marks onto each schedule game; computeStandings counts a conference game from the mark", why: "power_games_{season}.json already carries the API's conferenceGame flag (v4.30.1) and the title-game mark (v4.29). Standings never read them and used \"same conference\" instead, which counts title games and out-of-schedule meetings. Boise 8-1 → 6-1. Miami 9-0 stays 9-0: the ACC title game is no longer counted, and Miami played nine league games.", cost: "menuTeams now loads power_games (346 KB for 2026) on every page that shows a record. Teams with no power games (non-FBS, or seasons before 2016) keep the old rule." },
+      { what: "Schedule: a conference championship shows TITLE in the week column and \"· Championship\" after the opponent; the week-by-week game text says \"· Championship\" too", why: "It read as a plain week-14 game.", cost: "The data has no game names, so a bowl or playoff game still says only POST. It does not say \"CFP First Round\" or name the bowl." },
+      { what: "Team week-by-week: a week after the team's last regular-season game says \"Season over\", not \"Bye\"; the team's scored postseason games are listed under the table", why: "Boise's W15 \"Bye\" was false, and the CFP loss at Texas was missing with no explanation. The note says bowls count in the earned order (the Rankings number), not in the weekly ratings.", cost: "None." },
+      { what: "Player week-by-week: only weeks with a game he played are rows; change is from his previous game. The chart keeps every week", why: "Owner's rule. The Games tab already listed only games he played.", cost: "A missed game is no longer shown in the table. It is visible only as a gap in the GAMES count and in the chart." },
+    ],
+    tried: [
+      { what: "Name the bowl or playoff round (\"CFP First Round\", \"Gasparilla Bowl\")", result: "The API's game notes carry the name, but script 12 does not export them. Exporting them means a pipeline and data change while another session was editing the pipeline's postseason handling (scripts 06 and 10, uncommitted), so it was left out.", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "Boise State conference record (schedule header, Standings)", before: "8-1 (title game and the week-13 Colorado State meeting counted)", after: "6-1 (seven league games)" },
+      { label: "Dylan Riley week-by-week rows", before: "15 (W7 and W15 \"Did not play\")", after: "13, one per game played" },
+      { label: "Boise week-by-week W15", before: "\"Bye\"", after: "\"Season over\", plus \"Postseason: L 18–44 @ Texas\" under the table" },
+    ],
+    gates: [
+      { check: "node --check js/*.js", result: "all pass" },
+      { check: "Browser: Boise schedule, team page, Riley's page, Standings", result: "rendered as above, no console errors" },
+    ],
+    unfixed: `**Player ratings do not include bowl or playoff games.** The weekly refresh fetches postseason scores only (v4.33), so Riley's 88 and Boise's 78 team rating are as of the regular season. The CFP game moved Boise's rank (earned order, #28) and nothing else. Adding postseason box scores is pipeline work, which another session was doing when this pass ran.
+      **Bowl and playoff games are not named:** POST only.
+      **The team's weekly rank (#21 at W15) and the current rank (#28) differ,** because the weekly replay leaves out the postseason. The note under the table says so; the numbers are not reconciled.`,
+    methods: ["earned-ranking", "weekly-progression"],
+    files: ["js/leagueData.js", "js/menuScreens.js", "js/menuScreensLeague.js", "js/menuWeekly.js", "js/methods.js"],
+  },
+  {
     id: "v4.33-postseason-refresh",
     version: "v4.33",
     date: "2026-12-22",

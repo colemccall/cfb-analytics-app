@@ -74,8 +74,8 @@ menuRouter.register("schedule", {
       const played = g.result === "W" || g.result === "L";
       const rankNow = opp ? menuTeamRank(opp, d) : null;      // where the opponent stands today, not the week of the game
       return byes + `<button class="m-row m-row--sched${g === next ? " is-next" : ""}" type="button" data-nav data-nav-group="sched" data-gid="${g.game_id}" data-to="#/game/${g.game_id}/${team.id}">
-        <span class="m-rank">${g.season_type === "postseason" ? "POST" : g.week ? `W${g.week}` : "—"}</span>
-        <span class="m-pname">${g.is_home ? "vs" : "@"} ${_esc(g.opponent || "TBD")}${g.neutral_site ? " (N)" : ""}</span>
+        <span class="m-rank"${g.is_title ? ` title="Conference championship, week ${g.week}"` : ""}>${g.season_type === "postseason" ? "POST" : g.is_title ? "TITLE" : g.week ? `W${g.week}` : "—"}</span>
+        <span class="m-pname">${g.is_home ? "vs" : "@"} ${_esc(g.opponent || "TBD")}${g.neutral_site ? " (N)" : ""}${g.is_title ? " · Championship" : ""}</span>
         <span class="m-num">${rankNow != null ? `#${rankNow}` : `<span class="trio-na" title="${opp ? "No ranked number on file" : "Not ranked: not in our team list (non-FBS)"}">—</span>`}</span>
         <span class="m-pmeta">${_esc(String(g.game_date || "").slice(0, 10))}</span>
         <span class="m-rating">${opp ? menuTeamPill(opp, d, MENU.season) : '<span class="trio-na" title="Not in our team list (non-FBS)">—</span>'}</span>
@@ -149,7 +149,7 @@ menuRouter.register("standings", {
         <div class="m-rowhead m-row--stand"><span>#</span><span>TEAM</span><span>CONF</span><span>ALL</span><span>PF</span><span>PA</span><span>OVR</span></div>
         ${body}
       </section>
-      <p class="m-foot">Regular season only. A conference game is one against an FBS team in the same conference; derived from the schedule.
+      <p class="m-foot">Regular season only. A conference game is one the league counts in its standings (the data's conference-game flag, 2016 on); a conference championship or a second meeting outside the league schedule is not. Before 2016, any game against an FBS team in the same conference.
         A game with no score for the opponent (almost always a non-FBS team) is not counted, so a few records can be a game short.</p>`;
   },
 });
