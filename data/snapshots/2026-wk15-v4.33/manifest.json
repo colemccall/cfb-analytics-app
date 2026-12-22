@@ -1,0 +1,33 @@
+{
+ "id": "2026-wk15-v4.33",
+ "season": 2026,
+ "week": 15,
+ "kind": "data+model",
+ "previous": "2026-wk14-v4.29",
+ "release": "v4.33",
+ "model_fingerprint": "383fed95575c580075c11488360109f81f18a20b76f9d30e9cc4af46efb61be7",
+ "pipeline": {
+  "commit": "f7d620ad14ffab4d5000b88eacbdec856bae2619",
+  "dirty": true
+ },
+ "frozen_at": "2026-12-22T22:44:51+00:00",
+ "source": {
+  "file": "live_2026.json",
+  "generated_at": "2026-12-22T22:37:03+00:00",
+  "sha256": "984cc53c51fb426c4f9fbc3a172753138fa31487ce20357d53f7c59e112bebf1"
+ },
+ "games": {
+  "completed": 3802,
+  "scheduled": 3812,
+  "after_through_week": 0
+ },
+ "counts": {
+  "teams": 138,
+  "players": 8068
+ },
+ "files": {
+  "teams.json": "0619d96cd062d56859379c7d69adaa53214a65f0d8acdc4b8729788376816c90",
+  "players.json": "b09375f4277afad776483467370a06a24dbb954da6f5c4853cb23677a381cea6"
+ },
+ "note": "Week 15 (Army-Navy) and the postseason through 2026-12-20: CFP first round and five FBS bowls in the earned order."
+}

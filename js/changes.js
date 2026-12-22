@@ -33,6 +33,76 @@
 
 const CHANGES = [
   {
+    id: "v4.33-postseason-refresh",
+    version: "v4.33",
+    date: "2026-12-22",
+    title: "Bowls and the playoff reach the earned order: the weekly refresh fetches the postseason, through 2026-12-20",
+    summary: `Since v4.29 the earned order counts a bowl or playoff game as 1.5 games, but the weekly refresh (script 01b) asked the API for regular-season games only, so no 2026 postseason game had reached the site. Live was through week 14 with Army-Navy missing. This pass fetches week 15 and the postseason and keeps scores through 2026-12-20: the CFP first round and five bowls, 9 FBS games of 44 scheduled. Fetching the postseason also broke a rule in the weekly replay. Script 17b called a season finished as soon as a postseason game was scored, and then dropped the latest week's season totals, which for a season still on the weekly refresh cover the regular season only.`,
+    motivation: `The owner: "lets harvest the data through 12/20, and update our results", after the first round of the playoff (Boise State 18, Texas 44).`,
+    did: [
+      { what: "01b fetches /games for the postseason (one more request) and saves those games with season_type \"postseason\"", why: "The earned order already reads postseason games (earned_rating counts them; earned_pre and power do not). Only the fetch was missing.", cost: "Postseason player and team box scores are NOT fetched. Player ratings of 2026 stay on regular-season totals until the full harvest (script 01) adds postseason totals." },
+      { what: "01b --merge --through YYYY-MM-DD leaves out the scores of postseason games played after that US date (UTC kickoff minus 8 hours)", why: "The owner asked for data through 12/20; on 12/22 the API already had three more bowls (Myrtle Beach, Famous Idaho Potato, Puerto Rico). Their scores are left out and their schedule rows stay.", cost: "The cache holds the response as fetched. A later merge without --through takes all the scores." },
+      { what: "Script 17b: a season counts as finished when its postseason totals exist (postseason_aggregate rows, written only by script 01), not when a postseason game is scored. validate_snapshot_invariance uses the same function", why: "The two used to mean the same thing, because only script 01 fetched the postseason. Under the old rule the first bowl would have made 17b drop 2026's regular-season totals at week 15 and leave out --in-progress.", cost: "None for 2016-2025: all of them have postseason totals and stay finished (checked: 2020, 2023, 2024, 2025 True; 2026 False)." },
+      { what: "live_2026.json gains postseason_completed, postseason_scheduled and postseason_through", why: "The file now holds games from after its own through_week, and the pages say \"WK 15\". These fields record how much of the postseason the file has seen, so a label can be built from them without new page logic in the pipeline.", cost: "No page reads them yet." },
+      { what: "test_the_last_week_matches_the_live_file: when the live file has scored postseason games, only power and the replay's earned against live earned_pre are compared (within 0.05)", why: "The replay leaves out every postseason score by design (v4.25.1), and the live file now counts them. Bowls change the opponent strengths behind stats, results and the player readings, so those readings cannot match. The test's old branch is unchanged for a live file with no postseason.", cost: "This changes a gate in the same pass as the output it judges. Disclosed here: the measured gaps are listed below. The checks that stayed are exact: 0.00 for all 138 teams." },
+    ],
+    tried: [
+      { what: "Fetch the postseason box scores too (/games/players and /games/teams, postseason)", result: "Not done. Script 07's live path reads regular-season totals, and adding bowl game rows to it would mix two denominators. Postseason totals come with the full harvest, as for 2024 and 2025.", verdict: "rejected" },
+      { what: "Keep 17b's rule \"finished = a postseason game is scored\"", result: "After this merge it would have been true for 2026. Week 15 of the replay would have lost its season totals and --in-progress, so it would no longer have been the same chain as the live file.", verdict: "rejected" },
+      { what: "Owner's idea: count a game's missed opportunities by unit (drops, missed kicks, penalties on stops, missed sacks)", result: "Measured on Boise State–Texas play-by-play (187 plays, one request, not stored). Missed field goals, the missed PAT and the two penalties that undid stops are in the data. Drops and broken tackles are not: none of the 34 incompletions says \"drop\". Written up in docs/IDEAS.md with what must be true before it is built.", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "2026 games in live_2026.json", before: "through week 14, 0 postseason", after: "through week 15 (Army 27, Navy 24), 9 of 44 FBS postseason games scored, last 2026-12-20 (UTC date)" },
+      { label: "Earned order, biggest moves (rank)", before: "Indiana 8, Tennessee 6, Iowa 12, BYU 10, Boise State 21", after: "Indiana 12, Tennessee 10, Iowa 8, BYU 7, Boise State 28" },
+      { label: "Largest earned change, any team", before: "-", after: "UConn +2.52 (81 → 63), Florida Atlantic −2.28 (54 → 72)" },
+      { label: "earned_pre and power", before: "-", after: "do not read the bowls: Army and Navy moved 1.03 (earned_pre) and 0.67 (power) on their own game; every other team 0.09 or less, from Army-Navy entering the solve" },
+      { label: "Player ratings, live vs before", before: "-", after: "8,065 compared, mean move 0.21, 66 over 1 point (30 of them Army or Navy, the week-15 game). Largest Nolan Bartley, Navy, +7.9" },
+      { label: "Replay week 15 vs live", before: "headline within 1.16 (roster half only)", after: "power and earned vs earned_pre 0.00. Headline up to 1.73 (Florida Atlantic), stats 2.92, results 1.66, players 1.2: what the bowls change in the opponent strengths" },
+    ],
+    gates: [
+      { check: "validate_week_ingest.py --season 2026 --weeks 15", result: "14 PASS, 1 WARN (Idaho: Big Sky in /records, Sun Belt in teams.json), 0 FAIL" },
+      { check: "pytest (pipeline)", result: "684 passed, 1 failed: the known recruiting-basis contract test (395 of 8,369, 4.7% against 5%), not edited" },
+      { check: "tests/test_postseason_refresh.py (new)", result: "4 passed" },
+    ],
+    unfixed: `**The live labels still say "WK 15".** The earned order counts nine bowl and playoff games that the label does not mention. Wording it touches the label code in several screens, which is a design change and was not made.
+      **Postseason box scores are not in.** 2026 player ratings ignore the bowls, apart from opponent strength. The full harvest at season's end adds them.
+      **Scores after 12/20 are left out on purpose**, three bowls on 12/21-22 included.
+      **The recruiting-basis contract test still fails** (4.7% against 5%).
+      **The weekly replay still has no line unit** (v4.32.1).
+      **The missed-opportunities idea is measured on one game, not built.**`,
+    methods: ["earned-ranking", "weekly-progression"],
+    files: ["cfb-analytics-pipeline/scripts/01b_refresh_in_season.py", "cfb-analytics-pipeline/scripts/17b_weekly_progression.py", "cfb-analytics-pipeline/scripts/17_live_season.py", "cfb-analytics-pipeline/scripts/validate_snapshot_invariance.py", "cfb-analytics-pipeline/tests/test_postseason_refresh.py", "cfb-analytics-pipeline/tests/test_weekly_progression.py", "cfb-analytics-pipeline/docs/IDEAS.md", "data/ (2026)"],
+  },
+  {
+    id: "v4.32.1-weekly-tolerance",
+    version: "v4.32.1",
+    date: "2026-12-19",
+    title: "The weekly replay may differ from the live file in the roster half only, by up to 1.5 in the headline",
+    summary: `A full test pass left two known failures. One was test_the_last_week_matches_the_live_file: the week-14 replay of Old Dominion's headline was 1.16 from live_2026.json, against a limit of 1.0, with Sam Houston next at 1.02. Rebuilding the replay with script 17b (45 minutes) produced the same numbers, so stale files were not the cause. Every gap is in the roster half, which the replay builds without the line unit. Teams whose line pulls the roster down furthest move past a point. The test asserted the size of the gap but not where it came from. It now asserts both: the headline within 1.5, and power, earned, stats, results and defense matching the live file.`,
+    motivation: `The owner asked for a test and bug pass; given the choice between widening the tolerance and adding the line unit to the replay, the owner chose "Widen the tolerance".`,
+    did: [
+      { what: "Headline tolerance 1.0 → 1.5 in tests/test_weekly_progression.py", why: "The largest measured gap is 1.16, all of it the roster half (Old Dominion 82.5 in the replay against 75.8 live).", cost: "A replay defect of up to 1.5 in the headline would pass. The new guard below limits that to the roster half." },
+      { what: "New guard: power, earned, stats, results and defense within 0.2 of the live file", why: "The missing line unit touches only the roster half, and offense through it. Anything else differing is a real defect. Measured: power and earned 0.00, results and defense ≤ 0.05, stats ≤ 0.15 (one team, Eastern Michigan).", cost: "None." },
+    ],
+    tried: [
+      { what: "Rebuild the weekly files (script 17b) on the assumption they were stale", result: "Identical numbers; only generated_at changed. Reverted, so no data changed.", verdict: "rejected" },
+      { what: "Add the line unit to the weekly replay", result: "Not built; the owner chose the tolerance. It would close the gap rather than allow it.", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "Largest headline gap, replay week 14 vs live", before: "1.16 (limit 1.0)", after: "1.16 (limit 1.5)" },
+      { label: "Teams with a roster-half gap above 0.11", before: "-", after: "135 of 138; max 6.7, mean 2.1" },
+      { label: "Largest gap outside roster and offense", before: "not checked", after: "0.15 (stats_half)" },
+    ],
+    gates: [
+      { check: "pytest tests/test_weekly_progression.py", result: "22 passed" },
+      { check: "pytest (pipeline)", result: "680 passed, 1 failed: the known recruiting-basis contract test (395 of 8,369 rows, 4.7%, against a 5% floor), not edited" },
+    ],
+    unfixed: `**The replay still has no line unit.** Its roster half runs up to 6.7 above the live file, so a team page's weekly roster line is not the live number.
+      **The recruiting-basis contract test still fails,** at 4.7% against 5%; that gate was not touched.
+      **No site code or data changed,** so CONFIG.VERSION stays v4.32.1.`,
+    files: ["cfb-analytics-pipeline/tests/test_weekly_progression.py"],
+  },
+  {
     id: "v4.32.1-cache-and-ripple-phone",
     version: "v4.32.1",
     date: "2026-12-13",

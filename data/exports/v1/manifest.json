@@ -3,20 +3,20 @@
  "version": "1.0.0",
  "season": 2026,
  "prev_season": 2025,
- "through_week": 14,
- "games_completed": 3791,
+ "through_week": 15,
+ "games_completed": 3802,
  "games_scheduled": 3812,
- "source_generated_at": "2026-12-07T00:07:05+00:00",
- "exported_at": "2026-12-07T00:19:01+00:00",
- "release": "v4.29",
- "model_fingerprint": "b1b27c80ed1f4cdfe36c91becd85208fc0da710f71d132102508d5d98eb79e60",
+ "source_generated_at": "2026-12-22T22:37:03+00:00",
+ "exported_at": "2026-12-22T22:41:57+00:00",
+ "release": "v4.33",
+ "model_fingerprint": "383fed95575c580075c11488360109f81f18a20b76f9d30e9cc4af46efb61be7",
  "rows": {
   "teams.json": 139,
   "players.json": 16882
  },
  "sha256": {
-  "teams.json": "5c2de3d40c52019cc2cd3051094c12aae18390a7315ecb03413109483c22bb3d",
-  "players.json": "61ad472b3653c27821d290541ca5f108833e5be43c81655ef5338b9ce1ac382e",
+  "teams.json": "a1af0618cbf350e3a58cf56359557441221eaa542108b7e4c985d7eaa8e298cd",
+  "players.json": "b92c876ba69325eea0281d56c7615fa04921c218979fc8bdeebf1950fadd3fb5",
   "schema.json": "95515e8135b255184724fe530ec45b2de1bf436ae1c0b32fa8ccdcb690a3bee1"
  }
 }
