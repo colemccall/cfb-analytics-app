@@ -29,6 +29,16 @@ function menuWeekGameText(g) {
   return `${g.result || ""} ${g.team_score}–${g.opp_score} ${where} ${g.opponent || "TBD"}${g.is_title ? " · Championship" : ""}`.trim();
 }
 
+// A player's or team's bowl and playoff games from the live file (v4.34.2): [{ g, grade, rating }] in date order. The weekly replay
+// is the regular season, so these rows come from the live run instead: grade by the same formula as a week row, and the to-date
+// rating beside the latest postseason game only (it is the rating after every game so far; an earlier postseason game has no
+// rating of its own on file).
+function menuPostRows(sched, grades, rating) {
+  const post = (sched || []).filter(g => g.season_type === "postseason" && (g.result === "W" || g.result === "L"))
+    .sort((a, b) => String(a.game_date || "").localeCompare(String(b.game_date || "")));
+  return post.map((g, i) => ({ g, grade: grades ? grades[String(g.game_id)] ?? null : null, rating: i === post.length - 1 ? rating ?? null : null }));
+}
+
 // One line above a chart: where the number started, where it is, its high and its low. `rows` are {week, value}; a week with no
 // value is skipped. Empty when fewer than two weeks have one (there is no change to speak of).
 function menuWeekSummary(rows, extra = "") {
@@ -71,12 +81,16 @@ function menuWeeklyUnitsHtml(rows) {
 // The weekly section for a team: the summary, a chart with the rating on it, a table of the weeks and the units matrix. `rows` are the
 // team's weekly rows (week, w, l, head, power, earned, rk_head, rk_power, rk_earned, gid, grade, off, def, roster, stats, results, groups);
 // `sched` is its schedule; `ranked` the number of teams in the weekly file (the rank chart's "of"). The rank shown is the earned order's (power's before a team has an earned number); the rating's rank sits beside it.
-function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
+function menuWeeklyTeamHtml(team, rows, sched, ranked = null, live = null) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
   // A week after the team's last regular-season game is not a bye: its regular season is over (week 15 is Army-Navy alone).
   const lastReg = Math.max(...(sched || []).filter(g => g.season_type === "regular" && g.week).map(g => g.week));
   const noGame = r => (r.week > lastReg ? "Season over" : "Bye");
-  const post = (sched || []).filter(g => g.season_type === "postseason" && (g.result === "W" || g.result === "L"));
+  const lvTeam = live ? (live.teams || []).find(t => t.team_id === team.id) : null;
+  const earnedRank = lvTeam && lvTeam.earned_rating != null
+    ? 1 + (live.teams || []).filter(t => t.earned_rating != null && t.earned_rating > lvTeam.earned_rating).length : null;
+  const post = menuPostRows(sched, live?.postseason_grades?.teams?.[String(team.id)], lvTeam?.overall_rating);
+  const lastWeek = rows.length ? rows[rows.length - 1] : null;
   // The site's rank after a week: the earned order, power before a team has an earned number, and none before the first ranked week.
   const siteRank = r => (r.week < CONFIG.RANKINGS_FIRST_WEEK ? null : r.earned != null ? r.rk_earned : r.rk_power);
   const rankText = r => (siteRank(r) == null ? "—" : `#${siteRank(r)}`);
@@ -91,7 +105,11 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
       <td>${prev ? menuWeekChange(r.head, prev.head, `Change from week ${prev.week}`) : '<span class="trio-na">—</span>'}</td>
       <td>${rankText(r)}</td><td class="m-wk-power">#${r.rk_head}</td><td class="m-wk-game">${_esc(r.gid != null ? menuWeekGameText(g) : noGame(r))}</td>
       <td>${r.grade != null ? menuWeekPill(r.grade, `Game grade, week ${r.week}`) : '<span class="trio-na">—</span>'}</td></tr>`;
-  }).join("");
+  }).join("") + post.map(({ g, grade, rating }, i) => `<tr class="is-post"><td title="Bowl or playoff game">POST</td><td>${lastWeek ? `${lastWeek.w + post.slice(0, i + 1).filter(x => x.g.result === "W").length}-${lastWeek.l + post.slice(0, i + 1).filter(x => x.g.result === "L").length}` : "—"}</td>
+      <td>${rating != null ? menuWeekPill(rating, "Team rating to date, after every game so far") : '<span class="trio-na">—</span>'}</td>
+      <td>${rating != null && lastWeek ? menuWeekChange(rating, lastWeek.head, `Change from week ${lastWeek.week}`) : '<span class="trio-na">—</span>'}</td>
+      <td>${rating != null && earnedRank ? `#${earnedRank}` : "—"}</td><td class="m-wk-power">—</td><td class="m-wk-game">${_esc(menuWeekGameText(g))}</td>
+      <td>${grade != null ? menuWeekPill(grade, "Game grade, postseason") : '<span class="trio-na">—</span>'}</td></tr>`).join("");
   const graded = rows.filter(r => r.grade != null);
   const best = graded.length ? graded.reduce((a, b) => (b.grade > a.grade ? b : a)) : null;
   const worst = graded.length ? graded.reduce((a, b) => (b.grade < a.grade ? b : a)) : null;
@@ -111,7 +129,7 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th>REC</th><th title="The team rating after that week's games">RATING</th>
       <th title="Change from the week before">CHANGE</th><th title="The site's rank that week, from week ${CONFIG.RANKINGS_FIRST_WEEK} on: the earned order (power before a team has an earned number)">RANK</th><th class="m-wk-power" title="Rank by the team rating among all FBS teams that week">RATING #</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    ${post.length ? `<p class="m-note">Postseason: ${post.map(g => _esc(menuWeekGameText(g))).join("; ")}. Bowls and the playoff are not weeks of this table: they count in the team's current rating and in the earned order (the rank on Rankings), not in the weekly ratings, which cover the regular season.</p>` : ""}
+    ${post.length ? `<p class="m-note">POST rows are bowl and playoff games. Their rating is the team's current rating, after every game so far, and their rank is the earned order on Rankings; the week rows are the regular season as it stood.</p>` : ""}
     ${menuWeeklyUnitsHtml(rows)}
     <p class="m-note">Rating is the team rating (roster, stats and results) as it stood after that week, built from the games through it and nothing later. Grade is that one game as a team: its margin (capped at 28, the home edge taken off) plus the opponent's strength that week (every FCS opponent is one pooled team, so a win over one grades low), on the same scale. The offensive-line unit is not in these numbers, so the latest week can differ from the team's current rating by up to about one point.</p>`;
 }
@@ -125,7 +143,7 @@ async function menuFillWeeklyTeam(el, team, d) {
     if (!wk) { el.innerHTML = `${head}<p class="m-empty">${dataFailed(`weekly_teams_${MENU.season}.json`) ? "The weekly file did not load. Use Retry." : "No week-by-week file for this season."}</p>`; return; }
     const rows = wk.teams[String(team.id)]?.weeks || [];
     if (!rows.length) { el.innerHTML = `${head}<p class="m-empty">No rating for this team after any completed week: a team needs a roster or stats reading to be rated.</p>`; return; }
-    el.innerHTML = head + menuWeeklyTeamHtml(team, rows, d.schedules[String(team.id)], Object.keys(wk.teams || {}).length || null);
+    el.innerHTML = head + menuWeeklyTeamHtml(team, rows, d.schedules[String(team.id)], Object.keys(wk.teams || {}).length || null, d.live);
   } catch (e) {
     if (el.isConnected) el.innerHTML = `${head}<p class="m-empty" role="alert">The weekly view did not draw: ${_esc(e && e.message ? e.message : e)}.</p>`;
   }
@@ -134,7 +152,7 @@ async function menuFillWeeklyTeam(el, team, d) {
 // ── Player: rating by week ────────────────────────────────────────────────────────────────────────────────────────────
 
 // The weekly section for a player: `rows` are [week, rating, games, basis, game_id, grade] in week order; `sched` is his team's schedule.
-function menuWeeklyPlayerHtml(p, rows, sched) {
+function menuWeeklyPlayerHtml(p, rows, sched, live = null, pid = null) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
   const objs = rows.map(([week, rating, games, basis, gid, grade]) => ({ week, rating, games, basis, gid, grade }));
   const points = objs.map(r => ({
@@ -147,25 +165,40 @@ function menuWeeklyPlayerHtml(p, rows, sched) {
   const body = played.map((r, i) => `<tr><td>W${r.week}</td><td>${menuWeekPill(r.rating, `Rating after week ${r.week}`)}</td>
       <td>${i ? menuWeekChange(r.rating, played[i - 1].rating, `Change from week ${played[i - 1].week}, his previous game`) : '<span class="trio-na">—</span>'}</td><td>${r.games ?? "—"}</td>
       <td>${_esc(r.basis === "P" ? "Production" : "Blended")}</td><td class="m-wk-game">${_esc(menuWeekGameText(byGame.get(r.gid)))}</td>
-      <td>${r.grade != null ? menuWeekPill(r.grade, `Game grade, week ${r.week}`) : '<span class="trio-na">—</span>'}</td></tr>`).join("");
+      <td>${r.grade != null ? menuWeekPill(r.grade, `Game grade, week ${r.week}`) : '<span class="trio-na">—</span>'}</td></tr>`).join("")
+    + menuPlayerPostRows(live, pid, sched, played.length ? played[played.length - 1] : null);
   return `${menuWeekSummary(objs.map(r => ({ week: r.week, value: r.rating })))}
     ${trendChart(points, { label: `${p.name} rating after each week of ${MENU.season}`, labels: true })}
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th title="His rating after that week's games">RATING</th><th title="Change from the week before">CHANGE</th><th>GAMES</th>
       <th title="Production: from his stats alone. Blended: stats with his recruiting profile, while the sample is small.">BASIS</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <p class="m-note">Rating is his earned rating to date after that week, rescaled to full-season pace: a scale, not a shrink. The table lists only the games he played: a bye, a game he missed or a week after his team's regular season has no row, and change is from his previous game. Bowl and playoff games are not in the weekly numbers. Grade is that one game's adjusted score read as if every game of a 12-game season looked like it, so a single game swings far more than the running rating does. His box score for each game is on the Games tab.</p>`;
+    <p class="m-note">Rating is his earned rating to date after that week, rescaled to full-season pace: a scale, not a shrink. The table lists only the games he played: a bye, a game he missed or a week after his team's regular season has no row, and change is from his previous game. A POST row is a bowl or playoff game: its grade is that game, and its rating is his current rating, after every game so far. Grade is that one game's adjusted score read as if every game of a 12-game season looked like it, so a single game swings far more than the running rating does. His box score for each game is on the Games tab.</p>`;
+}
+
+// A player's POST rows for the week-by-week table: only bowl and playoff games he played (a box-score line in the live grades).
+function menuPlayerPostRows(live, pid, sched, lastRow) {
+  const lp = live && pid != null ? (live.players || []).find(x => String(x.player_id) === String(pid)) : null;
+  const grades = live?.postseason_grades?.players?.[String(pid)];
+  if (!lp || !grades) return "";
+  const rows = menuPostRows(sched, grades, lp.overall_rating).filter(r => r.grade != null);
+  if (rows.length) rows[rows.length - 1].rating = lp.overall_rating;
+  return rows.map(({ g, grade, rating }) => `<tr class="is-post"><td title="Bowl or playoff game">POST</td>
+      <td>${rating != null ? menuWeekPill(rating, "His rating to date, after every game so far") : '<span class="trio-na">—</span>'}</td>
+      <td>${rating != null && lastRow ? menuWeekChange(rating, lastRow.rating, `Change from week ${lastRow.week}, his previous game`) : '<span class="trio-na">—</span>'}</td>
+      <td>${rating != null ? lp.games_played ?? "—" : "—"}</td><td>${_esc(lp.rating_basis === "production" ? "Production" : "Blended")}</td>
+      <td class="m-wk-game">${_esc(menuWeekGameText(g))}</td><td>${menuWeekPill(grade, "Game grade, postseason")}</td></tr>`).join("");
 }
 
 // Fills a player card's Week by week panel after the card is drawn.
 async function menuFillWeeklyPlayer(el, p, team, pid) {
   const head = '<h3 class="m-h3">Week by week</h3>';
   try {
-    const [wk, sched] = await Promise.all([fetchWeeklyPlayers(MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : []]);
+    const [wk, sched, live] = await Promise.all([fetchWeeklyPlayers(MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchLive(MENU.season)]);
     if (!el.isConnected) return;
     if (!wk) { el.innerHTML = `${head}<p class="m-empty">${dataFailed(`weekly_players_${MENU.season}.json`) ? "The weekly file did not load. Use Retry." : "No week-by-week file for this season."}</p>`; return; }
     const rows = wk.players[String(pid)] || [];
     if (!rows.length) { el.innerHTML = `${head}<p class="m-empty">He has not held a rating after any completed week: he needs a game with a counted stat. Offensive linemen are not rated.</p>`; return; }
-    el.innerHTML = head + menuWeeklyPlayerHtml(p, rows, sched);
+    el.innerHTML = head + menuWeeklyPlayerHtml(p, rows, sched, live, pid);
   } catch (e) {
     if (el.isConnected) el.innerHTML = `${head}<p class="m-empty" role="alert">The weekly view did not draw: ${_esc(e && e.message ? e.message : e)}.</p>`;
   }
@@ -213,7 +246,7 @@ function menuGameCell(v) {
 // The Games tab of a player card: a row per game with the opponent, result, his summary line, the game grade and the rating after
 // the week, then his full box score by group. `games` is [[game_id, stat blob]] from the team's game log, `sched` the team schedule,
 // `weeks` his weekly rows ([week, rating, games, basis, game_id, grade]) or [] when he has none, `pg` his position group.
-function menuGamesTabHtml(p, games, sched, weeks, pg) {
+function menuGamesTabHtml(p, games, sched, weeks, pg, live = null, pid = null) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
   const wk = new Map(weeks.map(r => [r[4], r]));
   const byWeek = new Map(weeks.map(r => [r[0], r]));
@@ -221,6 +254,10 @@ function menuGamesTabHtml(p, games, sched, weeks, pg) {
   const rows = games.map(([gid, s]) => ({ gid, s, g: byGame.get(gid) })).filter(r => r.g)
     .sort((a, b) => String(a.g.game_date || "9").localeCompare(String(b.g.game_date || "9")) || (a.g.week ?? 0) - (b.g.week ?? 0));
   const isPost = g => g.season_type === "postseason";
+  const lp = live && pid != null ? (live.players || []).find(x => String(x.player_id) === String(pid)) : null;
+  const postGrades = live?.postseason_grades?.players?.[String(pid)] || {};
+  const postIds = rows.filter(r => isPost(r.g)).map(r => r.gid);
+  const lastPost = postIds.length ? postIds[postIds.length - 1] : null;
   const when = g => (isPost(g) ? "POST" : g.is_title ? "TITLE" : `W${g.week ?? "—"}`);
   if (!rows.length) return '<p class="m-empty">No game-by-game stats are on file for him this season.</p>';
   const line = MENU_GAME_LINE[menuGameLineFor(pg)];
@@ -228,8 +265,8 @@ function menuGamesTabHtml(p, games, sched, weeks, pg) {
     // A postseason game has no weekly row (the replay is the regular season); it is in his to-date rating at the top of the card.
     const w = isPost(g) ? null : wk.get(gid), after = isPost(g) ? null : byWeek.get(g.week);
     return `<tr><td>${when(g)}</td><td class="m-wk-game">${_esc(menuWeekGameText(g))}</td><td class="m-gl-line">${_esc(line(s).filter(Boolean).join(" · ") || "—")}</td>
-      <td>${w && w[5] != null ? menuWeekPill(w[5], `Game grade, week ${g.week}`) : '<span class="trio-na">—</span>'}</td>
-      <td>${after ? menuWeekPill(after[1], `Rating after week ${g.week}`) : `<span class="trio-na" title="${isPost(g) ? "Bowl and playoff games count in his to-date rating; the weekly ratings are the regular season" : "No rating after this week"}">—</span>`}</td></tr>`;
+      <td>${w && w[5] != null ? menuWeekPill(w[5], `Game grade, week ${g.week}`) : isPost(g) && postGrades[String(gid)] != null ? menuWeekPill(postGrades[String(gid)], "Game grade, postseason") : '<span class="trio-na">—</span>'}</td>
+      <td>${after ? menuWeekPill(after[1], `Rating after week ${g.week}`) : isPost(g) && gid === lastPost && lp ? menuWeekPill(lp.overall_rating, "His rating to date, after every game so far") : `<span class="trio-na" title="${isPost(g) ? "No rating of its own on file: his to-date rating sits beside his latest postseason game" : "No rating after this week"}">—</span>`}</td></tr>`;
   }).join("");
   const groups = MENU_GAME_GROUPS.map(grp => {
     const cols = grp.cols.filter(([k]) => rows.some(r => r.s[k] != null && r.s[k] !== ""));
@@ -239,18 +276,18 @@ function menuGamesTabHtml(p, games, sched, weeks, pg) {
   }).join("");
   return `<div class="m-twrap"><table class="m-ptable m-ptable--glog"><thead><tr><th>WK</th><th class="m-wk-game">GAME</th><th>LINE</th><th title="That one game, on the rating scale">GRADE</th><th title="His rating after that week's games">RATING</th></tr></thead><tbody>${summary}</tbody></table></div>
     ${groups}
-    <p class="m-foot">Every game he is on record in this season, from the box scores: a stat the box score does not list for him is a dash, not a zero. Grade is that game read as a 12-game season; rating is his earned rating to date after the week. A game with no rating beside it came before he had a counted stat, or is a bowl or playoff game (POST): those count in his to-date rating, while the weekly ratings cover the regular season.</p>`;
+    <p class="m-foot">Every game he is on record in this season, from the box scores: a stat the box score does not list for him is a dash, not a zero. Grade is that game read as a 12-game season; rating is his earned rating to date after the week. A bowl or playoff game (POST) is graded the same way, and his latest one carries his current rating, after every game so far. A game with no rating beside it came before he had a counted stat.</p>`;
 }
 
 // Fills a player card's Games tab: the team's game log, the schedule and his weekly rows, then the tables.
 async function menuFillGames(el, p, team, pid, pg) {
   try {
-    const [log, sched, wk] = await Promise.all([fetchGameLog(team ? team.id : null, MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchWeeklyPlayers(MENU.season)]);
+    const [log, sched, wk, live] = await Promise.all([fetchGameLog(team ? team.id : null, MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchWeeklyPlayers(MENU.season), fetchLive(MENU.season)]);
     if (!el.isConnected) return;
     if (!log) { el.innerHTML = dataFailed(`gamelog_${MENU.season}_${team ? team.id : 0}.json`) ? '<p class="m-empty" role="alert">The game log did not load. Use Retry.</p>' : '<p class="m-empty">No game log is on file for this team.</p>'; return; }
     const games = (log.players || {})[String(pid)] || [];
     const weeks = wk && wk.players ? (wk.players[String(pid)] || []) : [];
-    el.innerHTML = menuGamesTabHtml(p, games, sched, weeks, pg);
+    el.innerHTML = menuGamesTabHtml(p, games, sched, weeks, pg, live, pid);
   } catch (e) {
     if (el.isConnected) el.innerHTML = `<p class="m-empty" role="alert">The game log did not draw: ${_esc(e && e.message ? e.message : e)}.</p>`;
   }

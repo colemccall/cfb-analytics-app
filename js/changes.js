@@ -33,6 +33,40 @@
 
 const CHANGES = [
   {
+    id: "v4.34.2-postseason-grades",
+    version: "v4.34.2",
+    date: "2026-12-22",
+    title: "Bowl and playoff games get a game grade and a rating in the game logs and week-by-week tables",
+    summary: `Owner: "why are the postseason games not in game by game stats for players, and why are those ratings missing." The stat lines were there: 01b has merged bowl box scores since v4.33, and Riley's Texas game showed 6 carries for 16 yards. The grade and rating were missing. Both come from the weekly replay (script 17b), which covers only regular-season weeks, so no postseason game had either. Bowls already counted in the to-date rating (v4.34). Script 17 now grades every scored postseason game with the replay's own formulas, now in utils/game_grades.py, and exports them as postseason_grades. The Games tab, the player week-by-week table and the team week-by-week table show a POST row with that grade. The latest postseason game carries the current rating. Dylan Riley's Texas game grades 78.2 beside his rating of 87; Boise's grades 74.0 and Texas's 94.7. No rating changed (0 players, 0 teams).`,
+    motivation: `The owner asked why bowl games had no grade or rating. In the user's terms: a game they could see in the box score had nothing beside it.`,
+    did: [
+      { what: "utils/game_grades.py: the team and player game-grade formulas and the conference lookup, moved out of script 17b unchanged", why: "So the replay's week rows and the live run's POST rows are graded by the same code, not a copy.", cost: "None; 17b re-exports the names, and its tests run against them unchanged." },
+      { what: "Script 17: postseason_grades() grades every scored postseason game for teams in the export, and for players who hold a rating and have a box-score line in it", why: "Script 17 already scores these games and rates their players; the replay cuts them by design.", cost: "The opponent's strength is the live solve, bowls included, while a week row uses the solve as of that week. That is the same rule applied at the last date." },
+      { what: "menuWeekly.js: POST rows in the Games tab, the player week-by-week table and the team week-by-week table", why: "The grade was in the data and the pages had nowhere to show it.", cost: "Page code, under the owner's question; no new markup patterns, the rows reuse the week-row cells." },
+      { what: "Team POST row record = the last week's record plus the postseason results so far", why: "The first draft read the live file's wins-losses, which are regular season: Boise showed 11-2 after the loss to Texas.", cost: "None." },
+    ],
+    tried: [
+      { what: "Give every postseason game its own rating as of that game", result: "Would need a replay step for each postseason date: 17b re-runs 06, 07 and 10 for each, about 3 minutes a step.", verdict: "deferred" },
+    ],
+    measured: [
+      { label: "Postseason games graded", before: "0", after: "24 team-games, 706 player-games (12 FBS postseason games)" },
+      { label: "Dylan Riley, Texas", before: "grade -, rating -", after: "grade 78.2, rating 87 (14 games)" },
+      { label: "Boise State, Texas", before: "grade -, rating -", after: "grade 74.0, rating 79 (rounded), 11-3, earned #25" },
+      { label: "Ratings changed", before: "-", after: "0 players, 0 teams (live_2026.json compared before and after)" },
+    ],
+    gates: [
+      { check: "pytest (pipeline)", result: "699 passed, 1 failed: the known recruiting-basis contract test, not edited" },
+      { check: "node --check js/*.js; registry-check", result: "pass" },
+      { check: "Browser, local: Riley Games tab and week-by-week, Boise week-by-week", result: "POST rows show grade and rating, no console errors" },
+    ],
+    unfixed: `**An earlier postseason game has no rating of its own.** Once a team plays a second playoff game, only the latest POST row carries a rating.
+      **A POST row's change is measured against the last regular week**, so it holds the bowl and any change from the live run's line unit at once.
+      **Bowl and CFP games still show only "POST"**, not the bowl's name.
+      **The site label still says "WK 15."**`,
+    methods: ["live-season"],
+    files: ["cfb-analytics-pipeline/utils/game_grades.py", "cfb-analytics-pipeline/scripts/17_live_season.py", "cfb-analytics-pipeline/scripts/17b_weekly_progression.py", "cfb-analytics-pipeline/tests/test_postseason_refresh.py", "js/menuWeekly.js", "js/methods.js", "data/live_2026.json"],
+  },
+  {
     id: "v4.34.1-bowls-through-12-22",
     version: "v4.34.1",
     date: "2026-12-22",
