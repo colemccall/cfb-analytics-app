@@ -1,0 +1,33 @@
+{
+ "id": "2026-wk15-v4.34",
+ "season": 2026,
+ "week": 15,
+ "kind": "model",
+ "previous": "2026-wk15-v4.33",
+ "release": "v4.34",
+ "model_fingerprint": "e4eb716d29ae9dbf423d18d06960d78b1152c4d22bd634e1fee9fb72d48dc86b",
+ "pipeline": {
+  "commit": "9abd3d3657ec7dd9d2b55bc408a974653f47a8b4",
+  "dirty": true
+ },
+ "frozen_at": "2026-12-23T00:00:29+00:00",
+ "source": {
+  "file": "live_2026.json",
+  "generated_at": "2026-12-22T23:52:48+00:00",
+  "sha256": "68d136eb5d289d6bf7db6238aced31892e49959707baaca87d0a2e8d37863619"
+ },
+ "games": {
+  "completed": 3802,
+  "scheduled": 3812,
+  "after_through_week": 0
+ },
+ "counts": {
+  "teams": 138,
+  "players": 8078
+ },
+ "files": {
+  "teams.json": "42efc63c9ff4d0ccb4bbb1281a94e40a916f99c5e4b6239bdae469cf5a2b8f35",
+  "players.json": "1cee41cf6934f623b5289561ba2366c315ecbf0a39092f080a9fd1b668feee31"
+ },
+ "note": "Bowl and playoff box scores in player and team ratings (v4.34), games through 2026-12-20."
+}

@@ -33,6 +33,83 @@
 
 const CHANGES = [
   {
+    id: "v4.34-bowls-in-ratings",
+    version: "v4.34",
+    date: "2026-12-22",
+    title: "Bowl and playoff games count in player and team ratings now, and every week until the title game",
+    summary: `Through v4.33.1 the bowls and the playoff moved only the earned order. Player ratings and the team rating stayed on the regular season: Dylan Riley's 88 and Boise State's 78 ignored the CFP game at Texas. The owner wants bowl stats in the player and team ratings now, and every week. Conference championships were already in, because they are regular-season week-14 games with box scores. On the same day, a second session had built and measured the opposite rule (v4.33.1: a live run reads the regular season only, apart from the earned order). It was never pushed, and this pass keeps it behind a switch.`,
+    motivation: `Owner: "I want to add all bowl games and conference championship stats into player ratings and team ratings now, and can continue every week."`,
+    did: [
+      { what: "01b fetches /games/players and /games/teams for each postseason week with a game, and saves the player box scores as game rows. With --through, later games are cut from those payloads before the cache or stats.json see them", why: "Script 06 builds every player rating (EDGE) from game rows. A bowl game is then just another game: sum(composite × opponent multiplier) / sqrt(games).", cost: "Two more requests a week. Postseason season totals are still not fetched, so 2026 is not marked finished for the replay." },
+      { what: "LIVE_COUNTS_POSTSEASON = True (utils/opponent_strength.py). Under --in-progress, script 06's opponent solve and script 10's schedule adjustment and results reading count the postseason; the stats half adds the scored postseason weeks' box scores", why: "One switch rather than a rewrite: the v4.33.1 regular-only filters stay in place, off. Turning the switch off restores that rule exactly, and tests pin both sides.", cost: "Opponent strengths now include bowls, so teams with no bowl move too: mean 0.17, at most 0.47 in the headline." },
+      { what: "Games tab: a bowl or playoff game shows as POST, a title game as TITLE, in date order. A postseason game borrows no weekly rating", why: "The bowl's week number restarts at 1, so Riley's Texas game was listed second as \"W1\" with his week-1 rating of 55 beside it.", cost: "The rating cell of a postseason game is a dash. The game is in the to-date rating at the top of the card." },
+      { what: "Tests: test_live_postseason.py covers both sides of the switch, the postseason weeks in the stats sum, and that the switch is on. test_postseason_refresh.py covers the box-score calls", why: "The switch must not drift silently.", cost: "None." },
+    ],
+    tried: [
+      { what: "v4.33.1: a live run reads the regular season only (built in another session the same day)", result: "Replay vs live 0.05 on stats, results and players. Never pushed. The owner chose bowls in the ratings instead, so it is superseded and kept behind the switch.", verdict: "superseded" },
+      { what: "Wait for the title game and rate 2026 once as a finished season", result: "Offered; the owner chose weekly updates now.", verdict: "rejected" },
+      { what: "Add postseason season totals (/stats/player/season, postseason)", result: "Not needed: script 06 reads game rows. They would also mark 2026 finished for script 17b, dropping its latest-week totals.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Players on the 18 FBS bowl teams", before: "regular season only", after: "1,042 compared; 512 gained a game; mean move 0.67. Biggest: one-game players reaching two (Ja'Boree Antoine, Miami, +22.3), where the low-game cap lifts" },
+      { label: "Players on teams with no bowl", before: "-", after: "mean move 0.04, at most 1.2 (opponent strengths)" },
+      { label: "Boise State", before: "team 78.0, Riley 88 (13 games)", after: "team 78.3 (stats +1.45, results +0.12), Riley 87 (14 games: 6 carries, 16 yards at Texas)" },
+      { label: "Bowl-team headline moves", before: "-", after: "−1.32 (South Alabama) to +1.34 (Fresno State); Alabama −0.82, Texas −0.22, Iowa +0.58, BYU +0.63" },
+      { label: "Earned order", before: "-", after: "no rank changes (it already counted the bowls)" },
+      { label: "Rated players", before: "8,068", after: "8,078 (ten players whose first counted stat came in a bowl)" },
+    ],
+    gates: [
+      { check: "pytest (pipeline)", result: "693 passed, 1 failed: the known recruiting-basis contract test (4.7% against 5%)" },
+      { check: "validate_week_ingest.py --season 2026 --weeks 15", result: "14 PASS, 1 WARN (Idaho conference), 0 FAIL" },
+      { check: "Browser: Riley's Games tab, Boise team page", result: "POST and TITLE rows in date order; no console errors" },
+    ],
+    unfixed: `**The weekly replay is still the regular season.** A bowl team's week-15 row is not its current number, and the pages say so.
+      **The line unit can count bowls played after a --through cutoff**, because /stats/season/advanced is read as fetched. On 2026-12-22 that is up to three bowls.
+      **Script 17b was not rerun.** Its inputs drop every postseason row, so its output is unchanged by this pass; the last-week test passes.
+      **The live label still says "WK 15."**
+      **The recruiting-basis contract test still fails.**`,
+    methods: ["live-season", "earned-ranking"],
+    files: ["cfb-analytics-pipeline/scripts/01b_refresh_in_season.py", "cfb-analytics-pipeline/utils/opponent_strength.py", "cfb-analytics-pipeline/utils/box_scores.py", "cfb-analytics-pipeline/scripts/06_compute_edge_scores.py", "cfb-analytics-pipeline/scripts/10_compute_team_ratings.py", "cfb-analytics-pipeline/tests/test_live_postseason.py", "cfb-analytics-pipeline/tests/test_postseason_refresh.py", "js/menuWeekly.js", "data/ (2026)"],
+  },
+  {
+    id: "v4.33.1-live-regular-season",
+    version: "v4.33.1",
+    date: "2026-12-22",
+    title: "A live run reads the regular season only, apart from the earned order: bowls no longer move stats, results or players",
+    summary: `v4.33 brought bowl and playoff scores into the live run so the earned order could count them. They reached three other places as well. (1) Script 10 read the stats half from /stats/season, which counts a bowl from the moment it is played: 24 teams' totals covered one game more than the regular season. (2) Script 10's schedule adjustment and results reading solved opponent strength from every scored game. (3) Script 06's player opponent solve did the same. The v4.33 entry described the result as what bowls change in opponent strength and narrowed the replay test to power and earned. That conflicts with the rule 01b states: postseason games feed the earned order only. A live run (--in-progress) now reads regular-season games in all three places. Once a bowl is scored, the stats half is summed from the box scores through the last regular week (the --through-week path the replay already uses). A finished season is unchanged and keeps its postseason.`,
+    motivation: `A test pass after the postseason fetch: test_the_last_week_matches_the_live_file failed at 1.73 (Florida Atlantic) and the stats, results and player readings no longer matched the week-15 replay. Asked whether live runs should count regular-season games only, the owner said: "Yes, make those required changes".`,
+    did: [
+      { what: "Script 10, --in-progress: _season_solve_inputs() reads regular-season games only", why: "It feeds both the schedule adjustment of the stats half and the results reading. Bowl scores had moved results by up to 1.68.", cost: "None for a finished season (the filter applies only with --in-progress). Earned and power did not change: 0.00 for all 138 teams." },
+      { what: "Script 10, --in-progress, a scored postseason game: the stats half is summed from regular-season box scores through the last scored regular week, not read from /stats/season", why: "/stats/season has no regular-season-only form under the cache key every season uses, and it counts bowls. The box-score sums equal /stats/season to within 0.5 for all 114 teams with no bowl yet (TestBoxScoreTotals).", cost: "A live run in bowl season needs the weekly box scores in the cache; 01b already fetches them." },
+      { what: "Script 06, --in-progress: build_opponent_map() reads regular-season games only", why: "The player opponent adjustment had read bowl scores, so 8,068 live player ratings moved by up to 1.2 (mean 0.03).", cost: "None for a finished season." },
+      { what: "tests/test_live_postseason.py (new, 5 tests)", why: "Pins each regular-season-only read for a live run, and checks that a finished season still reads its postseason.", cost: "None." },
+      { what: "Reran 17, 17b, 12 (--season 2026 --cards) and 21", why: "Script 12 had not run since 2026-12-06, so players_2026.json lacked one live-rated player and schedules_2026.json showed Army-Navy unplayed. The v1 export was stale against the new rosters.", cost: "One full live chain, about an hour." },
+    ],
+    tried: [
+      { what: "Keep v4.33's reading: bowls are part of opponent strength in a live run", result: "This breaks 01b's own rule (earned order only), and it breaks the replay identity for every reading but power and earned. It also moved 8,068 player ratings on no player's own games.", verdict: "rejected" },
+      { what: "Drop the line unit from a live run in bowl season (/stats/season/advanced counts bowls the same way and has no weekly form)", result: "Not done. The roster half would jump by up to 6.7 (Old Dominion) at the first bowl, which is a larger error than the leak it removes.", verdict: "rejected" },
+      { what: "Ask /stats/season for seasonType=regular", result: "Not done. It changes the cache key that every finished season reads, and those seasons need the full totals.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Week-15 replay vs live, largest gap", before: "headline 1.73, stats 2.92, results 1.66, defense 1.57, players 1.2", after: "headline 1.12, stats 0.05, results 0.05, defense 0.05, players 0.0 (the headline gap is the roster half: no line unit in the replay)" },
+      { label: "Live file, move from the fix", before: "-", after: "headline max 1.35 (mean 0.24), stats half max 2.94, results half max 1.68, roster half max 0.40; 1 player over 1 point" },
+      { label: "Earned order and power", before: "-", after: "unchanged: 0.00 for all 138 teams, no rank change in the earned top 25" },
+      { label: "2025 (a finished season)", before: "-", after: "validate_ratings unchanged (11,321 rated, same distribution)" },
+    ],
+    gates: [
+      { check: "pytest (pipeline)", result: "689 passed, 1 failed: the known recruiting-basis contract test (395 of 8,369, 4.7% against 5%), not edited" },
+      { check: "17b against live_2026.json", result: "headline mean 0.351, max 1.12; players 8,068 compared, max 0.0" },
+      { check: "tests/test_live_postseason.py", result: "5 passed" },
+    ],
+    unfixed: `**The line unit still counts bowls in a live run.** /stats/season/advanced has no weekly form and no regular-only form under its cache key. 24 teams' line units include their bowl, and the size of the effect was not measured.
+      **test_the_last_week_matches_the_live_file was not tightened back.** With a postseason in the live file it still compares only power and earned (v4.33). The other readings now match within 0.05, so restoring the stricter checks would be safe. It was not done here, because a gate is not changed in the same pass as the output it judges.
+      **The v4.33 entry's last measured row** (stats 2.92, results 1.66, players 1.2) describes the leak this entry removes. It stays as written: that is what v4.33 shipped.
+      **/ppa/players/season is fetched with no seasonType.** Whether it counts bowls in December was not checked.
+      **The recruiting-basis contract test still fails.**`,
+    methods: ["live-season", "weekly-progression"],
+    files: ["cfb-analytics-pipeline/scripts/06_compute_edge_scores.py", "cfb-analytics-pipeline/scripts/10_compute_team_ratings.py", "cfb-analytics-pipeline/tests/test_live_postseason.py", "data/ (2026: live, weekly, players, schedules, cards, exports/v1)"],
+  },
+  {
     id: "v4.33.1-title-bowl-gamelog",
     version: "v4.33.1",
     date: "2026-12-22",

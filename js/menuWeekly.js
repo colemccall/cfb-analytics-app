@@ -111,7 +111,7 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null) {
     <div class="m-twrap"><table class="m-ptable m-ptable--weeks"><thead><tr><th>WK</th><th>REC</th><th title="The team rating after that week's games">RATING</th>
       <th title="Change from the week before">CHANGE</th><th title="The site's rank that week, from week ${CONFIG.RANKINGS_FIRST_WEEK} on: the earned order (power before a team has an earned number)">RANK</th><th class="m-wk-power" title="Rank by the team rating among all FBS teams that week">RATING #</th><th class="m-wk-game">GAME</th><th title="That one game, on the rating scale">GRADE</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    ${post.length ? `<p class="m-note">Postseason: ${post.map(g => _esc(menuWeekGameText(g))).join("; ")}. Bowls and the playoff are not weeks of this table: they count in the earned order (the rank on Rankings), not in the weekly ratings.</p>` : ""}
+    ${post.length ? `<p class="m-note">Postseason: ${post.map(g => _esc(menuWeekGameText(g))).join("; ")}. Bowls and the playoff are not weeks of this table: they count in the team's current rating and in the earned order (the rank on Rankings), not in the weekly ratings, which cover the regular season.</p>` : ""}
     ${menuWeeklyUnitsHtml(rows)}
     <p class="m-note">Rating is the team rating (roster, stats and results) as it stood after that week, built from the games through it and nothing later. Grade is that one game as a team: its margin (capped at 28, the home edge taken off) plus the opponent's strength that week (every FCS opponent is one pooled team, so a win over one grades low), on the same scale. The offensive-line unit is not in these numbers, so the latest week can differ from the team's current rating by up to about one point.</p>`;
 }
@@ -217,24 +217,29 @@ function menuGamesTabHtml(p, games, sched, weeks, pg) {
   const byGame = new Map((sched || []).map(g => [g.game_id, g]));
   const wk = new Map(weeks.map(r => [r[4], r]));
   const byWeek = new Map(weeks.map(r => [r[0], r]));
-  const rows = games.map(([gid, s]) => ({ gid, s, g: byGame.get(gid) })).filter(r => r.g).sort((a, b) => (a.g.week ?? 0) - (b.g.week ?? 0));
+  // In date order: a bowl or playoff game's "week" restarts at 1, so sorting on the week put the bowl second.
+  const rows = games.map(([gid, s]) => ({ gid, s, g: byGame.get(gid) })).filter(r => r.g)
+    .sort((a, b) => String(a.g.game_date || "9").localeCompare(String(b.g.game_date || "9")) || (a.g.week ?? 0) - (b.g.week ?? 0));
+  const isPost = g => g.season_type === "postseason";
+  const when = g => (isPost(g) ? "POST" : g.is_title ? "TITLE" : `W${g.week ?? "—"}`);
   if (!rows.length) return '<p class="m-empty">No game-by-game stats are on file for him this season.</p>';
   const line = MENU_GAME_LINE[menuGameLineFor(pg)];
   const summary = rows.map(({ gid, s, g }) => {
-    const w = wk.get(gid), after = byWeek.get(g.week);
-    return `<tr><td>W${g.week ?? "—"}</td><td class="m-wk-game">${_esc(menuWeekGameText(g))}</td><td class="m-gl-line">${_esc(line(s).filter(Boolean).join(" · ") || "—")}</td>
+    // A postseason game has no weekly row (the replay is the regular season); it is in his to-date rating at the top of the card.
+    const w = isPost(g) ? null : wk.get(gid), after = isPost(g) ? null : byWeek.get(g.week);
+    return `<tr><td>${when(g)}</td><td class="m-wk-game">${_esc(menuWeekGameText(g))}</td><td class="m-gl-line">${_esc(line(s).filter(Boolean).join(" · ") || "—")}</td>
       <td>${w && w[5] != null ? menuWeekPill(w[5], `Game grade, week ${g.week}`) : '<span class="trio-na">—</span>'}</td>
-      <td>${after ? menuWeekPill(after[1], `Rating after week ${g.week}`) : '<span class="trio-na" title="No rating after this week">—</span>'}</td></tr>`;
+      <td>${after ? menuWeekPill(after[1], `Rating after week ${g.week}`) : `<span class="trio-na" title="${isPost(g) ? "Bowl and playoff games count in his to-date rating; the weekly ratings are the regular season" : "No rating after this week"}">—</span>`}</td></tr>`;
   }).join("");
   const groups = MENU_GAME_GROUPS.map(grp => {
     const cols = grp.cols.filter(([k]) => rows.some(r => r.s[k] != null && r.s[k] !== ""));
     if (!cols.length) return "";
     return `<h3 class="m-h3">${_esc(grp.label)}</h3><div class="m-twrap"><table class="m-ptable m-ptable--games"><thead><tr><th>WK</th><th class="m-wk-game">GAME</th>${cols.map(([, h]) => `<th>${_esc(h)}</th>`).join("")}</tr></thead>
-      <tbody>${rows.map(({ s, g }) => `<tr><td>W${g.week ?? "—"}</td><td class="m-wk-game">${_esc(menuWeekGameText(g))}</td>${cols.map(([k]) => `<td>${menuGameCell(s[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      <tbody>${rows.map(({ s, g }) => `<tr><td>${when(g)}</td><td class="m-wk-game">${_esc(menuWeekGameText(g))}</td>${cols.map(([k]) => `<td>${menuGameCell(s[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }).join("");
   return `<div class="m-twrap"><table class="m-ptable m-ptable--glog"><thead><tr><th>WK</th><th class="m-wk-game">GAME</th><th>LINE</th><th title="That one game, on the rating scale">GRADE</th><th title="His rating after that week's games">RATING</th></tr></thead><tbody>${summary}</tbody></table></div>
     ${groups}
-    <p class="m-foot">Every game he is on record in this season, from the box scores: a stat the box score does not list for him is a dash, not a zero. Grade is that game read as a 12-game season; rating is his earned rating to date after the week. A game with no rating beside it came before he had a counted stat.</p>`;
+    <p class="m-foot">Every game he is on record in this season, from the box scores: a stat the box score does not list for him is a dash, not a zero. Grade is that game read as a 12-game season; rating is his earned rating to date after the week. A game with no rating beside it came before he had a counted stat, or is a bowl or playoff game (POST): those count in his to-date rating, while the weekly ratings cover the regular season.</p>`;
 }
 
 // Fills a player card's Games tab: the team's game log, the schedule and his weekly rows, then the tables.
