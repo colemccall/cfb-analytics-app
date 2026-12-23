@@ -109,6 +109,16 @@
    "model_fingerprint": "e4eb716d29ae9dbf",
    "frozen_at": "2026-12-23T00:00:29+00:00",
    "previous": "2026-wk15-v4.33"
+  },
+  {
+   "id": "2026-wk15-v4.34.1",
+   "season": 2026,
+   "week": 15,
+   "kind": "data",
+   "release": "v4.34.1",
+   "model_fingerprint": "e4eb716d29ae9dbf",
+   "frozen_at": "2026-12-23T00:26:23+00:00",
+   "previous": "2026-wk15-v4.34"
   }
  ]
 }

@@ -1,0 +1,34 @@
+{
+ "id": "2026-wk15-v4.34.1",
+ "season": 2026,
+ "week": 15,
+ "kind": "data",
+ "previous": "2026-wk15-v4.34",
+ "release": "v4.34.1",
+ "model_fingerprint": "e4eb716d29ae9dbf423d18d06960d78b1152c4d22bd634e1fee9fb72d48dc86b",
+ "pipeline": {
+  "commit": "905a62e3b6f6a6c7bbe2ecc0456ef5a9061c982c",
+  "dirty": true
+ },
+ "frozen_at": "2026-12-23T00:26:23+00:00",
+ "source": {
+  "file": "live_2026.json",
+  "generated_at": "2026-12-23T00:22:11+00:00",
+  "sha256": "03775811b8cb7ab1ae3662b82339acef5a96fb232369d8130df5d88b6ce94c5d"
+ },
+ "games": {
+  "completed": 3802,
+  "scheduled": 3812,
+  "after_through_week": 0,
+  "postseason_completed": 12
+ },
+ "counts": {
+  "teams": 138,
+  "players": 8093
+ },
+ "files": {
+  "teams.json": "6f7e31c074b177eb5ed44cf6c6a9734a9b30c2e29f1385a9fe27a6f0263f40df",
+  "players.json": "08fee56032728036a1ec7200109aab02bfaf9f3aa0be10d25fa6aa06d40bcd04"
+ },
+ "note": "Data refresh: bowls through the evening of 2026-12-22 (12 FBS postseason games)."
+}

@@ -33,6 +33,38 @@
 
 const CHANGES = [
   {
+    id: "v4.34.1-bowls-through-12-22",
+    version: "v4.34.1",
+    date: "2026-12-22",
+    title: "Data refresh: three more bowls (Myrtle Beach, Famous Idaho Potato, Puerto Rico), every game played through the evening of 2026-12-22",
+    summary: `The first weekly refresh under v4.34's rule, run without a date cutoff. It adds the scores and box scores of three bowls: App State 45, Middle Tennessee 10; Texas State 65, Western Michigan 17; Miami (OH) 28, Delaware 9. That makes 12 of 44 FBS postseason games played. The Cure Bowl (Toledo at Georgia Southern) was under way at the fetch, had no score, and is not counted. One code change was needed: the snapshot script treated new games inside the same week as no change.`,
+    motivation: `Owner: "Refresh the data if it has not started yet." No other refresh was running.`,
+    did: [
+      { what: "01b stage → validate_week_ingest → merge (no --through) → 09 supplemental → 17 → 12 --season 2026 --cards → 21 → 22", why: "The weekly order during the postseason. Script 17b was not rerun: the replay drops every postseason row, so its output does not change.", cost: "A new release label (v4.34.1), because a snapshot is write-once." },
+      { what: "Script 22: new postseason games in the same week are a data step. The manifest now records postseason_completed", why: "It decided whether anything changed from the week and the model fingerprint alone. Bowls all fall after week 15, so it refused this refresh as already frozen, though 3 more games were in.", cost: "Against a manifest from before this change, which has no count, any postseason count reads as changed. Tests: tests/test_postseason_refresh.py TestSnapshotStep." },
+    ],
+    tried: [
+      { what: "Freeze the refresh under v4.34", result: "Refused: 2026-wk15-v4.34 already exists, and snapshots are never overwritten.", verdict: "rejected" },
+      { what: "Freeze under v4.34.1 before the script 22 fix", result: "Refused as \"nothing changed\" (same week, same model).", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "FBS postseason games in the ratings", before: "9", after: "12 (793 player box-score rows in all, 209 new)" },
+      { label: "Team rating and earned rank, the six bowl teams", before: "-", after: "Texas State 75.9 → 78.2, 53rd → 39th; App State 66.8 → 68.4, 106th → 94th; Miami (OH) 66.5 → 67.5, 74th → 64th; Western Michigan 67.8 → 66.3, 65th → 78th; Middle Tennessee 64.5 → 62.8, 102nd → 107th; Delaware 67.4 → 66.1, 107th → 109th" },
+      { label: "Boise State", before: "78.3, 28th", after: "78.7, 25th (Texas State, a team Boise beat 46-45, won its bowl 65-17)" },
+      { label: "Every other team", before: "-", after: "headline mean move 0.12, at most 0.57. Top-30 rank changes: Boise 28 → 25, UTSA 22 → 21, Ohio State 21 → 22, New Mexico 25 → 27, LSU 27 → 28" },
+      { label: "Players", before: "8,078 rated", after: "8,093 rated; players on the six bowl teams moved 0.77 on average" },
+    ],
+    gates: [
+      { check: "validate_week_ingest.py --season 2026 --weeks 15", result: "14 PASS, 1 WARN (Idaho conference), 0 FAIL" },
+      { check: "pytest (pipeline)", result: "693 passed, 1 failed: the known recruiting-basis contract test, not edited" },
+    ],
+    unfixed: `**The live label still says "WK 15."**
+      **The Cure Bowl and every later game wait for the next refresh.**
+      **The recruiting-basis contract test still fails.**`,
+    methods: ["live-season"],
+    files: ["cfb-analytics-pipeline/scripts/22_freeze_snapshot.py", "cfb-analytics-pipeline/tests/test_postseason_refresh.py", "data/ (2026)"],
+  },
+  {
     id: "v4.34-bowls-in-ratings",
     version: "v4.34",
     date: "2026-12-22",
