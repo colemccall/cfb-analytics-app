@@ -17,10 +17,16 @@
 //
 // Load order: after menuChrome.js, before menuScreens.js.
 
-// Which front door this visit came through: "whatif" (whatif.html) or null (menu.html). The What If door opens on What If with a shorter
-// section bar; every screen is the same. Its own name goes back in the address, so a reload or a copied address comes through it again.
-const MENU_ENTRY = new URLSearchParams(location.search).get("entry") === "whatif" ? "whatif" : null;
-if (MENU_ENTRY) { try { history.replaceState(history.state, "", `whatif.html${location.hash}`); } catch (e) { /* the address stays as it was */ } }
+// Which app this visit's address asked for: ?app=season (season.html forwards with it), or the old ?entry=whatif. The address is then
+// put back as the app's own (season.html#/rankings), so a reload or a copied address comes through the same app (v4.35).
+// MENU_ENTRY is "whatif" when the visit came in through What If's own door: What If then starts on its start view and offers its tour.
+const MENU_DOOR = (() => {
+  const q = new URLSearchParams(location.search);
+  const app = q.get("app") || (q.get("entry") === "whatif" ? "whatif" : null);
+  return app && MENU_APPS[app] && app !== "front" ? app : null;
+})();
+const MENU_ENTRY = MENU_DOOR === "whatif" ? "whatif" : null;
+if (MENU_DOOR) { try { history.replaceState(history.state, "", `${MENU_APPS[MENU_DOOR].file}${location.hash}`); } catch (e) { /* the address stays as it was */ } }
 
 const MENU = { season: CONFIG.CURRENT_SEASON, teamId: null };
 
@@ -57,11 +63,13 @@ const MENU_TEAM_SUBS = { ratings: "team-ratings", roster: "roster", depth: "dept
 const MENU_TEAM_SCREENS = new Set(["team", "team-ratings", "roster", "depth", "schedule", "team-recruiting", "team-portal", "team-history"]);
 
 // Splits "#/team/52/roster/QB" into { id: "roster", params: ["QB"], teamId: 52 }, and a short route
-// like "#/roster/QB" into the same with teamId taken from My Team. An empty or unknown route is the
-// home page. A team screen with no team to show (no team in the route, none followed) is team select.
+// like "#/roster/QB" into the same with teamId taken from My Team. An empty route is the start of the app
+// the address is in (the front door on menu.html); an unknown one is Season's This Week. A team screen with
+// no team to show (no team in the route, none followed) is team select.
 menuRouter.parse = function (hash) {
-  const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
-  let id = parts[0] || MENU_ENTRY || "home", params = parts.slice(1), teamId = null;
+  let parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (!parts.length) parts = MENU_APPS[menuAppOfPath()].start.slice(2).split("/");
+  let id = parts[0], params = parts.slice(1), teamId = null;
   if (id === "team" && /^\d+$/.test(parts[1] || "")) {
     teamId = Number(parts[1]);
     id = parts[2] ? (MENU_TEAM_SUBS[parts[2]] || "team") : "team";
@@ -85,14 +93,33 @@ menuRouter.go = function (path) {
   if (location.hash === next) this.render(); else location.hash = next;
 };
 
-// One step back: the browser's history if there is any, else the home page. At the top of
-// the menu (the home page) there is nowhere to go back to, so back opens the quick menu
-// instead of doing nothing.
+// Opens a route in a given app (a hand-off: "Open in Dynasty", an app card, the switcher). The app's own address is pushed, so
+// the browser's Back returns to the app you came from; the page is not reloaded, so every file already loaded is reused.
+menuRouter.open = function (app, path) {
+  const hash = path.startsWith("#") ? path : `#${path}`;
+  const url = `${MENU_APPS[app].file}${hash}`;
+  if (menuAppOfPath() === app && location.hash === hash) { this.render(); return; }
+  try { history.pushState(null, "", url); } catch (e) { location.href = url; return; }
+  this.render();
+};
+
+// Follows a link element: data-to is the route, data-app (when present) the app to open it in.
+menuRouter.follow = function (el) {
+  if (el.dataset.app) this.open(el.dataset.app, el.dataset.to); else this.go(el.dataset.to);
+};
+
+// One step back: the browser's history if there is any, else the start of the app. At the start of an
+// app there is nowhere to go back to, so back opens the app switcher instead of doing nothing.
 menuRouter.back = function () {
   const id = this.current && this.current.id;
-  if (id === (MENU_ENTRY || "home") && (!MENU_ENTRY || this.current.ctx.view === "start")) { menuChrome.openMenu(); return; }
+  const start = MENU_APPS[this.app || "front"].start;
+  const startId = start.slice(2).split("/")[0];
+  const atStart = this.app === "dynasty"
+    ? id === "team-select" || (id === "team" && [null, MENU.teamId].includes(this.current.ctx.route.teamId))      // My Team's page, or the picker
+    : id === startId && (this.app !== "whatif" || this.current.ctx.view === "start");
+  if (atStart) { menuChrome.openMenu(); return; }
   if (history.length > 1 && this.current) history.back();
-  else this.go(MENU_ENTRY ? "#/whatif/start" : "#/home");
+  else this.go(start);
 };
 
 // Moves the season one step (±1) within the seasons that exist, wrapping, and
@@ -121,6 +148,14 @@ function menuErrorPanel(message, inline = false) {
 menuRouter.render = async function () {
   const route = this.parse(location.hash);
   const def = menuScreens[route.id];
+  // The app this route opens in. A screen that belongs to another app moves the address to that app (a link to #/rankings from
+  // What If lands in season.html); a shared one stays where it is.
+  const fromPath = menuAppOfPath();
+  this.app = menuAppFor(route, fromPath);
+  if (this.app !== fromPath) { try { history.replaceState(history.state, "", `${MENU_APPS[this.app].file}${location.hash}`); } catch (e) { /* the address stays as it was */ } }
+  this.path = location.pathname;
+  this.popDrawn = null;
+  menuChrome.root.dataset.app = this.app;
   const ctx = { params: route.params, state: MENU, route };
   const token = ++this.token;
   const stage = menuChrome.el.stage;
@@ -178,7 +213,7 @@ menuRouter.render = async function () {
   if (!menuChrome.overlay) menuFocus.reset(def.prefer ? def.prefer(ctx) : null);      // a window the screen opened keeps the selection
   // The slideshow behind the screen (home: famous stadiums; a team's screens: that team). Never waits on or blocks the screen.
   fetchBackdrops().then(b => menuBackdrop.apply(route, b, ctx.team)).catch(() => menuBackdrop.show({ kind: "none" }));
-  document.title = `${title} — ${MENU_ENTRY ? "College Football What If" : "CFB Analytics"}`;
+  document.title = title === MENU_APPS[this.app].title ? title : `${title} — ${MENU_APPS[this.app].title}`;
 };
 
 // Old addresses (v4.25). The classic pages are retired; each is a stub that forwards its query string to this page, and this turns
@@ -227,9 +262,21 @@ menuRouter.start = async function () {
   // mouse, key or pad alike: one rule, so every team, player and ranking row can link without a handler.
   menuChrome.el.stage.addEventListener("click", e => {
     const el = e.target.closest && e.target.closest("[data-to]");
-    if (el && el.dataset.to) { e.preventDefault(); this.go(el.dataset.to); }
+    if (el && el.dataset.to) { e.preventDefault(); this.follow(el); }
   });
-  window.addEventListener("hashchange", () => this.render());
+  // Within an app, Back and Forward change only the hash, and hashchange draws the route, as it always has. Across apps they change
+  // the path too: popstate draws those, and only those. A screen's own history steps (What If's window pushes entries at the same
+  // address) must not redraw it. A step that changes both the path and the hash fires both events; the hashchange after a
+  // popstate that drew the same address is skipped.
+  window.addEventListener("popstate", () => {
+    if (location.pathname === this.path) return;
+    this.render();
+    this.popDrawn = location.href;
+  });
+  window.addEventListener("hashchange", () => {
+    if (this.popDrawn === location.href) { this.popDrawn = null; return; }
+    this.render();
+  });
   // An old address is resolved after the keys and the hash are wired, so a slow file cannot leave the menu deaf, and a failure
   // leaves the address as it was and renders it.
   try { await menuResolveLegacyLink(); } catch (e) { /* render what the address says */ }

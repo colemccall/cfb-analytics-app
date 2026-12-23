@@ -8,12 +8,12 @@
   <meta property="og:title" content="College Football What If">
   <meta property="og:description" content="Change any college football result and see the new rankings.">
   <meta property="og:type" content="website">
-  <!-- The second front door (v4.31). The app is menu.html; this opens it on What If, and menuRouter.js puts this page's name back in
-       the address, so a reload or a shared link comes through here again. The tags above are what a shared link shows in a message. -->
-  <script>location.replace("menu.html?entry=whatif" + location.hash);</script>
+  <!-- What If's door (v4.31). The app is menu.html; this opens it as the What If app, and menuRouter.js puts this page's name back in the address,
+       so a reload or a shared link comes through here again (v4.35). The tags above are what a shared link shows in a message. -->
+  <script>location.replace("menu.html?app=whatif" + location.hash);</script>
   <noscript><p>This page needs JavaScript.</p></noscript>
 </head>
 <body>
-  <p><a href="menu.html?entry=whatif">Open College Football What If →</a></p>
+  <p><a href="menu.html?app=whatif">Open College Football What If →</a></p>
 </body>
 </html>

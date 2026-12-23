@@ -171,8 +171,7 @@ menuRegisterReader("guide", {
 // Questions the site has no analysis for yet, carried over from the classic Research index (v4.25). They are listed because a research
 // list that shows only finished work hides how much is unfinished. Not findings: no claim, no evidence, so not registry entries.
 const MENU_OPEN_QUESTIONS = [
-  { id: "q-g5-p4", tag: "Transfer Portal", title: "G5 → P4 transfer success", text: "Which production profiles survive a jump in competition? Does EDGE trajectory predict it better than raw totals?" },
-  { id: "q-year-two", tag: "Transfer Portal", title: "Year 1 vs Year 2 transfers", text: "Do transfers dip in year one and peak in year two if retained? How does that vary by position and conference jump?" },
+  { id: "q-g5-p4", tag: "Transfer Portal", title: "Which G5 → P4 transfers hold up", text: "How much a move up costs on average, and how much comes back in year two, is answered (Research: What a portal move does to a rating, v4.35). Which production profiles survive the jump, and whether EDGE trajectory predicts it better than raw totals, is not." },
   { id: "q-nil", tag: "NIL", title: "NIL efficiency", text: "Which positions and program types return the most production per NIL dollar? Blocked: no working data source." },
   { id: "q-coordinators", tag: "Scheme", title: "Portable coordinators", text: "Do some coordinators produce elite players everywhere they go, or are they talent-dependent?" },
   { id: "q-realignment", tag: "Conference", title: "Realignment impact", text: "How did the 2024–25 realignment change recruiting footprints and talent composites for the programs that moved?" },

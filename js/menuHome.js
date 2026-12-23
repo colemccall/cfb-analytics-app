@@ -1,11 +1,11 @@
-// menuHome.js — the home page: the whole league at a glance, and every row a link to the page you
-// would want next. Top teams open a team's page, top players open a card, a game opens either team,
-// a recruiting class or a transfer opens the team or the player, and each panel ends in the screen
-// that holds the rest of it.
+// menuHome.js — Season › This Week (#/home; the home page until v4.35): the league this week at a glance, and every row a link
+// to the page you would want next. Top teams open a team's page, top players open a card, a game opens either team, and each
+// panel ends in the screen that holds the rest of it. The recruiting and transfer panels moved out in v4.35: they are Recruiting
+// & Portal's.
 //
 // It needs no team. A team you follow gets a strip at the top; without one the strip offers to follow.
 // Every panel is built from files the menu already loads (teams, schedules, the to-date file) plus the
-// small top-players, recruiting and transfer files, and a panel whose file failed says so instead of
+// small top-players file, and a panel whose file failed says so instead of
 // vanishing (the router also names the failed file).
 //
 // Must never contain: fetch calls or routing logic (links are data-to routes).
@@ -110,14 +110,16 @@ function menuHomeMyTeam(d) {
 }
 
 menuRouter.register("home", {
-  title: "Home",
-  crumb: () => "HOME",
+  title: "This Week",
+  crumb: () => "SEASON › THIS WEEK",
   banner: false,
   prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }, { action: "season", label: "Season" }],
   async render(ctx) {
     const season = MENU.season;
     const d = await menuTeams(season);
-    const [players, recruiting, transfers] = await Promise.all([fetchTopPlayers(season), fetchRecruiting(season), fetchLeagueTransfers(season)]);
+    // v4.35: This Week is Season's, so the recruiting-class and transfer panels moved out (Recruiting & Portal lists both in full),
+    // and with them 1.9 MB of files this screen no longer fetches.
+    const players = await fetchTopPlayers(season);
     const hs = await fetchHeadshots();
     ctx.d = d; ctx.team = null;
     const ranked = d.teams.filter(t => menuTeamRankValue(t, d) != null).sort((a, b) => menuTeamRankValue(b, d) - menuTeamRankValue(a, d));
@@ -135,21 +137,9 @@ menuRouter.register("home", {
         <span class="m-pname">${teamMark(team, "m-row-mark")} ${_esc(team.school)}</span><span class="m-num">${deltaChip(t.change)}</span></button>` : "";
     };
     const moversPanel = movers.length ? menuHomePanel("Rating movers · to date vs preseason", [...movers.slice(0, 4), ...movers.slice(-4).reverse()].map(moverRow).join(""), ["Rankings", "#/rankings"]) : "";
-    const classes = recruiting ? recruiting.teams.filter(t => t.class_rank != null).sort((a, b) => a.class_rank - b.class_rank).slice(0, 5) : [];
-    const recruitPanel = menuHomePanel(`Recruiting classes · ${season}`, classes.map(c => {
-      const team = d.teams.find(x => x.id === c.team_id);
-      return `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="hp-rec" data-to="${menuTeamPath(c.team_id, "recruiting")}">
-        <span class="m-rank">${c.class_rank}</span><span class="m-pname">${team ? teamMark(team, "m-row-mark") + " " : ""}${_esc(c.team)}</span>
-        <span class="m-num">${c.five_stars}/${c.four_stars} 5★/4★</span></button>`;
-    }).join(""), ["All classes", "#/recruiting"]);
-    const moves = leagueTransferRows(transfers).sort((a, b) => ((b.ovr_current ?? b.ovr_previous ?? -1) - (a.ovr_current ?? a.ovr_previous ?? -1))).slice(0, 5);
-    const portalPanel = menuHomePanel(`Transfer portal · ${season}`, moves.map(m => `
-      <button class="m-row m-row--mini" type="button" data-nav data-nav-group="hp-portal"${m.player_id ? ` data-to="${menuPlayerPath(m.player_id)}"` : ""}>
-        <span class="m-pos">${m.position_group ? posBadge(m.position_group) : ""}</span><span class="m-pname">${_esc(m.name || "—")}</span>
-        <span class="m-pmeta">${_esc(m.from_school || "—")} → ${_esc(m.to_school || "—")}</span></button>`).join(""), ["Transfer portal", "#/portal"]);
     return `<div class="m-home">
       ${menuHomeMyTeam(d)}
-      <div class="m-home-grid"><section class="m-panel m-hp m-hp--wide" id="m-stories" aria-label="Storylines"><h3 class="m-h3">Storylines</h3><p class="m-empty">Loading…</p></section>${topTeams}${topPlayers}${menuHomeGamePanels(d).join("")}${playoff}${moversPanel}${recruitPanel}${portalPanel}</div>
+      <div class="m-home-grid"><section class="m-panel m-hp m-hp--wide" id="m-stories" aria-label="Storylines"><h3 class="m-h3">Storylines</h3><p class="m-empty">Loading…</p></section>${topTeams}${topPlayers}${menuHomeGamePanels(d).join("")}${playoff}${moversPanel}</div>
       <p class="m-foot">CFB Analytics ${CONFIG.VERSION} · Data: <a href="https://collegefootballdata.com" target="_blank" rel="noopener">CollegeFootballData.com</a></p>
     </div>`;
   },

@@ -58,7 +58,6 @@ menuChrome.build = function (root) {
   this.el.season.querySelectorAll(".m-step").forEach(b =>
     b.addEventListener("click", () => menuRouter.stepSeason(parseInt(b.dataset.step))));
   this.root = root;
-  if (MENU_ENTRY) root.dataset.entry = MENU_ENTRY;
   this.setMode(menuChrome.savedMode(), false);
   menuInput.on("mode", () => { this.setMode(this.mode === "light" ? "dark" : "light", true); return true; });
   this.loadTicker();
@@ -79,87 +78,115 @@ menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
   this.el.banner.classList.toggle("has-team", !!team);
 };
 
-// â”€â”€ The seven sections â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// Every screen belongs to one section; the section bar names all seven on every screen, and a second bar under it lists
-// that section's pages (v4.24). A row of the tree is [label, route, test(route)]: the test says which routes the page is.
-//   Home Â· My Team Â· Season Â· Teams Â· Players Â· Recruiting Â· About
-// My Team is the team you follow; Teams is any other team's pages and the picker. A team's pages are the same list in both.
+// ── The apps (v4.35) ───────────────────────────────────────────────────────────────────────────────────────────────
+// The site is four apps and a front door, all in this one page. An app is a set of screens with one job; its bar lists its own
+// pages and nothing else. A screen either belongs to one app (Rankings is Season's) or is shared (a team's pages, the player card,
+// a game, the reader pages), and a shared screen opens inside whichever app you are in. Each app has its own address
+// (season.html#/rankings), a stub that opens this page with ?app=season; the router keeps the address and the app in step.
+// A row of a page list is [label, route, ids, test(route)?, app?]: ids are the screens that are that page, the test narrows it.
 const MENU_TEAM_PAGES = [["Overview", "", ["team"]], ["Roster", "roster", ["roster"]], ["Depth Chart", "depth", ["depth"]], ["Ratings", "ratings", ["team-ratings"]],
   ["Schedule", "schedule", ["schedule", "game"]], ["Recruiting", "recruiting", ["team-recruiting"]], ["Transfers", "transfers", ["team-portal"]],
   ["History", "history", ["team-history"]]];
 const MENU_TEAM_ROUTES = new Set(MENU_TEAM_PAGES.flatMap(p => p[2]));
-const MENU_SECTIONS = [
-  { id: "home", label: "Home", to: "#/home", screens: ["home"] },
-  { id: "myteam", label: "My Team", screens: [] },
-  { id: "season", label: "Season", to: "#/rankings", screens: ["rankings", "standings", "season", "playoff", "compare", "whatif"],
-    pages: [["Rankings", "#/rankings", ["rankings"]], ["Standings", "#/standings", ["standings"]], ["The Season", "#/season", ["season"]],
-            ["Playoff", "#/playoff", ["playoff"]], ["Compare", "#/compare", ["compare"]], ["What If", "#/whatif", ["whatif"]]] },
-  { id: "teams", label: "Teams", to: "#/team-select", screens: ["team-select"] },
-  { id: "players", label: "Players", to: "#/players", screens: ["players", "player", "scatter"],
-    pages: [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] },
-  { id: "recruiting", label: "Recruiting", to: "#/recruiting", screens: ["recruiting", "portal"],
+const MENU_LIBRARY_PAGES = [["How It Works", "#/guide", ["guide"]], ["Methods", "#/methods", ["methods"]], ["Research", "#/research", ["research"]], ["Build Log", "#/changes", ["changes"]]];
+const MENU_APPS = {
+  front: { label: "All Apps", title: "CFB Analytics", file: "menu.html", start: "#/apps", screens: ["apps"],
+    pages: [["Dynasty", "#/team", [], null, "dynasty"], ["Season", "#/home", [], null, "season"], ["What If", "#/whatif/start", [], null, "whatif"],
+            ["Recruiting & Portal", "#/recruiting", [], null, "recruiting"], ["Research & Methods", "#/research", ["guide", "methods", "research", "changes"]]] },
+  dynasty: { label: "Dynasty", title: "CFB Analytics · Dynasty", file: "dynasty.html", start: "#/team", screens: ["team-select"] },
+  season: { label: "Season", title: "CFB Analytics · Season", file: "season.html", start: "#/home",
+    screens: ["home", "rankings", "standings", "playoff", "season", "compare", "players", "scatter"],
+    pages: [["This Week", "#/home", ["home"]], ["Rankings", "#/rankings", ["rankings"]], ["Standings", "#/standings", ["standings"]], ["Playoff", "#/playoff", ["playoff"]],
+            ["The Season", "#/season", ["season"]], ["Compare", "#/compare", ["compare"]], ["Players", "#/players", ["players", "scatter"]]],
+    subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] } },
+  whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
+    pages: [["What If", "#/whatif/start", ["whatif"]], ["Real Rankings ↗", "#/rankings", [], null, "season"]] },
+  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/recruiting", screens: ["recruiting", "portal"],
     pages: [["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
             ["Transfer Portal", "#/portal", ["portal"]]] },
-  { id: "about", label: "About", to: "#/guide", screens: ["guide", "methods", "research", "changes"],
-    pages: [["How It Works", "#/guide", ["guide"]], ["Methods", "#/methods", ["methods"]], ["Research", "#/research", ["research"]], ["Build Log", "#/changes", ["changes"]]] },
-];
-
-// The sections of the front door in use. The What If door (MENU_ENTRY) leads with What If and leaves out Home and My Team, which belong
-// to the full site; every screen can still be reached from the Menu.
-menuChrome.sections = function () {
-  if (!MENU_ENTRY) return MENU_SECTIONS;
-  return [{ id: "whatif", label: "What If", to: "#/whatif/start", screens: ["whatif"] },
-          ...MENU_SECTIONS.filter(s => !["home", "myteam"].includes(s.id)).map(s => (s.id !== "season" ? s
-            : { ...s, label: "Rankings", screens: s.screens.filter(x => x !== "whatif"), pages: s.pages.filter(p => p[1] !== "#/whatif") }))];
 };
+const MENU_APP_ORDER = ["dynasty", "season", "whatif", "recruiting"];
 
-// Which section a route is in, and which team its pages belong to. A team's own screens are My Team when the team is the one
-// followed, else Teams; a game is Teams. `team` is the team the screen is showing (the router's banner team).
-menuChrome.locate = function (route, team) {
-  const id = route.id;
-  const teamScreen = MENU_TEAM_ROUTES.has(id);
-  if (teamScreen) {
-    const teamId = route.teamId || (team && team.id) || MENU.teamId;
-    const mine = id !== "game" && teamId && teamId === MENU.teamId;
-    return { section: mine && !MENU_ENTRY ? "myteam" : "teams", teamId };
+// Which app a screen belongs to, or null for a shared screen.
+function menuAppOwning(screen) {
+  return Object.keys(MENU_APPS).find(k => MENU_APPS[k].screens.includes(screen)) || null;
+}
+
+// The app the address names: dynasty.html is Dynasty, and so on; menu.html (and anything else) is the front door.
+function menuAppOfPath(pathname = location.pathname) {
+  const file = String(pathname).split("/").pop();
+  return Object.keys(MENU_APPS).find(k => k !== "front" && MENU_APPS[k].file === file) || "front";
+}
+
+// The app a route opens in: its owner, else the app the address is in, else (a shared screen reached from the front door or an
+// old menu.html address) Dynasty for a team or a player, Season for a game, the front door for a reader page.
+function menuAppFor(route, pathApp = menuAppOfPath()) {
+  const owner = menuAppOwning(route.id);
+  if (owner) return owner;
+  if (pathApp !== "front") return pathApp;
+  if (MENU_TEAM_ROUTES.has(route.id) && route.id !== "game" || route.id === "player") return "dynasty";
+  if (route.id === "game") return "season";
+  return "front";
+}
+
+// The pages of a list as { label, to, here, app }.
+function menuPageRows(list, route) {
+  return (list || []).map(([label, to, ids, test, app]) => ({ label, to, app: app || null, here: ids.includes(route.id) && (!test || test(route)) }));
+}
+
+// The team a screen is about, for the team pages in the bars: the route's team, else the team on the screen (a player's), else
+// the team you follow when the screen is one of a team's.
+function menuNavTeam(route, team) {
+  if (route.teamId) return route.teamId;
+  if (team && team.id) return team.id;
+  return MENU_TEAM_ROUTES.has(route.id) ? MENU.teamId : null;
+}
+
+// The two bars of the app in use: { top, sub }. Each is a list of { label, to, here, app }. Dynasty's top bar names the teams (All
+// Teams, the team in view, My Team when that is another); every other app's top bar is its own pages. The second bar is the pages
+// under the top page you are on, or, on a shared screen, that screen's own set: a team's pages (with the way into Dynasty), or the
+// reader pages.
+menuChrome.bars = function (app, route, team) {
+  const A = MENU_APPS[app];
+  const teamId = menuNavTeam(route, team);
+  const teamScreen = MENU_TEAM_ROUTES.has(route.id) || (route.id === "player" && teamId);
+  const teamRows = () => MENU_TEAM_PAGES.map(([label, sub, ids]) => ({ label, to: menuTeamPath(teamId, sub), here: ids.includes(route.id), app: null }));
+  let top, sub = [];
+  if (app === "dynasty") {
+    top = [{ label: "All Teams", to: "#/team-select", here: route.id === "team-select", app: null }];
+    if (teamId) top.push({ label: team && team.id === teamId ? team.school : "This Team", to: menuTeamPath(teamId), here: !!teamScreen, app: null });
+    if (MENU.teamId && MENU.teamId !== teamId) top.push({ label: "My Team", to: menuTeamPath(MENU.teamId), here: false, app: null });
+    if (teamId && teamScreen) sub = teamRows();
+  } else {
+    top = menuPageRows(A.pages, route);
+    const on = (A.pages || []).find(p => A.subs && A.subs[p[1]] && p[2].includes(route.id));
+    if (on) sub = menuPageRows(A.subs[on[1]], route);
+    else if (teamScreen && teamId) sub = [...teamRows(), { label: "Open in Dynasty ↗", to: location.hash || menuTeamPath(teamId), here: false, app: "dynasty", handoff: true }];
+    else if (MENU_LIBRARY_PAGES.some(p => p[2].includes(route.id))) sub = menuPageRows(MENU_LIBRARY_PAGES, route);
   }
-  const s = this.sections().find(x => x.screens.includes(id));
-  return { section: s ? s.id : null, teamId: null };
+  return { top, sub };
 };
 
-// The pages of a section as { label, to, here }: the section's own list, or for a team's pages the team's seven (and, under
-// Teams, the picker first).
-menuChrome.pagesOf = function (section, route, teamId) {
-  if (section === "myteam" || (section === "teams" && teamId)) {
-    const own = MENU_TEAM_PAGES.map(([label, sub, ids]) => ({ label, to: menuTeamPath(teamId, sub), here: ids.includes(route.id) }));
-    return section === "teams" ? [{ label: "All Teams", to: "#/team-select", here: false }, ...own] : own;
-  }
-  const s = this.sections().find(x => x.id === section);
-  return (s && s.pages ? s.pages : []).map(([label, to, ids, test]) => ({ label, to, here: ids.includes(route.id) && (!test || test(route)) }));
-};
+// A bar button. `app` makes it a hand-off: it opens its route in that app.
+function menuNavButton(p, cls, group) {
+  return `<button class="${cls}${p.here ? " is-here" : ""}${p.handoff ? ` ${cls}--handoff` : ""}" type="button" data-nav data-nav-group="${group}" data-to="${_esc(p.to)}"${p.app ? ` data-app="${p.app}"` : ""}${p.here ? ' aria-current="page"' : ""}>${_esc(p.label)}</button>`;
+}
 
-// Draws the section bar and the bar of that section's pages. `route` is the parsed route; `team` the team on the screen.
-// A section that has one page (Players) or none (Home) shows no second bar.
+// Draws the app's bars. `route` is the parsed route; `team` the team on the screen. The first button names the app and opens the
+// app switcher (the quick menu). A second bar with fewer than two pages is not drawn.
 menuChrome.drawNav = function (route, team) {
-  route = route || { id: "home", params: [] };
-  const { section, teamId } = this.locate(route, team);
-  const bar = this.sections().map(s => {
-    const to = s.id === "myteam" ? (MENU.teamId ? menuTeamPath(MENU.teamId) : "#/team-select") : s.to;
-    const here = s.id === section;
-    return `<button class="m-navbtn${here ? " is-here" : ""}" type="button" data-nav data-nav-group="nav" data-to="${to}"${here ? ' aria-current="page"' : ""}>${s.label}</button>`;
-  }).join("") + (MENU_ENTRY ? '<button class="m-navbtn" type="button" data-nav data-nav-group="nav" data-full-site>Full site ↗</button>' : "")
-    + `<button class="m-navbtn m-navbtn--menu" type="button" data-nav data-nav-group="nav" data-nav-more aria-label="Open the menu">Menu</button>`;
-  this.el.nav.innerHTML = bar;
+  route = route || { id: "apps", params: [] };
+  const app = menuRouter.app || "front";
+  const { top, sub } = this.bars(app, route, team);
+  this.el.nav.innerHTML = `<button class="m-navbtn m-navbtn--app" type="button" data-nav data-nav-group="nav" data-nav-more aria-haspopup="dialog">${_esc(MENU_APPS[app].label)} ▾</button>`
+    + top.map(p => menuNavButton(p, "m-navbtn", "nav")).join("");
   this.el.nav.querySelector("[data-nav-more]").addEventListener("click", () => this.openMenu());
-  this.el.nav.querySelector("[data-full-site]")?.addEventListener("click", () => { location.href = `menu.html${location.hash.startsWith("#/whatif/start") ? "" : location.hash}`; });
-  const pages = section ? this.pagesOf(section, route, teamId) : [];
-  const sub = this.el.subnav;
-  sub.hidden = pages.length < 2;
-  sub.innerHTML = pages.length < 2 ? "" : pages.map(p =>
-    `<button class="m-subbtn${p.here ? " is-here" : ""}" type="button" data-nav data-nav-group="subnav" data-to="${p.to}"${p.here ? ' aria-current="page"' : ""}>${_esc(p.label)}</button>`).join("");
-  for (const el of [this.el.nav, sub]) el.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => menuRouter.go(b.dataset.to)));
-  const here = sub.querySelector(".is-here");              // a narrow screen scrolls the bar: the current page must be in view
-  if (here && sub.scrollWidth > sub.clientWidth) sub.scrollLeft = Math.max(0, here.offsetLeft - 16);
+  const bar = this.el.subnav;
+  bar.hidden = sub.length < 2;
+  bar.innerHTML = sub.length < 2 ? "" : sub.map(p => menuNavButton(p, "m-subbtn", "subnav")).join("");
+  for (const el of [this.el.nav, bar]) el.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => menuRouter.follow(b)));
+  const here = bar.querySelector(".is-here");              // a narrow screen scrolls the bar: the current page must be in view
+  if (here && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, here.offsetLeft - 16);
 };
 
 // Draws the tab strip for a screen: { items: [{id,label}], active, go(id) }, or hides
@@ -262,27 +289,28 @@ menuChrome.loadTicker = async function () {
   } catch (e) { /* no ticker */ }
 };
 
-// The quick menu: an overlay reachable from anywhere (Back at the top of the menu, Start or H,
-// or the Menu prompt) listing every screen, split into the team being looked at (else the one you
-// follow) and the league and the news, plus the season and the light/dark switch. It takes over the
-// selection while it is open, and Back, Menu or choosing an item closes it. Opening it twice does nothing.
+// The quick menu, which is also the app switcher: an overlay reachable from anywhere (the app's name at the left of the bar, Back at the
+// start of an app, Start or H, or the Menu prompt). One column per app, each listing that app's pages; a choice opens in its own
+// app. The Dynasty column is the team being looked at (else the one you follow). It takes over the selection while it is open, and
+// Back, Menu or choosing an item closes it. Opening it twice does nothing.
 menuChrome.openMenu = function () {
   if (this.overlay) return;
   const here = menuRouter.current && menuRouter.current.ctx && menuRouter.current.ctx.route ? menuRouter.current.ctx.route.teamId : null;
   const teamId = here != null ? here : MENU.teamId;
-  const item = (route, label) => `<button class="m-item" type="button" data-nav data-nav-group="ovl" data-go="${route}"><span class="m-item-label">${_esc(label)}</span></button>`;
+  const item = (route, label, app) => `<button class="m-item" type="button" data-nav data-nav-group="ovl" data-go="${route}"${app ? ` data-app="${app}"` : ""}><span class="m-item-label">${_esc(label)}</span></button>`;
+  const dyn = (sub, label) => item(menuTeamPath(teamId, sub), label, "dynasty");
   const teamCol = teamId
-    ? `<h3 class="m-ovl-h">${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${item(menuTeamPath(teamId), "Team Page")}${item(menuTeamPath(teamId, "roster"), "Roster")}${item(menuTeamPath(teamId, "depth"), "Depth Chart")}${item(menuTeamPath(teamId, "ratings"), "Ratings")}${item(menuTeamPath(teamId, "schedule"), "Schedule")}${item(menuTeamPath(teamId, "recruiting"), "Recruiting Class")}${item(menuTeamPath(teamId, "transfers"), "Transfers")}${item(menuTeamPath(teamId, "history"), "Team History")}`
-    : `<h3 class="m-ovl-h">TEAM</h3>${item("#/team-select", "Pick a Team")}`;
+    ? `<h3 class="m-ovl-h">DYNASTY · ${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${dyn("", "Team Page")}${dyn("roster", "Roster")}${dyn("depth", "Depth Chart")}${dyn("ratings", "Ratings")}${dyn("schedule", "Schedule")}${dyn("recruiting", "Recruiting Class")}${dyn("transfers", "Transfers")}${dyn("history", "Team History")}${item("#/team-select", "All Teams", "dynasty")}`
+    : `<h3 class="m-ovl-h">DYNASTY</h3>${item("#/team-select", "Pick a Team", "dynasty")}`;
   const el = document.createElement("div");
   el.className = "m-overlay";
-  el.innerHTML = `<div class="m-ovl-panel m-panel" role="dialog" aria-label="Menu">
-      <h2 class="m-ovl-title">MENU</h2>
+  el.innerHTML = `<div class="m-ovl-panel m-panel" role="dialog" aria-label="Apps and pages">
+      <h2 class="m-ovl-title">APPS</h2>
       <div class="m-ovl-cols">
         <div>${teamCol}</div>
-        <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "Home")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/season", "The Season")}${item("#/playoff", "Playoff Picture")}${item("#/compare", "Compare ratings")}${item("#/whatif", "What If")}${item("#/team-select", "All Teams")}</div>
-        <div><h3 class="m-ovl-h">PLAYERS · RECRUITING</h3>${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
-        <div><h3 class="m-ovl-h">ABOUT</h3>${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}</div>
+        <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "This Week")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/playoff", "Playoff Picture")}${item("#/season", "The Season")}${item("#/compare", "Compare ratings")}${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}</div>
+        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING &amp; PORTAL</h3>${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
+        <div><h3 class="m-ovl-h">RESEARCH &amp; METHODS</h3>${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">FRONT DOOR</h3>${item("#/apps", "All Apps", "front")}</div>
       </div>
       <div class="m-ovl-opts">
           <button class="m-item" type="button" data-nav data-nav-group="ovl" data-act="season"><span class="m-item-label">Change Year</span></button>
@@ -302,7 +330,7 @@ menuChrome.openMenu = function () {
   };
   const offs = [menuInput.on("back", close), menuInput.on("home", close)];
   el.addEventListener("click", e => { if (e.target === el) close(); });
-  el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { close(); menuRouter.go(b.dataset.go); }));
+  el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { close(); if (b.dataset.app) menuRouter.open(b.dataset.app, b.dataset.go); else menuRouter.go(b.dataset.go); }));
   el.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
     const act = b.dataset.act;
     close();

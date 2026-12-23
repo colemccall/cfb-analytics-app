@@ -82,7 +82,7 @@ menuBackdrop.credit = function (photo) {
 // team's photos, everything else shows none. `route` is { id, teamId }; `backdrops` is the harvested file or null.
 menuBackdrop.apply = function (route, backdrops, team) {
   if (!backdrops) { this.show({ kind: "none" }); return; }
-  if (route.id === "home") { this.show({ kind: "home", photos: backdrops.home || [], key: "home" }); return; }
+  if (route.id === "home" || route.id === "apps") { this.show({ kind: "home", photos: backdrops.home || [], key: "home" }); return; }
   if (route.teamId != null && ["team", "roster", "depth", "schedule", "team-recruiting", "team-portal", "team-history"].includes(route.id)) {
     this.show({ kind: "team", photos: (backdrops.teams || {})[String(route.teamId)] || [], color: team && team.color || "", key: `team-${route.teamId}` });
     return;

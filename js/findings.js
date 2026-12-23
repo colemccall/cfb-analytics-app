@@ -614,24 +614,151 @@ const FINDINGS = {
       class rather than anything about the program.`,
   },
 
+  // ── Research: the 2026 preseason scorecard (script 23, v4.35) ────────────
+  "preseason-scorecard": {
+    id: "preseason-scorecard",
+    kind: "research",
+    status: "live",
+    page: "research-preseason-scorecard.html",
+    eyebrow: "SCORECARD",
+    title: `How the ${PROJ_SEASON} preseason projections did`,
+    claim: `Every ${PROJ_SEASON} player with a preseason projection and a rating to date, scored. The projection beats carrying ` +
+           `last year's rating forward at every position, and shuffling it among similar players makes it worse, so it knows ` +
+           `something about each player. It reads about four points low, but much of that is the in-season rating running high, and ` +
+           `its 80% range caught 75%, not 80%.`,
+    question: `Were the ${PROJ_SEASON} preseason projections better than carrying ${PROJ_SEASON - 1} forward?`,
+
+    async load() {
+      const d = await _load("projection_scorecard.json");
+      if (!d) return { rows: [], meta: {} };
+      const tag = (slice, list, key, label) => (list || []).map(r => ({ ...r, slice, label: label ? label(r[key]) : r[key] }));
+      const SOURCE = { engine_d: "Returning player (model)", recruiting: "Newcomer (recruiting)", carry: "Carried forward (no model)" };
+      const rows = [
+        { ...d.overall, slice: "group", label: "All players" },
+        ...tag("group", d.by_group, "group"),
+        ...tag("source", d.by_source, "source", s => SOURCE[s] || s),
+        ...tag("games", d.by_games, "games", g => `${g} games`),
+      ];
+      return { rows, meta: d };
+    },
+    headline(rows, meta) {
+      const o = meta.overall;
+      return o ? `Projection error ${_fx(o.proj_mae_prev, 2)} against ${_fx(o.naive_mae, 2)} for carrying last year forward.` : null;
+    },
+    stats(rows, meta) {
+      const o = meta.overall, p = meta.placebo;
+      if (!o) return [];
+      return [
+        { value: _fx(o.proj_mae_prev, 2), label: `projection error (points), ${o.n_prev.toLocaleString()} players with a ${PROJ_SEASON - 1} rating` },
+        { value: _fx(o.naive_mae, 2), label: `carrying ${PROJ_SEASON - 1} forward, same players` },
+        { value: _fx(p.mae_mean, 2), label: `projections shuffled among similar players (${p.draws} draws, range ${_fx(p.mae_p05, 2)} to ${_fx(p.mae_p95, 2)})` },
+        { value: _pct(o.coverage80), label: `inside the 80% range (target 80%); bias ${o.bias > 0 ? "+" : ""}${_fx(o.bias, 2)}` },
+      ];
+    },
+    sort: { key: "n", asc: false },
+    maxRows: 40,
+    filters: [
+      { id: "slice", type: "select", value: "group",
+        options: [{ value: "group", label: "By position group" }, { value: "source", label: "By projection source" }, { value: "games", label: "By games played" }] },
+    ],
+    apply: (rows, v) => rows.filter(r => r.slice === v.slice),
+    rowClass: r => (r.coverage80 != null && r.coverage80 < 70 ? "row-under" : ""),
+    columns: [
+      { key: "label", label: "Players", fmt: v => _esc(v || "—") },
+      { key: "n", label: "Scored", num: true, fmt: v => (v == null ? "—" : v.toLocaleString()) },
+      { key: "proj_mae", label: "Error, all", num: true, fmt: v => _fx(v, 2) },
+      { key: "proj_mae_prev", label: "Error, returning", num: true, fmt: v => _fx(v, 2) },
+      { key: "naive_mae", label: "Carry-forward", num: true, fmt: v => _fx(v, 2) },
+      { key: "bias", label: "Bias", num: true, fmt: v => (v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(2)}`) },
+      { key: "coverage80", label: "In 80% range", num: true, fmt: v => _pct(v) },
+    ],
+    method: `Error is the mean absolute difference, in rating points, between the preseason projection and the rating to date.
+      "Error, returning" and "Carry-forward" are measured on the same players, those with a rating last season, so the two are
+      comparable; newcomers have no carry-forward and appear only in "Error, all". Bias is projection minus rating to date: negative
+      means the projection was low. The placebo shuffles the projections among players of the same position group and projection
+      source 200 times; it keeps each group's spread of projections and breaks which player got which. Computed by
+      <code>scripts/23_projection_scorecard.py</code> from the published <code>players_${PROJ_SEASON}.json</code>.`,
+    limitations: `The season is not over: the rating to date is a part-season rating, scaled by the in-season curve, and it includes
+      the bowls played so far. That target runs high: returning players rated on production both years gained +2.64, +2.71 and
+      +3.16 points in the finished 2023, 2024 and 2025 seasons, against +5.32 so far in 2026 (3,576 players). The bias also grows
+      with games played (-1.30 for 1-5 games, -5.71 for 6-9, -6.16 for 10 or more), which is what a part-season scale would do. So
+      most of the four-point negative bias is probably the target, not the projection; the rerun on finished 2026 ratings, after the
+      title game, settles it. Error and coverage carry the same caveat. Only players with a rating to date are scored, so a
+      projected player who never got on the field leaves no result and the sample leans toward players who played. Kickers and punters (46% and 44% inside the range) and
+      players whose projection was carried forward with no model (44%) are where the range is most wrong.`,
+  },
+
   // ── Upcoming — framework in place, analysis not built yet ────────────────
   "transfer-roi": {
     id: "transfer-roi",
     kind: "research",
-    status: "upcoming",
+    status: "live",
     page: "research-transfer-roi.html",
     eyebrow: "TRANSFER PORTAL",
-    title: "What the portal actually returns",
-    claim: "The same hit-rate method we apply to recruiting classes, pointed at the portal: " +
-           "which transfers become contributors, and which programs are good at picking them.",
-    question: "Which transfers work out, and which programs pick well?",
-    plan: `Mirrors the recruiting-ROI method onto <code>player_transfers.json</code>: for every
-      portal move, compare the player's rating before and after, and aggregate by destination
-      program, conference jump, and position. The data is already exported — this needs the
-      analysis script (<code>transfer_roi.py</code>), not new harvesting.`,
-    limitations: `Portal data only reaches back to 2021, so there is far less history than the
-      recruiting analysis has. Players who transfer and never play again leave no rating at all,
-      which will bias hit rates upward unless they are counted as misses.`,
+    title: "What a portal move does to a rating",
+    claim: "A player who moves from a Group of Five school to a power-conference one loses about four and a half rating points " +
+           "in his first season, against players of his rating who stayed. Moves within a level cost nothing. He gets about " +
+           "one and a half back in his second season. Which programs pick transfers well, the data cannot say.",
+    question: "What happens to a player's rating when he moves up a level, and who picks transfers well?",
+
+    async load() {
+      const d = await _load("transfer_level_change.json");
+      if (!d) return { rows: [], meta: {} };
+      const NAME = { "G5→P4": "Group of Five to power", "P4→P4": "Power to power", "P4→G5": "Power to Group of Five", "G5→G5": "Group of Five to Group of Five" };
+      const rows = [
+        ...d.by_move.map(r => ({ ...r, slice: "move", label: NAME[r.move] || r.move })),
+        ...d.g5p4_by_group.map(r => ({ ...r, slice: "group", label: `${r.group}, Group of Five to power` })),
+        ...d.g5p4_by_year.map(r => ({ ...r, slice: "year", label: `${r.year}, Group of Five to power` })),
+        ...d.programs.map(r => ({ slice: "program", label: r.team, team_id: r.team_id, n: r.n, residual: r.shrunk, low: r.low, high: r.high })),
+      ];
+      return { rows, meta: d };
+    },
+    headline(rows, meta) {
+      const up = (meta.by_move || []).find(m => m.move === "G5→P4");
+      return up ? `Moving up a level costs ${_fx(Math.abs(up.residual))} rating points in year one, against players who stayed.` : null;
+    },
+    stats(rows, meta) {
+      const m = Object.fromEntries((meta.by_move || []).map(r => [r.move, r]));
+      if (!m["G5→P4"]) return [];
+      const p = meta.placebo, progs = meta.programs || [];
+      return [
+        { value: _fx(m["G5→P4"].residual), label: `Group of Five to power, year one, against matched stayers (${m["G5→P4"].n} players)` },
+        { value: _fx(m["G5→G5"].residual), label: `Group of Five to Group of Five, the same comparison (${m["G5→G5"].n})` },
+        { value: _fx(meta.gap_g5p4_vs_g5g5), label: `the gap; shuffled destinations give ${_fx(p.gap_mean)} (range ${_fx(p.gap_p05)} to ${_fx(p.gap_p95)})` },
+        { value: `${progs.filter(r => r.low > 0).length} / ${progs.filter(r => r.high < 0).length}`, label: `of ${progs.length} programs clearly above / below; chance alone puts about ${Math.round(progs.length / 10)} on each side` },
+      ];
+    },
+    sort: { key: "n", asc: false },
+    maxRows: 150,
+    filters: [
+      { id: "slice", type: "select", value: "move",
+        options: [{ value: "move", label: "By move" }, { value: "group", label: "Moving up, by position" }, { value: "year", label: "Moving up, by year" },
+                  { value: "program", label: "By destination program" }] },
+    ],
+    apply: (rows, v) => rows.filter(r => r.slice === v.slice),
+    rowClass: r => (r.slice === "program" ? (r.low > 0 ? "row-over" : r.high < 0 ? "row-under" : "") : ""),
+    columns: [
+      { key: "label", label: "Transfers", fmt: v => _esc(v || "—") },
+      { key: "n", label: "Players", num: true, fmt: v => (v == null ? "—" : v.toLocaleString()) },
+      { key: "before", label: "Before", num: true, fmt: v => _fx(v) },
+      { key: "after", label: "After", num: true, fmt: v => _fx(v) },
+      { key: "change", label: "Change", num: true, fmt: v => (v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(1)}`) },
+      { key: "residual", label: "Vs stayers", num: true, fmt: (v, r) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(1)}${r.low != null ? ` <small>(${r.low.toFixed(1)} to ${r.high.toFixed(1)})</small>` : ""}`) },
+      { key: "y2_residual", label: "Year 2 vs stayers", num: true, fmt: (v, r) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(1)} <small>(${r.n_y2})</small>`) },
+      { key: "no_after", label: "No rating after", num: true, fmt: v => (v == null ? "—" : String(v)) },
+    ],
+    method: `Every transfer from 2021 to 2025 with an earned rating the season before the move (at the old school) and the season
+      after (at the new one). Each is compared with players who stayed: the same season, the same level at the start (power or
+      Group of Five), the same position group and the same 5-point rating band the year before. "Vs stayers" is the transfer's change
+      minus their mean change. Power means the SEC, Big Ten, Big 12, ACC and Notre Dame, plus the Pac-12 through 2023. The placebo
+      shuffles the destination level among transfers who started at the same level in the same year, 200 times. A program is scored
+      against moves like its own (a player's result minus the mean for his move type), shrunk toward the average, with an 80% range;
+      only programs with 12 or more scored moves are listed. Computed by <code>scripts/24_portal_level_change.py</code>.`,
+    limitations: `A transfer who never earned a rating again leaves no "after"; the count is in the last column and is not small
+      (95 moving up). So the result describes players who got on the field. The ratings already adjust for opponents, so the drop
+      on moving up says either that the adjustment does not fully carry a Group of Five player's production to a power schedule, or
+      that he plays a smaller part on a deeper roster; this page cannot tell which. Year two is a smaller group (124 moving up), the
+      players who stayed a second season. Programs: at most 39 moves each, and the spread of program results is no wider than chance.`,
   },
 
   "player-development": {

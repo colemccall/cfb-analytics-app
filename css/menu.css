@@ -194,7 +194,8 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
   box-shadow: inset 0 1px 0 var(--m-white), 0 2px 5px var(--m-shadow);
 }
 .m-navbtn.is-here { color: var(--m-white); background: linear-gradient(var(--m-hot-hi), var(--m-hot) 60%, var(--m-hot-lo)); border-color: var(--m-hot-edge); box-shadow: 0 0 0 1px var(--m-rim); }
-.m-navbtn--menu { margin-left: auto; background: linear-gradient(var(--m-bar-hi), var(--m-bar-mid)); color: var(--m-bar-ink); border-color: var(--m-black); box-shadow: none; }
+/* v4.35: the first button names the app you are in and opens the app switcher; it sits apart from the app's own pages. */
+.m-navbtn--app { margin-right: 0.6rem; background: linear-gradient(var(--m-bar-hi), var(--m-bar-mid)); color: var(--m-bar-ink); border-color: var(--m-black); box-shadow: none; }
 
 /* ── The pages of the current section: the second bar (v4.24). An underline marks the page you are on. ── */
 .m-subnav {
@@ -209,6 +210,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 }
 .m-subbtn:hover { color: var(--m-text); }
 .m-subbtn.is-here { color: var(--m-text); border-bottom-color: var(--m-hot); }
+.m-subbtn--handoff { margin-left: auto; color: var(--m-accent); }     /* v4.35: "Open in Dynasty": leaves the app, so it stands apart */
 .m-subbtn.is-selected { color: var(--m-white); background: linear-gradient(var(--m-bar-hi), var(--m-black)); border-bottom-color: var(--m-hot); box-shadow: 0 0 14px var(--m-hot-glow); }
 .m-navbtn.is-selected { color: var(--m-white); background: linear-gradient(var(--m-bar-hi), var(--m-black)); border-color: var(--m-black); box-shadow: 0 0 0 1px var(--m-rim), 0 0 14px var(--m-hot-glow); }
 
@@ -901,7 +903,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-wi-more summary { cursor: pointer; color: var(--m-muted); font-size: var(--fs-sm); margin: 0.3rem 0; }
 .m-wi-addrow .m-pname { color: var(--m-accent); font-weight: 700; }
 .m-wi-tour li, .m-wi-tour p { margin-bottom: 0.6rem; }
-.menu-app[data-entry="whatif"] .m-ticker { display: none; }
+.menu-app[data-app="whatif"] .m-ticker { display: none; }
 .m-ovl-panel--wi { width: min(760px, calc(100% - 2rem)); }
 .m-ovl-panel--wi .m-ovl-opts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .m-wi-steps { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0.7rem; padding: 0; list-style: none; color: var(--m-muted); font-size: var(--fs-sm); }
@@ -923,7 +925,37 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-wi-scroll th { position: sticky; top: 0; background: var(--m-bg-0); }
 .m-wi-same { color: var(--m-muted); }
 
+/* ── The front door (v4.35): one card per app, four across on a wide screen, two on a narrower one, stacked on a phone; the research
+   library under them. Each card: name and Open on one line, a live line, one sentence, then its pages. ── */
+.m-front { gap: 1.1rem; }
+.m-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+.m-appcard { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.9rem 1rem 0.8rem; border-top: 4px solid var(--m-hot); }
+.m-apphead { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.m-apphead .m-chip--lead { flex: none; }
+.m-library .m-apphead { flex-wrap: wrap; }
+.m-appname { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.05; letter-spacing: 0.05em; text-transform: uppercase; color: var(--m-text); }
+.m-appnow { margin: 0; padding: 0.35rem 0.6rem; background: var(--m-bg-0); border-left: 3px solid var(--m-hot); color: var(--m-text); font-size: var(--fs-sm); line-height: 1.4; }
+.m-appsays { margin: 0; color: var(--m-muted); font-size: var(--fs-base); line-height: 1.45; }
+.m-applist { display: flex; flex-direction: column; border-top: 1px solid var(--m-line); }
+.m-applink {
+  display: flex; flex-direction: column; gap: 0.1rem; padding: 0.5rem 0.2rem; text-align: left; background: transparent; border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--m-line) 50%, transparent); color: var(--m-text); font-weight: 600; font-size: var(--fs-base);
+}
+.m-applink:hover { color: var(--m-accent); }
+.m-applink.is-selected { color: var(--m-white); background: linear-gradient(90deg, var(--m-hot-hi), var(--m-hot-lo)); padding-left: 0.6rem; }
+.m-applink small { color: var(--m-muted); font-weight: 400; font-size: var(--fs-sm); }
+.m-applink.is-selected small { color: var(--m-white); }
+.m-library { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.9rem 1rem 0.8rem; }
+.m-latest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
+@media (min-width: 1280px) { .m-apps { grid-template-columns: repeat(4, minmax(0, 1fr)); } .m-appcard .m-appname { font-size: var(--fs-xl); } }
+
 @media (max-width: 900px) {
+  .m-apps, .m-latest { grid-template-columns: minmax(0, 1fr); }
+  .m-appcard, .m-library { padding: 0.75rem 0.8rem 0.7rem; gap: 0.45rem; }
+  .m-appname { font-size: var(--fs-xl); }
+  .m-appsays { font-size: var(--fs-sm); }
+  .m-applist { flex-direction: row; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; border-top: 0; margin: 0 -0.8rem; padding: 0 0.8rem 0.1rem; }
+  .m-applist .m-applink { flex: none; padding: 0.55rem 0.8rem; border: 1px solid var(--m-line); border-radius: 3px; font-size: var(--fs-sm); white-space: nowrap; }
   .m-bd-credit { top: 0.75rem; bottom: auto; max-width: 42vw; }   /* v4.26: the prompt bar is full here; the top row beside the season stepper is free */
   .m-header { padding: 0.5rem 1rem 0.2rem; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0; }
   .m-season { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
@@ -948,7 +980,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-home-grid { grid-template-columns: 1fr; }
   .m-nav { grid-column: 1 / -1; grid-row: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .m-navbtn { flex: none; }
-  .m-navbtn--menu { margin-left: 0; }
+  .m-navbtn--app { margin-right: 0; }
   .m-subnav { padding-left: 1rem; padding-right: 1rem; }
   .m-sband { flex-wrap: wrap; }
   .m-rhead--card { grid-template-columns: auto minmax(0, 1fr); gap: 0.7rem 1rem; padding: 0.8rem; }

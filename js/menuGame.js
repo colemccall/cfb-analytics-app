@@ -101,7 +101,8 @@ menuRouter.register("game", {
         <div class="m-gm-table">${rows}</div>
         <p class="m-foot">Season figures with national rank among ${d.teams.length} teams (1 is best); an arrow marks the better side. ${played ? "This game's own box score is not in the data: the final score is, the team statistics are for the season." : ""}
           Points per game and turnover margin are from regular-season results${d.live ? ` through week ${d.live.through_week}` : ""}.</p>
-        <div class="m-linkrow"><button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(tid, "schedule")}">← ${_esc(mine.school)} schedule</button></div>
+        <div class="m-linkrow"><button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(tid, "schedule")}">← ${_esc(mine.school)} schedule</button>${played && MENU.season >= WHATIF.first
+          ? `<button class="m-chip" type="button" data-nav data-nav-group="links" data-app="whatif" data-to="#/whatif/${tid}/${MENU.season}">Change this result in What If ↗</button>` : ""}</div>
       </section>`;
   },
   prefer: () => ".m-gm-team",
