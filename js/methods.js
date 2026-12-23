@@ -982,6 +982,71 @@ making the engine more optimistic makes the larger problem worse.`,
     source: "docs/HOW_PROJECTIONS_WORK.md",
   },
 
+  {
+    id: "game-probability",
+    group: "team",
+    title: "Game win probability: the chance the home team wins, from what was known before kickoff",
+    summary: `The chance each side wins a game, from public results alone, backtested game by game against the betting market. Before each
+      week the points-above-average solve (the one behind the results reading and the game grades) is re-run on that season's games played
+      before the week, with last season's final solve as the prior. Two strength gaps and a home flag go through a five-coefficient logistic
+      fitted on 2014-2020 and scored, without refitting, on 2021-2025. On 3,972 FBS games it scores a Brier of 0.186 against 0.243 for "the home team always wins" and 0.177 for
+      the closing spread: about 0.009 behind the market from public results. In bowls and the playoff it has no skill: 0.248 against
+      0.249 for a coin flip, while the market scores 0.220. Research only: no page shows these numbers yet.`,
+    inputs: [
+      { name: "Games", source: "data/raw/games.json via fill_shutouts; both teams FBS for scoring, every game in the solves", coverage: "2013-2026" },
+      { name: "Closing spreads", source: "data/raw/betting_lines.json: consensus, else the median across providers", coverage: "3,737 of 3,972 test games" },
+      { name: "CFBD pregame win probability", source: "data/raw/pregame_wp.json, as published", coverage: "the same 3,737" },
+    ],
+    formula: `strength(team, before week w) = off + dfn from utils/opponent_strength.solve on the season's games with week index < w
+                                 (postseason games sit after the last regular week)
+gap_cur   = strength(home) - strength(away), this season, before the week      (0 in week 1)
+gap_prior = the same from last season's final solve
+t         = min(weeks played before the game, 10) / 10
+logit P(home wins) = 0.27978*home + 0.08738*gap_prior + 0.03687*gap_cur
+                     -0.06587*gap_prior*t +0.06796*gap_cur*t          (home = 0 at a neutral site)
+market    = sigmoid(-0.11628*spread), the one parameter fitted on 2014-2020
+scripts/25_game_probability.py; coefficients fitted on 5,208 games 2014-2020, scored on 3,972 games 2021-2025`,
+    reality: `As stated: the code computes what the formula says. The prior fades as the season goes: last season's gap counts
+      0.08738 a point in week 1 and 0.0215 once ten weeks are played, while this season's rises from 0.03687 to 0.1048.`,
+    why: `A single strength gap through a logistic is the smallest model that can be scored honestly, and it reuses the solve the site already
+      publishes. Every number in it was known before kickoff, which the end-of-season power rating cannot claim.`,
+    evidence: [
+      { label: "Model, 2021-2025, 3,972 FBS games", value: "Brier 0.1863 · log loss 0.548 · 70.6% right" },
+      { label: "Home team always (dumb baseline)", value: "Brier 0.2425 · 58.4% right" },
+      { label: "Placebo, refit on gaps shuffled within the week", value: "Brier 0.2400: falls to the home baseline (gate: within 0.005)" },
+      { label: "Placebo, real fit on shuffled gaps", value: "Brier 0.2970: worse than the baseline, as real signal on the wrong games must be" },
+      { label: "Same 3,737 games: model / market / CFBD pregame WP", value: "Brier 0.1854 / 0.1769 / 0.1768; 70.7% / 72.8% / 72.8% right" },
+      { label: "Calibration, worst bin with 50+ games", value: "6.0 points (0.1-0.2: predicted 15.3%, observed 21.3%, 235 games). Gate ±5: FAILED by 1.0. The market misses it too: 5.2 points" },
+      { label: "By season (model / home)", value: "2021 0.189/0.243 · 2022 0.195/0.243 · 2023 0.179/0.244 · 2024 0.192/0.242 · 2025 0.178/0.241" },
+      { label: "Bowls and playoff, 214 games: model / home / market", value: "Brier 0.248 / 0.249 / 0.220; 57.5% / 50.9% / 64.5% right" },
+      { label: "Postseason, leave-one-season-out 2021-2025: model recalibrated on bowls", value: "Brier 0.2401 (the regular-season fit is overconfident in bowls)" },
+      { label: "  + portal entrants rated 70+ who entered before the bowl (transfers.json portal_date)", value: "Brier 0.2379" },
+      { label: "  + coaching change (coaches.json: two head coaches in the season, or a new one the next)", value: "Brier 0.2381" },
+      { label: "  + players drafted in rounds 1-3 the next spring (opt-out proxy, hindsight)", value: "Brier 0.2459, worse" },
+      { label: "  + all three / all three shuffled within season (placebo)", value: "Brier 0.2434 / 0.2516" },
+      { label: "Availability (script 26), bowls 2016-2025 without 2022, 349 games: recalibrated model", value: "Brier 0.2444 (2021+: 0.2407); market 0.2228 (2021+: 0.2230)" },
+      { label: "  + regulars absent from the bowl who had declared for the draft or entered the portal before it (count)", value: "Brier 0.2369 (2021+: 0.2285)" },
+      { label: "  + that and a late coaching change", value: "Brier 0.2341 (2021+: 0.2211, level with the market); gain 0.0103, 95% bootstrap -0.0009 to 0.0218" },
+      { label: "  + absences counting portal entries 1-60 days after the bowl too, and a late coaching change", value: "Brier 0.2329 (2021+: 0.2197, below the market's 0.2230); gain 0.0116, 95% bootstrap 0.0003 to 0.0230, more hindsight" },
+      { label: "  + final pre-bowl AP rank / placebo (absences and AP shuffled within season)", value: "Brier 0.2446 / 0.2454" },
+    ],
+    limits: `**No skill in the postseason.** In 214 bowl and playoff games the model is a coin flip (Brier 0.248 against 0.249) while
+      the market reaches 0.220. Who was missing explains most of that gap, but only when read from the bowl's box score after the game. Opt-outs, transfers, coaching changes and motivation are not in public results. So it cannot support
+      playoff or bracket odds, and none are published. It knows nothing of injuries, weather, rest or line movement, and every
+      FCS opponent is one pooled team. Calibration misses its ±5 gate by 1.0 point in one bin, with about 2.6 points of noise at that bin's size.
+      The market is better on every measure and is shown as the ceiling, not a target. Week 1 rests on last season alone.`,
+    alternatives: [
+      { label: "One-parameter logistic on the end-of-season power gap", basis: "power_games", status: "rejected", note: "Leaks: a season's final power includes the game being predicted. Not scored, by construction." },
+      { label: "Playoff and bracket odds from this model (Monte Carlo)", basis: "game probabilities", status: "blocked", note: "Postseason Brier 0.248 against a coin flip's 0.249. A bracket built on it would be noise with percentages. Needs a postseason signal first. Measured with what is on disk: portal entries before the bowl and coaching changes each gain about 0.002 over a recalibrated model (0.2401 to 0.238; 214 games, inside the noise). The draft-based opt-out proxy hurts. The market sits at 0.220. Availability (script 26) then closed most of the gap, as an upper bound: absences read from the bowl's own box score bring 2021+ bowls to 0.221 against the market's 0.223, but the interval on the gain includes zero and the absences are not known before kickoff. Bracket odds need a pregame opt-out list that reproduces it." },
+      { label: "Postseason features from data on disk (portal entries, coaching change, next draft)", basis: "transfers.json portal_date 2021+, coaches.json, draft_picks.json", status: "rejected", note: "Best single feature 0.2379 against 0.2401 recalibrated, placebo 0.2516; all three together 0.2434 (overfit on 214 games). scripts/research/post_features.py" },
+      { label: "Market spread as an input", basis: "betting_lines.json", status: "rejected", note: "It would make the model a copy of the market. The market stays the benchmark." },
+    ],
+    changelog: [
+      { version: "v4.36", change: "New: the game model, backtested 2021-2025 against home-always, the market and CFBD's pregame WP, with two placebos. Research only." },
+    ],
+    source: "scripts/25_game_probability.py; data/game_probability_backtest.json; tests/test_game_probability.py",
+  },
+
   // ── Team ratings ──────────────────────────────────────────────────────────
   {
     id: "team-ratings",

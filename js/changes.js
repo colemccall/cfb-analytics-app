@@ -33,6 +33,48 @@
 
 const CHANGES = [
   {
+    id: "v4.36-game-probability",
+    version: "v4.36",
+    date: "2026-12-22",
+    title: "Game win probability: backtested against the market, with no skill in bowls, so no playoff odds yet",
+    summary: `Owner-approved, "especially with testing" (item 2 of the accuracy plan). Script 25 rates every game from what was known before kickoff. Before each week it re-runs the points-above-average solve on games already played, with last season as the prior, and puts two strength gaps and a home flag through a five-coefficient logistic fitted on 2014-2020. Scored on 2021-2025 without refitting (3,972 FBS games): Brier 0.186, against 0.243 for "home team always" and 0.177 for the closing spread. It beats the dumb baseline in every season, and a refit on shuffled matchups falls to that baseline. In 214 bowl and playoff games it is a coin flip (0.248 against 0.249; market 0.220). Portal entries before the bowl and coaching changes, the postseason signals on disk, gain about 0.002 each, inside the noise. So the bracket odds the plan proposed are not built. Research only: no page shows a probability. This session also re-checked the v4.35 scorecard independently (exact match) and found the target-scale caveat now in that finding.`,
+    motivation: `Owner: "1 and 2 are approved now, especially with testing", then, relayed from the v4.35 session: "Yes, we should include the postseason changes like coaching changes and opt outs".`,
+    did: [
+      { what: "scripts/25_game_probability.py: pregame strengths by week, the logistic, the benchmarks (home-always, market spread, CFBD pregame WP), two placebos, calibration bins; writes data/game_probability_backtest.json and data/game_probability_2026.json", why: "The first number on the site that predicts a game, so it is scored against the market from day one.", cost: "About 7 seconds a run; no requests." },
+      { what: "tests/test_game_probability.py, 14 tests", why: "Above all, that a later result cannot change an earlier game's probability (the leak the end-of-season power rating would have had).", cost: "None." },
+      { what: "scripts/research/post_features.py: postseason features from data on disk, leave-one-season-out on 2021-2025 bowls", why: "The owner asked for coaching changes and opt-outs. Portal dates exist from the 2021 window on, so that is the only honest test span.", cost: "214 games: differences under about 0.005 Brier are noise." },
+      { what: "METHODS game-probability; FORMULAS.md, ALTERNATIVES.md; ARCHITECTURE_REVIEW §6 records the owner's decisions and what is next", why: "A predicted number needs its evidence, its failures and its limits on the site.", cost: "None." },
+    ],
+    tried: [
+      { what: "A logistic on the end-of-season power gap", result: "Leaks: the season's final power includes the game being predicted. Not scored.", verdict: "rejected" },
+      { what: "A placebo that kept the real coefficients and shuffled the test gaps", result: "Brier 0.297, worse than home-always: it does not test 'falls to baseline'. Replaced by a refit on shuffled training gaps (0.240 against 0.2425); the scored version is kept as the second check.", verdict: "replaced" },
+      { what: "Bracket odds by Monte Carlo", result: "Postseason Brier 0.248 against a coin flip's 0.249.", verdict: "blocked" },
+      { what: "Availability from script 26 (v4.35 session): regulars absent from the bowl who had declared or entered the portal, plus a late coaching change", result: "349 bowls: 0.2444 to 0.2341; 2021+ 0.2407 to 0.2211 against the market's 0.2230. 95% bootstrap on the gain -0.0009 to 0.0218, and absence is read from the bowl's own box score.", verdict: "promising, not shippable" },
+      { what: "Postseason features: portal entrants rated 70+ before the bowl, coaching change, players drafted rounds 1-3 the next spring", result: "0.2379 / 0.2381 / 0.2459 against 0.2401 for the recalibrated model; all three 0.2434; placebo 0.2516; market 0.2203.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Brier, 2021-2025, 3,972 FBS games", before: "home-always 0.2425", after: "model 0.1863" },
+      { label: "Same 3,737 games: market / CFBD pregame WP", before: "-", after: "0.1769 / 0.1768 (model 0.1854)" },
+      { label: "Placebo refit on shuffled gaps", before: "-", after: "0.2400 (falls to the baseline)" },
+      { label: "Calibration, worst bin with 50+ games", before: "gate ±5 points", after: "6.0 points (10-20% bin, 235 games): fails by 1.0. The market misses it too (5.2)" },
+      { label: "Bowls and playoff, 214 games", before: "coin 0.2489", after: "model 0.2480; recalibrated 0.2401; best on-disk feature 0.2379; market 0.2203" },
+      { label: "Bowls 2021+ with script 26 availability (upper bound)", before: "recalibrated 0.2407", after: "0.2211; 0.2197 counting post-bowl portal entries (market 0.2230)" },
+    ],
+    gates: [
+      { check: "Beats home-always out of sample", result: "pass, every season 2021-2025" },
+      { check: "Calibration within ±5 in every 50+ bin", result: "FAIL by 1.0 point; the gate was not changed" },
+      { check: "Refit placebo within 0.005 of the baseline", result: "pass (0.0025)" },
+      { check: "pytest (pipeline)", result: "715 passed, 1 failed: the known recruiting-basis contract test" },
+    ],
+    unfixed: `**No pregame postseason skill, so no playoff or bracket odds.** Availability read from bowl box scores reaches the market (0.221 against 0.223 on 2021+), but only after the game. A dated, pregame opt-out source is the next step.
+      **Calibration misses its gate by 1.0 point in one bin.**
+      **No page shows a probability.** The game-screen line and odds on the Playoff screen are design changes awaiting the owner.
+      **2026 betting lines are not fetched (53 on disk)**, so 2026 games have no market comparison.
+      **The kicker and punter work is paused** (docs/IDEAS.md).`,
+    methods: ["game-probability"],
+    files: ["cfb-analytics-pipeline/scripts/25_game_probability.py", "cfb-analytics-pipeline/tests/test_game_probability.py", "cfb-analytics-pipeline/scripts/research/post_features.py", "cfb-analytics-pipeline/scripts/research/post_availability.py", "cfb-analytics-pipeline/scripts/research/kp_*.py", "js/methods.js", "data/game_probability_backtest.json", "data/game_probability_2026.json"],
+  },
+  {
     id: "v4.35-apps",
     version: "v4.35",
     date: "2026-12-22",
