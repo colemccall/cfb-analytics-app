@@ -221,6 +221,25 @@ function menuShownRating(p) {
   return hasTrio(p) ? p.live_rating : p.overall_rating;
 }
 
+// The season's players as they stood after `week`: a copy of each whose to-date rating, games and status are that week's row in the
+// weekly replay, with today's rating kept as `now_rating`. A player with no row that week (not yet on the field) has no rating then.
+function menuPlayersAsOf(all, wk, week) {
+  return all.map(p => {
+    const rows = wk.players[String(p.id)];
+    const r = rows ? rows.find(x => x[0] === week) : null;
+    if (!hasTrio(p)) return p;
+    return { ...p, now_rating: p.live_rating, live_rating: r ? r[1] : null, live_games: r ? r[2] : 0, live_through_week: week,
+      live_status: r && r[1] != null ? p.live_status : "too_few_games" };
+  });
+}
+
+// "+3" / "−2" beside a past week's rating: the change from then to today, with today's number in its tooltip.
+function menuPlayerToNow(p) {
+  if (p.live_rating == null || p.now_rating == null) return "";
+  const m = Math.round(p.now_rating) - Math.round(p.live_rating);
+  return `<small class="m-mv" title="${Math.round(p.now_rating)} today">${m > 0 ? "+" : m < 0 ? "−" : "="}${m ? Math.abs(m) : ""}</small>`;
+}
+
 // The players that pass the position tab and the filters. A lineman has no rating by design, so he is listed only when searched
 // for: the list is of rated players, but a search has to be able to find anyone.
 function menuPlayersMatching(all, pos, f) {
@@ -248,14 +267,14 @@ function menuPlayersView(ctx) {
         <span class="m-pos">${posBadge(p.position_group)}</span>
         <span class="m-pmeta">${_esc(p.team_abbr || p.team || "")}</span>
         <span class="m-num">${classYearLabel(p.class_year)}</span>
-        ${menuRatingCells(p, MENU.season).join("")}
+        ${ctx.week != null ? `<span class="m-rating">${livePill(p)}${menuPlayerToNow(p)}</span>` : menuRatingCells(p, MENU.season).join("")}
       </button>`).join("");
   const f = _menuPlayersFilter;
   const on = [f.q.trim() && `search "${f.q.trim()}"`, f.conf && `conference ${f.conf}`, f.min && `rating ${f.min}+`].filter(Boolean);
   return {
     rows: rows || `<p class="m-empty">No players match${on.length ? ` (${_esc(on.join(", "))}; press the buttons above or clear the box to change it)` : ""}${f.min && hasTrio(ctx.all[0] || {}) ? ". In a season being played only an earned-to-date rating counts toward the floor" : ""}.</p>`,
     count: `${sorted.length.toLocaleString()} of ${list.length.toLocaleString()}`,
-    foot: `The top ${sorted.length.toLocaleString()} of ${list.length.toLocaleString()} matching players, sorted by ${sort.label.toLowerCase()}. Use the Sort button in the bar below${menuInput.device === "pad" ? " (X)" : ""} to change the sort. Offensive linemen are not rated, so they are listed only when you search for one.`,
+    foot: `${ctx.week != null ? `Ratings as they stood after week ${ctx.week}, from the games through it (the weekly replay); the small number beside each is the change from then to today. ` : ""}The top ${sorted.length.toLocaleString()} of ${list.length.toLocaleString()} matching players, sorted by ${sort.label.toLowerCase()}. Use the Sort button in the bar below${menuInput.device === "pad" ? " (X)" : ""} to change the sort. Offensive linemen are not rated, so they are listed only when you search for one.`,
   };
 }
 
@@ -264,18 +283,31 @@ menuRouter.register("players", {
   crumb: () => "LEAGUE › PLAYERS",
   prompts: () => [{ action: "move", label: "Move" }, { action: "select", label: "Player card" }, { action: "tabs", label: "Position" },
                   { action: "alt", label: `Sort: ${MENU_ROSTER_SORTS[_menuPlayersSort].label}` }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
-  tabs: ctx => ({ items: _menuPositionTabs(), active: ctx.params[0] || "ALL", go: id => menuRouter.go(`#/players/${id}`) }),
+  tabs: ctx => ({ items: _menuPositionTabs(), active: ctx.params[0] || "ALL", go: id => menuRouter.go(`#/players/${id}${ctx.week != null ? `/w${ctx.week}` : ""}`) }),
   async render(ctx) {
     ctx.team = menuMyTeam(await menuTeams(MENU.season));
     ctx.pos = ctx.params[0] || "ALL";
     ctx.all = await fetchSeasonPlayers(MENU.season);
     ctx.hs = await fetchHeadshots();
+    // A season being played can be read as it stood after any completed week (v4.37, "/wN" in the address): each player's rating then,
+    // from the weekly replay, with today's beside it. Only a season with a weekly file and a live file offers it.
+    // The weeks come from the smaller team file; the 3 MB player file is fetched only once a week is chosen.
+    const wk = CONFIG.LIVE_SEASONS.includes(MENU.season) ? await fetchWeeklyTeams(MENU.season) : null;
+    const pw = /^w(\d+)$/.test(ctx.params[1] || "") ? parseInt(ctx.params[1].slice(1)) : null;
+    ctx.week = wk && pw != null && wk.weeks.includes(pw) ? pw : null;
+    const wp = ctx.week != null ? await fetchWeeklyPlayers(MENU.season) : null;
+    if (ctx.week != null && !wp) ctx.week = null;
+    if (ctx.week != null) ctx.all = menuPlayersAsOf(ctx.all, wp, ctx.week);
+    const pos0 = ctx.params[0] || "ALL";
+    const weekChips = wk ? wk.weeks.map(w => `<button class="m-chip${ctx.week === w ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="#/players/${pos0}/w${w}"${ctx.week === w ? ' aria-current="true"' : ""} title="As it stood after week ${w}">W${w}</button>`).join("")
+      + `<button class="m-chip${ctx.week == null ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="#/players/${pos0}"${ctx.week == null ? ' aria-current="true"' : ""} title="Today's ratings">CURRENT</button>` : "";
     const f = _menuPlayersFilter;
     ctx.confs = [...new Set(ctx.all.map(p => p.conference).filter(Boolean))].sort();
     if (f.conf && !ctx.confs.includes(f.conf)) f.conf = "";          // a conference that did not exist that season
     const view = menuPlayersView(ctx);
     const head = ctx.all.some(hasTrio) ? "<span>RATING</span>" : "<span>OVR</span>";
-    return `<section class="m-panel m-list" aria-label="Players">
+    return `${weekChips ? `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>` : ""}
+      <section class="m-panel m-list" aria-label="Players">
         <div class="m-filterbar">
           <input class="m-input" id="m-pq" type="search" placeholder="Search a player or a team" aria-label="Search players and teams" autocomplete="off" value="${_esc(f.q)}" data-nav data-nav-group="filters">
           <button class="m-chip" id="m-pconf" type="button" data-nav data-nav-group="filters" title="Press to step through the conferences">Conference: ${_esc(f.conf || "all")}</button>

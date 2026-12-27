@@ -154,6 +154,140 @@ menuRouter.register("standings", {
   },
 });
 
+// ── Conferences ───────────────────────────────────────────────────────────
+//
+// Strength of conference (script 27, conference_strength_{season}.json): each conference's strength in points per game against an
+// average FBS team, its members' mean team rating, its record against power and Group of Six teams and its bowls, as it stood after
+// any completed week or today. Selecting a conference opens its head-to-head record against every other one, game by game.
+
+// "W-L", or "—" for no games.
+function menuConfRec(r) { return r && r[0] + r[1] ? `${r[0]}-${r[1]}` : "—"; }
+
+// A strength in points per game, signed to one decimal.
+function menuConfPts(v) { return v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}`; }
+
+// The cross-conference games through a point: a past week counts its regular-season games through that week, today counts every game.
+function menuConfGames(cs, week) {
+  return cs.games.filter(g => week == null || (!g[1] && g[0] <= week));
+}
+
+// One conference's record against every other, from the games: [{ conf, w, l, games }], most games first.
+function menuConfPairs(conf, games) {
+  const by = new Map();
+  for (const g of games) {
+    const [wk, post, home, hc, hs, away, ac, as_, neutral] = g;
+    if (hc !== conf && ac !== conf) continue;
+    const meHome = hc === conf, opp = meHome ? ac : hc;
+    const won = meHome ? hs > as_ : as_ > hs;
+    const e = by.get(opp) || { conf: opp, w: 0, l: 0, games: [] };
+    if (hs !== as_) won ? e.w++ : e.l++;
+    e.games.push({ wk, post, won, me: meHome ? home : away, them: meHome ? away : home, ms: meHome ? hs : as_, ts: meHome ? as_ : hs, at: neutral ? "vs" : meHome ? "vs" : "at" });
+    by.set(opp, e);
+  }
+  return [...by.values()].sort((a, b) => b.games.length - a.games.length || (b.w - b.l) - (a.w - a.l));
+}
+
+// The detail panel for one conference: its numbers then and now, and its head-to-head record against each conference with the games.
+function menuConfPanel(r, now, cs, week, prevWeek) {
+  const pairs = menuConfPairs(r.conference, menuConfGames(cs, week));
+  const range = r.p10 != null ? ` <small>(80% range ${menuConfPts(r.p10)} to ${menuConfPts(r.p90)})</small>` : "";
+  const nowLine = week != null && now ? `<tr><th scope="row">Today</th><td>#${now.rank} · ${menuConfPts(now.strength)} a game${now.p10 != null ? ` (80% range ${menuConfPts(now.p10)} to ${menuConfPts(now.p90)})` : ""}</td></tr>` : "";
+  const pairRows = pairs.map(p => `<tr><th scope="row">${_esc(p.conf)}</th><td>${p.w}-${p.l}</td><td>${p.games.map(g =>
+    `<span class="m-conf-g${g.won ? "" : " is-loss"}" title="${g.post ? "Postseason" : `Week ${g.wk}`}">${g.post ? "Bowl" : `W${g.wk}`} ${_esc(g.me)} ${g.ms}-${g.ts} ${g.at} ${_esc(g.them)}</span>`).join("<br>")}</td></tr>`).join("");
+  return `<h2 class="m-detail-name">${_esc(r.conference)} · #${r.rank} <small>${week != null ? `after week ${week}` : "today"}</small></h2>
+    <div class="m-facts"><span>${r.teams} FBS team${r.teams === 1 ? "" : "s"}</span>
+      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/standings/${encodeURIComponent(r.conference)}">Standings →</button></div>
+    <table class="m-ptable m-cmp-table"><tbody>
+      <tr><th scope="row">Strength</th><td>${menuConfPts(r.strength)} a game${range}</td></tr>
+      <tr><th scope="row">Offense / defense</th><td>${menuConfPts(r.off)} / ${menuConfPts(r.dfn)}</td></tr>
+      ${nowLine}
+      <tr><th scope="row">Mean team rating</th><td>${r.rating ?? "—"}</td></tr>
+      <tr><th scope="row">Vs power teams</th><td>${menuConfRec(r.vs_p4)}</td></tr>
+      <tr><th scope="row">Vs Group of Six</th><td>${menuConfRec(r.vs_g6)}</td></tr>
+      <tr><th scope="row">Vs FCS</th><td>${menuConfRec(r.vs_fcs)}</td></tr>
+      <tr><th scope="row">Bowls and playoff</th><td>${menuConfRec(r.post)}</td></tr></tbody></table>
+    <h3 class="m-h3">Head to head</h3>
+    ${pairRows ? `<table class="m-ptable m-conf-h2h"><thead><tr><th>AGAINST</th><th>W-L</th><th>GAMES</th></tr></thead><tbody>${pairRows}</tbody></table>` : '<p class="m-empty">No games against another conference yet.</p>'}
+    <p class="m-note">Every FBS game between this conference and another, ${week != null ? `through week ${week}` : "bowls included"}. Strength comes from all of them at once, by margin and against how good each opponent was, so one result moves it only as far as the game was a surprise.</p>`;
+}
+
+menuRouter.register("conferences", {
+  title: "Conferences",
+  crumb: () => "LEAGUE › CONFERENCES",
+  prompts: [{ action: "move", label: "Move" }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
+  prefer: () => "button.m-row--conf",
+  async render(ctx) {
+    const cs = await fetchConferenceStrength(MENU.season);
+    if (!cs) {
+      return `<section class="m-panel"><p class="m-empty">${CONFIG.CONFERENCE_SEASONS.includes(MENU.season) ? "The conference file did not load. Use Retry."
+        : `Conference strength is computed for ${CONFIG.CONFERENCE_SEASONS.join(", ")} (script 27). Change the season to see it.`}</p></section>`;
+    }
+    ctx.cs = cs;
+    const d = await menuTeams(MENU.season);
+    ctx.team = menuMyTeam(d); ctx.mine = ctx.team?.conference || null;
+    const weeks = cs.weeks.map(s => s.week);
+    const p0 = ctx.params[0] || "";
+    ctx.week = /^w(\d+)$/.test(p0) && weeks.includes(parseInt(p0.slice(1))) ? parseInt(p0.slice(1)) : null;
+    ctx.cmp = ctx.params[1] === "now" && ctx.week != null ? "now" : "prev";
+    const shown = ctx.week != null ? cs.weeks.find(s => s.week === ctx.week) : cs.current;
+    const now = new Map(cs.current.conferences.map(r => [r.conference, r]));
+    // The arrows: movement since the week before (the default), or, for a past week, how far each conference has moved since then.
+    const prevSnap = ctx.cmp === "now" ? cs.current : ctx.week != null ? cs.weeks.find(s => s.week === ctx.week - 1) : cs.weeks[cs.weeks.length - 1];
+    const prev = prevSnap ? new Map(prevSnap.conferences.map(r => [r.conference, r.rank])) : null;
+    const move = r => {
+      const o = prev ? prev.get(r.conference) : null;
+      if (o == null) return "";
+      const m = ctx.cmp === "now" ? r.rank - o : o - r.rank;
+      const said = ctx.cmp === "now" ? (m > 0 ? `Up ${m} since then: #${o} today` : `Down ${-m} since then: #${o} today`) : (m > 0 ? `Up ${m} since the week before` : `Down ${-m} since the week before`);
+      return m ? `<small class="m-mv" title="${said}">${m > 0 ? "▲" : "▼"}${Math.abs(m)}</small>` : "";
+    };
+    ctx.rows = shown.conferences;
+    const asOf = ctx.week ?? cs.through_week;
+    const rows = shown.conferences.map(r => {
+      const n = now.get(r.conference);
+      const strTitle = ctx.week != null && n ? `${menuConfPts(r.strength)} after week ${ctx.week}; ${menuConfPts(n.strength)} today` : r.p10 != null ? `80% range ${menuConfPts(r.p10)} to ${menuConfPts(r.p90)}` : "";
+      return `<button class="m-row m-row--conf${r.conference === ctx.mine ? " is-mine" : ""}" type="button" data-nav data-nav-group="conf" data-conf="${_esc(r.conference)}" data-to="#/standings/${encodeURIComponent(r.conference)}">
+        <span class="m-rank">${r.rank}${move(r)}</span>
+        <span class="m-pname" title="${r.teams} FBS teams">${_esc(r.conference)}</span>
+        <span class="m-num" title="${_esc(strTitle)}">${menuConfPts(r.strength)}</span>
+        <span class="m-rating">${r.rating != null ? livePill({ live_rating: r.rating, live_through_week: asOf }) : "—"}</span>
+        <span class="m-num">${menuConfRec(r.vs_p4)}</span>
+        <span class="m-num">${menuConfRec(r.vs_g6)}</span>
+        <span class="m-num">${ctx.week != null ? "—" : menuConfRec(r.post)}</span>
+      </button>`;
+    }).join("");
+    const chip = (to, text, on, title = "") => `<button class="m-chip${on ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="${to}"${on ? ' aria-current="true"' : ""}${title ? ` title="${_esc(title)}"` : ""}>${text}</button>`;
+    const weekChips = weeks.filter(w => w >= 3).map(w => chip(`#/conferences/w${w}/${ctx.cmp}`, `W${w}`, ctx.week === w, `As it stood after week ${w}`)).join("")
+      + chip("#/conferences", "CURRENT", ctx.week == null, `Today: every game played, ${cs.postseason_games} postseason games included`);
+    const cmpChips = ctx.week != null ? `<div class="m-facts m-viewbar" role="group" aria-label="Arrows show"><span class="m-viewlabel">ARROWS</span>
+        ${chip(`#/conferences/w${ctx.week}/prev`, "Since the week before", ctx.cmp === "prev")}${chip(`#/conferences/w${ctx.week}/now`, "From then to today", ctx.cmp === "now")}</div>` : "";
+    const bt = cs.backtest || {};
+    const btLine = bt.games ? ` Across ${bt.games} bowls between two conferences, ${bt.seasons[0]}–${bt.seasons[1]}, the conference stronger by this measure at the end of the regular season won ${Math.round(bt.stronger_conference_won * 100)}%, and adding the gap to the two teams' own strengths barely moves the forecast (Brier ${bt.team_gap_alone.brier} to ${bt.team_and_conference_gap.brier}; a coin is ${bt.coin}). A conference's strength describes its members; it does not pick a bowl.` : "";
+    return `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>
+      ${cmpChips}
+      <div class="m-split m-split--roster">
+        <section class="m-panel m-list" aria-label="Conferences by strength">
+          <div class="m-rowhead m-row--conf"><span>#</span><span>CONFERENCE</span><span title="Points per game better than an average FBS team">STRENGTH</span><span title="The mean team rating of its members">RATING</span><span title="Against SEC, Big Ten, Big 12, ACC and Notre Dame">VS P4</span><span title="Against every other FBS team">VS G6</span><span title="Bowls and the playoff">BOWLS</span></div>
+          ${rows}
+        </section>
+        <aside class="m-panel m-detail" id="m-detail" aria-live="polite"><p class="m-empty">Select a conference for its head-to-head record against each of the others.</p></aside>
+      </div>
+      <p class="m-foot"><b>Strength</b> is the average of its members' strengths in points per game against an average FBS team, solved from every game ${ctx.week != null ? `through week ${ctx.week}` : "played, bowls included"}, by margin and opponent: the same solve the results half of the team rating uses. Conferences are tied to each other only by the games between them, so it is least certain where those are few; today's list carries an 80% range for each.
+        Power means the SEC, Big Ten, Big 12, ACC and Notre Dame. A record counts games against teams outside the conference, both FBS.${btLine}</p>`;
+  },
+  mount(stage, ctx) {
+    const detail = stage.querySelector("#m-detail");
+    if (!detail || !ctx.cs) return;
+    const byConf = new Map(ctx.rows.map(r => [r.conference, r]));
+    const now = new Map(ctx.cs.current.conferences.map(r => [r.conference, r]));
+    stage.addEventListener("menu:select", e => {
+      const c = e.target.closest?.("[data-conf]")?.dataset.conf;
+      const r = c != null ? byConf.get(c) : null;
+      if (r) detail.innerHTML = menuConfPanel(r, now.get(c), ctx.cs, ctx.week);
+    });
+  },
+});
+
 // ── Rankings ──────────────────────────────────────────────────────────────
 
 menuRouter.register("rankings", {
@@ -200,10 +334,14 @@ menuRouter.register("rankings", {
     const wk = weekly ? ctx.weekly : null;
     const lastWeek = wk ? wk.weeks[wk.weeks.length - 1] : null;
     ctx.method = menuRankMethod(ctx.list, ctx.params[2]);
-    ctx.week = live ? menuRankWeek(ctx.params[3], wk, d.live.through_week)
+    ctx.week = live ? menuRankWeek(ctx.params[3], wk, menuLiveCurrentWeek(d))
       : weekly ? (/^w(\d+)$/.test(ctx.params[3] || "") && wk.weeks.includes(parseInt(ctx.params[3].slice(1))) && parseInt(ctx.params[3].slice(1)) >= CONFIG.RANKINGS_FIRST_WEEK ? parseInt(ctx.params[3].slice(1)) : lastWeek) : null;
     const snap = weekly ? menuRankSnapshot(d, wk, ctx.week) : null;
-    const prev = weekly ? menuRankPrev(d, wk, ctx.week, ctx.method) : null;
+    // A past week's arrows can read either way: movement since the week before (the default), or how far each team has moved from then
+    // to today (v4.37, "/now" at the end of the address).
+    ctx.cmp = live && ctx.week != null && ctx.params[4] === "now" ? "now" : "prev";
+    const prev = ctx.cmp === "now" ? new Map(menuRankOrder(menuRankSnapshot(d, wk, null), ctx.method).map((id, i) => [id, i + 1]))
+      : weekly ? menuRankPrev(d, wk, ctx.week, ctx.method) : null;
     ctx.snap = snap;
     const val = t => weekly ? snap.get(t.id)?.head : t.overall_rating;
     const earned = ctx.method === "earned";
@@ -220,7 +358,7 @@ menuRouter.register("rankings", {
     const lastTitle = earned ? "Points per game above an average team, with wins and losses counted first" : ctx.method === "blend" && weekly ? "Points per game above an average team: the rating part plus the results part" : "Points per game above an average team";
     const row = (t, i) => `
       <button class="m-row m-row--rank${t.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-nav-group="rank" data-team="${t.id}" data-to="${menuTeamPath(t.id)}">
-        <span class="m-rank">${i + 1}${weekly ? menuRankMove(i + 1, prev ? prev.get(t.id) ?? null : null) : ""}</span>
+        <span class="m-rank">${i + 1}${!weekly ? "" : ctx.cmp === "now" ? menuRankToNow(i + 1, prev.get(t.id) ?? null) : menuRankMove(i + 1, prev ? prev.get(t.id) ?? null : null)}</span>
         <span class="m-pname">${teamMark(t, "m-row-mark")} ${_esc(t.school)}</span>
         <span class="m-pmeta">${_esc(t.conference || "")}</span>
         <span class="m-num">${recordOf(t)}</span>
@@ -231,18 +369,19 @@ menuRouter.register("rankings", {
     const all = ctx.view === "all";
     const top = (all ? ranked : ranked.slice(0, 25)).map(row).join("");
     const mineRow = !all && mineIdx >= 25 ? `<div class="m-gap">· · ·</div>${row(ranked[mineIdx], mineIdx)}` : "";
-    const href = (view, method, week) => `#/rankings/${ctx.list}/${view}/${method}${week != null ? `/w${week}` : ""}`;
+    const href = (view, method, week, cmp = ctx.cmp) => `#/rankings/${ctx.list}/${view}/${method}${week != null ? `/w${week}${cmp === "now" ? "/now" : ""}` : ""}`;
     const chip = (to, text, on, title = "") => `<button class="m-chip${on ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="${to}"${on ? ' aria-current="true"' : ""}${title ? ` title="${_esc(title)}"` : ""}>${text}</button>`;
     const methods = menuRankMethods(ctx.list);
-    const latest = live ? d.live.through_week : null;
+    const latest = live ? menuLiveCurrentWeek(d) : null;
     // The current week of a season in play is "no week" in the address (its numbers are the live file's); a replayed week always names itself.
-    const weekChips = weekly && wk ? wk.weeks.filter(w => w >= CONFIG.RANKINGS_FIRST_WEEK).map(w => chip(href(ctx.view, ctx.method, live && w === latest ? null : w), live && w === latest ? "CURRENT" : w === lastWeek ? "FINAL" : `W${w}`,
-      (ctx.week ?? latest) === w, live && w === latest ? "The current numbers, through the latest completed week" : `As it stood after week ${w}`)).join("") : "";
+    const weekChips = weekly && wk ? wk.weeks.filter(w => w >= CONFIG.RANKINGS_FIRST_WEEK).map(w => chip(href(ctx.view, ctx.method, live && w === latest ? null : w), live && w === latest ? "CURRENT" : !live && w === lastWeek ? "FINAL" : `W${w}`,
+      live ? ctx.week === w || (ctx.week == null && w === latest) : (ctx.week ?? latest) === w, live && w === latest ? "The current numbers, through the latest completed week" : live && latest == null && w === lastWeek ? `The regular season's end: after week ${w}, before the bowls` : `As it stood after week ${w}`)).join("")
+      + (live && latest == null ? chip(href(ctx.view, ctx.method, null), "CURRENT", ctx.week == null, `Today: every game played, ${d.live.postseason_completed} postseason games included`) : "") : "";
     const how = methods.find(m => m[0] === ctx.method);
     const status = ctx.list === "weeks"
       ? `This is ${MENU.season} as it stood after week ${ctx.week}, replayed from the games through it with the current method (v4.24); the arrows are movement since week ${ctx.week - 1}. The Final list is the season's own numbers, which also count the line and the postseason.`
       : live
-      ? (ctx.week != null ? `This is the ranking as it stood after week ${ctx.week}, from the games through it; the arrows are movement since week ${ctx.week - 1}.`
+      ? (ctx.week != null ? `This is the ranking as it stood after week ${ctx.week}, from the games through it; ${ctx.cmp === "now" ? "the arrows are how far each team has moved from then to today (hover one for today's rank)" : `the arrows are movement since week ${ctx.week - 1}`}.`
         : "To date is built from this season's games so far; provisional. The arrows are movement since the week before.")
       : d.live && !hasLive ? `This is the preseason order. The games rank teams from week ${CONFIG.RANKINGS_FIRST_WEEK} on: fewer is too small a sample.`
       : isProjectedSeason(MENU.season) ? "Preseason has no results yet, so power is the projection alone." : "Final for a played season.";
@@ -251,6 +390,7 @@ menuRouter.register("rankings", {
         ${earned ? '<button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/whatif">What if? Change a result →</button>' : ""}</div>
       <div class="m-facts m-viewbar" role="group" aria-label="Rank by"><span class="m-viewlabel">RANK BY</span>${methods.map(([id, label, what]) => chip(href(ctx.view, id, ctx.week), label, ctx.method === id, what)).join("")}</div>
       ${weekChips ? `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>` : ""}
+      ${live && ctx.week != null ? `<div class="m-facts m-viewbar" role="group" aria-label="Arrows show"><span class="m-viewlabel">ARROWS</span>${chip(href(ctx.view, ctx.method, ctx.week, "prev"), "Since the week before", ctx.cmp === "prev")}${chip(href(ctx.view, ctx.method, ctx.week, "now"), "From then to today", ctx.cmp === "now", `How far each team has moved from week ${ctx.week} to today`)}</div>` : ""}
     <div class="m-split m-split--roster">
       <section class="m-panel m-list" aria-label="${all ? `All ${ranked.length} ranked teams` : "Top 25"}">
         <div class="m-rowhead m-row--rank"><span>#</span><span>TEAM</span><span>CONF</span><span title="Regular season; the postseason is on the team's panel">REC</span><span>RATING</span><span>${lastHead}</span></div>

@@ -236,6 +236,13 @@ async function fetchWeeklyPlayers(season = CONFIG.CURRENT_SEASON) {
   return _load(`weekly_players_${season}.json`);
 }
 
+// Strength of conference for a season (script 27): { weeks: [{ week, label, conferences: [...] }], current, backtest, games_fields, games }.
+// null for a season with no file (CONFIG.CONFERENCE_SEASONS), without a request.
+async function fetchConferenceStrength(season = CONFIG.CURRENT_SEASON) {
+  if (!CONFIG.CONFERENCE_SEASONS.includes(Number(season))) return null;
+  return _load(`conference_strength_${season}.json`);
+}
+
 // One team's per-game box scores for a season being played (script 12): { season, players: { player_id: [[game_id, { stat: value }], ...] } }.
 // null for a season with no game logs (CONFIG.GAMELOG_SEASONS) or no team, without a request.
 async function fetchGameLog(teamId, season = CONFIG.CURRENT_SEASON) {

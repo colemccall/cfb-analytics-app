@@ -13,7 +13,7 @@
 const MENU_APP_CARDS = {
   dynasty: { says: "One team at a time: its roster, depth chart, ratings, schedule, recruiting class, transfers and history." },
   season: { says: "The league this season: the week's results, the rankings, the standings, the playoff picture and the players leading it.",
-    pages: [["This Week", "#/home"], ["Rankings", "#/rankings"], ["Standings", "#/standings"], ["Playoff", "#/playoff"], ["The Season", "#/season"], ["Compare", "#/compare"], ["Players", "#/players"]] },
+    pages: [["This Week", "#/home"], ["Rankings", "#/rankings"], ["Standings", "#/standings"], ["Conferences", "#/conferences"], ["Playoff", "#/playoff"], ["The Season", "#/season"], ["Compare", "#/compare"], ["Players", "#/players"]] },
   whatif: { says: "Change a result, or a whole schedule, and see how the rankings and the playoff field would have moved.",
     pages: [["Start", "#/whatif/start"], ["By week", "#/whatif/week"]] },
   recruiting: { says: "Players arriving: the high school classes, the prospect board and the transfer portal.",

@@ -507,6 +507,7 @@ img.m-tile-mark { width: 48px; height: 48px; object-fit: contain; background: va
 .m-rowhead.m-row--sched, .m-row--sched { grid-template-columns: 3.4rem minmax(0, 1fr) 4.2rem 6.4rem 4.6rem 4.6rem 6.4rem; }
 .m-rowhead.m-row--stand, .m-row--stand { grid-template-columns: 2.2rem minmax(0, 1fr) 4.4rem 4.4rem 3.6rem 3.6rem 4.6rem; }
 .m-rowhead.m-row--rank, .m-row--rank { grid-template-columns: 4.6rem minmax(0, 1fr) 9rem 4rem 4.6rem 5.6rem; }
+.m-rowhead.m-row--conf, .m-row--conf { grid-template-columns: 3.4rem minmax(6rem, 1fr) 4.2rem 3.6rem 3.8rem 3.8rem 3.6rem; }   /* v4.37 Conferences: #, name, strength, rating, vs P4, vs G6, bowls */
 /* Compare: rank, team, then five readings (power, headline, results, roster, stats), each a value over its own rank. */
 .m-rowhead.m-row--cmp, .m-row--cmp { grid-template-columns: 2.4rem minmax(0, 1fr) repeat(5, 4.6rem); }
 .m-cmp { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; min-width: 0; }
@@ -641,6 +642,9 @@ img.m-bmark, .m-bmark.team-mark { width: 1.3rem; height: 1.3rem; min-width: 1.3r
 .m-ptable td:nth-child(2) { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-detail { overflow-x: auto; }
 .m-ptable tr.is-loss td:nth-child(3) { color: var(--m-accent); }
+.m-conf-h2h td:nth-child(3) { font-size: var(--fs-sm); line-height: 1.45; }   /* v4.37 Conferences: the games behind a head-to-head record */
+.m-conf-g.is-loss { color: var(--m-muted); }
+.m-row--conf .m-pname { white-space: normal; line-height: 1.15; }
 /* Week by week: the trend chart (ui.js trendChart) and its table. Lines are SVG, labels and dots are HTML (no text scaling). */
 .m-tl { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0.2rem 0.4rem; margin: 0.5rem 0; }
 .m-tl-y, .m-tl-plot { height: 9rem; position: relative; }
@@ -1002,6 +1006,8 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-row--cmp > :nth-child(n+5), .m-rowhead.m-row--cmp > :nth-child(n+5) { display: none; }
   .m-rowhead.m-row--cmp > span:nth-child(4) { display: block; }
   .m-rowhead.m-row--rank, .m-row--rank { grid-template-columns: 3.4rem minmax(0, 1fr) 2.8rem 3.4rem; }   /* v4.27: the desktop columns left the team's name no width; the rating is on its panel */
+  .m-rowhead.m-row--conf, .m-row--conf { grid-template-columns: 3.4rem minmax(0, 1fr) 3.8rem 3.4rem 3.4rem; }
+  .m-row--conf > :nth-child(4), .m-rowhead.m-row--conf > :nth-child(4), .m-row--conf > :nth-child(6), .m-rowhead.m-row--conf > :nth-child(6) { display: none; }   /* a phone keeps strength, vs P4 and bowls */
   .m-rowhead.m-row--rank > span:nth-child(3), .m-row--rank > :nth-child(5) { display: none; }
   .m-rowhead.m-row--rank > span:nth-child(4) { display: block; }
   .m-rowhead.m-row--sched, .m-row--sched { grid-template-columns: 3rem minmax(0, 1fr) 3.4rem 5.6rem; }   /* v4.27.1: week, opponent, rank now, result */

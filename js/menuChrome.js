@@ -95,8 +95,8 @@ const MENU_APPS = {
             ["Recruiting & Portal", "#/recruiting", [], null, "recruiting"], ["Research & Methods", "#/research", ["guide", "methods", "research", "changes"]]] },
   dynasty: { label: "Dynasty", title: "CFB Analytics · Dynasty", file: "dynasty.html", start: "#/team", screens: ["team-select"] },
   season: { label: "Season", title: "CFB Analytics · Season", file: "season.html", start: "#/home",
-    screens: ["home", "rankings", "standings", "playoff", "season", "compare", "players", "scatter"],
-    pages: [["This Week", "#/home", ["home"]], ["Rankings", "#/rankings", ["rankings"]], ["Standings", "#/standings", ["standings"]], ["Playoff", "#/playoff", ["playoff"]],
+    screens: ["home", "rankings", "standings", "conferences", "playoff", "season", "compare", "players", "scatter"],
+    pages: [["This Week", "#/home", ["home"]], ["Rankings", "#/rankings", ["rankings"]], ["Standings", "#/standings", ["standings"]], ["Conferences", "#/conferences", ["conferences"]], ["Playoff", "#/playoff", ["playoff"]],
             ["The Season", "#/season", ["season"]], ["Compare", "#/compare", ["compare"]], ["Players", "#/players", ["players", "scatter"]]],
     subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] } },
   whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
@@ -308,7 +308,7 @@ menuChrome.openMenu = function () {
       <h2 class="m-ovl-title">APPS</h2>
       <div class="m-ovl-cols">
         <div>${teamCol}</div>
-        <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "This Week")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/playoff", "Playoff Picture")}${item("#/season", "The Season")}${item("#/compare", "Compare ratings")}${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}</div>
+        <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "This Week")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/conferences", "Conferences")}${item("#/playoff", "Playoff Picture")}${item("#/season", "The Season")}${item("#/compare", "Compare ratings")}${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}</div>
         <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING &amp; PORTAL</h3>${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
         <div><h3 class="m-ovl-h">RESEARCH &amp; METHODS</h3>${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">FRONT DOOR</h3>${item("#/apps", "All Apps", "front")}</div>
       </div>

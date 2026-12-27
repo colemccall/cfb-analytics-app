@@ -33,6 +33,46 @@
 
 const CHANGES = [
   {
+    id: "v4.37-conferences",
+    version: "v4.37",
+    date: "2026-12-27",
+    title: "Bowls through 12-27, strength of conference by week, and any week of the rankings and the player list compared with today",
+    summary: `Owner's request after the second bowl week: refresh the results and ratings, add a strength-of-conference measure with records against power and Group of Six teams and the bowls, and let a past week (week 12, say) be read beside today for players, teams and conferences. The refresh takes the FBS postseason from 12 games to 25. The new Conferences page ranks each conference by the mean of its members' strengths, from the same solve the team results use, after every week and today, and lists its head-to-head games against each other conference. On the owner's question about the Mountain West and the Pac-12: the bowls moved the Mountain West up 1.4 points a game and the Pac-12 up 0.4. The Pac-12 is still 5.8 points ahead and won the head-to-head 3-1, but the two ranges nearly touch. Over 393 bowls since 2016, the stronger conference won only 50.6%, so a bowl record says little about a conference.`,
+    motivation: `Owner, 2026-12-27: "with another bowl week completed, id like to refresh the schedule, results, team ratings, and player ratings... especially with the mountain west going 4-0 in bowl games, and the pac-12 continuing to lose... id like to also add strength of conference calculation - which can show a metric or score, but also the head to head vs P4 and G6, and bowl season wins... id also like to see how both the player ratings, team ratings, and conference ratings change fomr week to week, as i would lvoe to jump into week 12 for example adnsee how tis difefernt than today".`,
+    did: [
+      { what: "Data refresh: every game played through 2026-12-27 (13 more FBS bowl and playoff games, 25 in all), merged after the ingest check (14 pass, 1 warning, 0 fail); 09, 17, 17b, 12, 21, 25 re-run; snapshot frozen", why: "The weekly runbook.", cost: "The weekly replay (17b) takes the longest step." },
+      { what: "scripts/27_conference_strength.py -> data/conference_strength_2026.json: strength, offense and defense, mean team rating, records vs P4 / G6 / FCS and bowls, after each week and today; an 80% range today from 200 resamples; every cross-conference game; the 2016-2025 bowl backtest", why: "One conference number, built on the solve the site already uses, so a conference is exactly as strong as its teams are measured to be.", cost: "About 5 seconds a run." },
+      { what: "Conferences page (Season app): the table by week, the arrows since the week before or from then to today, and a head-to-head panel listing every game against each other conference", why: "The owner asked for the score and the records behind it, week by week.", cost: "New page code: one screen, one row grid, one loader, one config list (guarded by a test)." },
+      { what: "Rankings: from a past week, the arrows can show how far each team has moved from then to today (hover for today's rank). During the postseason the last regular week is its own chip, so the list before the bowls can be read", why: "Jump into week 12 and see how it differs from today.", cost: "None." },
+      { what: "Players: a week row (W1 to W15, CURRENT). A past week shows each player's rating then, from the weekly replay, with the change to today beside it", why: "The same, for players.", cost: "The 3 MB weekly player file is fetched only once a week is chosen." },
+      { what: "METHODS conference-strength; FORMULAS.md, ALTERNATIVES.md; tests/test_conference_strength.py (9 tests); scripts/research/conf_placebo.py", why: "A new number with its evidence and its limits.", cost: "None." },
+    ],
+    tried: [
+      { what: "Bowl record as the conference score", result: "Across 393 bowls between two conferences 2016-2025, the conference stronger by the regular season won 50.6%. The conference gap scores Brier 0.2508 against a coin's 0.250, and 0.2450 against 0.2455 added to the two teams' own strengths.", verdict: "rejected: shown as a column, not used as the score" },
+      { what: "Mean team rating as the score", result: "It reads rosters and stats, not only games against outsiders. In 2026 it gives the same order as strength.", verdict: "rejected: shown beside the score" },
+      { what: "Placebo: conference membership shuffled across FBS teams, re-solved (20 draws)", result: "Spread of conference strengths 3.9 points a game (max 6.7) against the real 11.0.", verdict: "the order is real" },
+    ],
+    measured: [
+      { label: "FBS postseason games in the ratings", before: "12 (through 12-22)", after: "25 (through 12-27)" },
+      { label: "Mountain West strength (bowls 4-0)", before: "−9.9 after week 15", after: "−8.5 today (80% range −10.7 to −5.5), 9th" },
+      { label: "Pac-12 strength (bowls 2-3)", before: "−3.2 after week 15", after: "−2.7 today (−6.5 to +0.4), 6th; 3-1 against the Mountain West; 0-14 against power teams" },
+      { label: "Sun Belt / Conference USA (bowls 5-1 / 0-5)", before: "−8.1 / −11.3", after: "−7.8 / −12.7" },
+      { label: "Conference order, week 15 to today", before: "SEC, Independents, Big 12, Big Ten, ACC, Pac-12, American, Sun Belt, Mountain West, C-USA, MAC", after: "unchanged" },
+      { label: "Earned rank, 12-22 to 12-27", before: "New Mexico 27, Air Force 45, UNLV 55, Wyoming 87; Oregon State 60, Tulane 91", after: "New Mexico 15, Air Force 32, UNLV 42, Wyoming 67; Oregon State 74, Tulane 103" },
+      { label: "Rated players", before: "8,093", after: "8,119" },
+    ],
+    gates: [
+      { check: "Ingest check before the merge", result: "14 pass, 1 warning (Idaho, as before), 0 fail" },
+      { check: "pytest", result: "725 passed, 1 failed: the known recruiting-basis test" },
+      { check: "registry-check, node --check", result: "pass" },
+    ],
+    unfixed: `Conference strength does not predict bowls, and nothing on the page claims it does. The weekly snapshots carry no range: the resampling runs for today only. Only 2026 has a file: finished seasons have no conference page yet. The weekly replay covers the regular season, so a past week's player or team rating comes from regular-season games and "today" is the only point with bowls in it. The player week view compares ratings only: no stats as of a week. The head-to-head panel lists games, not a significance test, and most pairs of conferences met two to six times. The rankings' TEAM and CONF headers overlap at some widths (as before this pass). Idaho, listed under the Big Sky, is left out of the conference table.`,
+    methods: ["conference-strength", "game-probability"],
+    files: ["cfb-analytics-pipeline/scripts/27_conference_strength.py", "cfb-analytics-pipeline/tests/test_conference_strength.py", "cfb-analytics-pipeline/tests/test_frontend_config.py", "cfb-analytics-pipeline/scripts/research/conf_placebo.py",
+            "js/menuScreensLeague.js", "js/menuWeekly.js", "js/menuScreensPages.js", "js/menuChrome.js", "js/menuApps.js", "js/dataLoader.js", "js/config.js", "css/menu.css", "js/methods.js",
+            "data/conference_strength_2026.json", "data/live_2026.json", "data/weekly_teams_2026.json", "data/weekly_players_2026.json"],
+  },
+  {
     id: "v4.36-game-probability",
     version: "v4.36",
     date: "2026-12-22",

@@ -319,6 +319,12 @@ function menuRankMethod(list, id) { const ms = menuRankMethods(list); return (ms
 
 // The week a route asks for ("w5"): a number among the weeks on file, or null for the current numbers (no week, the latest week, or one
 // the file does not have).
+// The weekly-file week that is "now" for a season being played: the latest completed week, or null once the postseason has begun,
+// when today's numbers count bowls the weekly file does not and the last regular week (the list before the bowls) is a week of its own.
+function menuLiveCurrentWeek(d) {
+  return !d.live ? null : d.live.postseason_completed ? null : d.live.through_week;
+}
+
 function menuRankWeek(param, wk, latest) {
   const n = /^w(\d+)$/.test(param || "") ? parseInt(param.slice(1)) : null;
   return n != null && n >= CONFIG.RANKINGS_FIRST_WEEK && wk && wk.weeks.includes(n) && n !== latest ? n : null;
@@ -353,7 +359,8 @@ function menuRankOrder(snap, method) {
 
 // Where each team ranked the week before: Map(team_id -> rank), or null when there is no earlier week on file to compare with.
 function menuRankPrev(d, wk, week, method) {
-  const latest = d.live ? d.live.through_week : null;
+  // Today's list in the postseason is compared with the list after the last regular week.
+  const latest = d.live ? (d.live.postseason_completed ? d.live.through_week + 1 : d.live.through_week) : null;
   const prevWeek = (week ?? latest) - 1;
   if (!wk || !(prevWeek >= CONFIG.RANKINGS_FIRST_WEEK) || !wk.weeks.includes(prevWeek)) return null;
   return new Map(menuRankOrder(menuRankSnapshot(d, wk, prevWeek), method).map((id, i) => [id, i + 1]));
@@ -364,6 +371,13 @@ function menuRankMove(rank, prevRank) {
   if (prevRank == null) return "";
   const m = prevRank - rank;
   return m > 0 ? `<small class="m-mv" title="Up ${m} since the week before">▲${m}</small>` : m < 0 ? `<small class="m-mv" title="Down ${-m} since the week before">▼${-m}</small>` : "";
+}
+
+// "▲3" / "▼2" / "" for how far a team has moved from a past week (`rank`) to today (`nowRank`); "out" for a team ranked then and not now.
+function menuRankToNow(rank, nowRank) {
+  if (nowRank == null) return `<small class="m-mv" title="Not ranked today">out</small>`;
+  const m = rank - nowRank;
+  return m > 0 ? `<small class="m-mv" title="Up ${m} since then: #${nowRank} today">▲${m}</small>` : m < 0 ? `<small class="m-mv" title="Down ${-m} since then: #${nowRank} today">▼${-m}</small>` : `<small class="m-mv" title="#${nowRank} today, the same">=</small>`;
 }
 
 // The detail panel for a team in a past week of the rankings: its numbers then, by each method. (The per-game table behind power is
