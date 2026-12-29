@@ -322,18 +322,18 @@ check("menu: a team-select tile opens that team's page", async ctx => {
   await waitCount(page, ".m-tile", 20);
   await page.locator(".m-tile").first().click();
   await page.waitForFunction(() => /^#\/team\/\d+$/.test(location.hash), null, { timeout: 20000 });
-  await waitCount(page, ".m-item", 6);
+  await waitCount(page, "[data-follow]", 1);
   assert(await page.locator(".m-teamcard h2").count() === 1, "the team page shows no team card");
   return page;
 });
 
-check("menu: keyboard walks hub → roster → card, and Escape walks back", async ctx => {
-  const page = await openMenu(ctx);
-  await waitCount(page, ".m-item", 6);
-  assert(await page.locator(".m-item.is-selected").count() === 1, "the hub has no single selected item");
-  await page.keyboard.press("Enter");
+check("menu: keyboard walks roster → card, and Escape walks back", async ctx => {
+  // v4.39: the team page no longer carries a list of its pages (the page row does), so the walk starts on the roster.
+  const page = await openMenu(ctx, "#/hub");
+  await waitCount(page, "[data-follow]", 1);
+  await page.evaluate(() => { location.hash = "#/roster"; });
   await waitCount(page, ".m-row", 10);
-  assert(page.url().includes("/roster"), `expected the roster, at ${page.url()}`);
+  assert(await page.locator(".m-row.is-selected").count() === 1, "the roster has no single selected row");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => location.hash.startsWith("#/player"), null, { timeout: 30000 });
   await waitCount(page, ".trio-tile", 3);
@@ -355,31 +355,31 @@ check("menu: the roster shows one calculated rating; the card shows 2025, projec
   return page;
 });
 
-check("menu: a simulated gamepad drives the menu and the prompt bar switches to pad glyphs", async ctx => {
+check("menu: a simulated gamepad drives the menu and the tab strip shows its bumpers", async ctx => {
   await ctx.addInitScript(() => {
     window.__pad = { id: "Fake pad", index: 0, connected: true, mapping: "standard", axes: [0, 0],
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     navigator.getGamepads = () => [window.__pad];
   });
-  const page = await openMenu(ctx);
-  await waitCount(page, ".m-item", 6);
+  const page = await openMenu(ctx, "#/roster");
+  await waitCount(page, ".m-row--roster", 10);
   const press = async i => {
     await page.evaluate(n => { window.__pad.buttons[n] = { pressed: true, value: 1 }; }, i);
     await page.waitForTimeout(120);
     await page.evaluate(n => { window.__pad.buttons[n] = { pressed: false, value: 0 }; }, i);
     await page.waitForTimeout(120);
   };
-  await press(13);                                   // D-pad down: the second item
+  await press(13);                                   // D-pad down: the second player
+  assert(await page.locator(".m-bumper:visible").count() === 2, "the tab strip did not show LB / RB for the controller");
   await press(0);                                    // A: select
-  await page.waitForFunction(() => location.hash.includes("/depth"), null, { timeout: 20000 });
-  assert(await page.locator(".m-glyph--pad").count() > 0, "the prompt bar did not switch to pad glyphs");
+  await page.waitForFunction(() => location.hash.startsWith("#/player"), null, { timeout: 20000 });
   await press(1);                                    // B: back
-  await page.waitForFunction(() => location.hash.startsWith("#/hub"), null, { timeout: 15000 });
+  await page.waitForFunction(() => location.hash.includes("roster"), null, { timeout: 15000 });
   return page;
 });
 
 check("menu: every screen renders rows with no page errors and no sideways scroll", async ctx => {
-  const rowsOf = { "#/home": ".m-hp .m-row", "#/team/52": ".m-item", "#/player/105817/81": ".trio-tile", "#/player/105817/81/stats": ".m-stattable tr", "#/player/105817/81/career": ".m-career-table tr", "#/roster": ".m-row","#/depth": ".m-drow", "#/schedule": ".m-row", "#/standings": ".m-row",
+  const rowsOf = { "#/home": ".m-hp .m-row", "#/team/52": "#m-top .m-row--pl", "#/player/105817/81": ".trio-tile", "#/player/105817/81/stats": ".m-stattable tr", "#/player/105817/81/career": ".m-career-table tr", "#/roster": ".m-row","#/depth": ".m-drow", "#/schedule": ".m-row", "#/standings": ".m-row",
     "#/rankings": ".m-row--rank", "#/recruiting": ".m-row--class", "#/recruiting/prospects": ".m-row--prospect",
     "#/portal": ".m-row--portal", "#/scatter": ".m-row--mini", "#/team/52/ratings": ".m-bar" };
   let last = null;
@@ -409,14 +409,15 @@ check("menu: recruiting class ranks run 1..n and the board counts match the file
 });
 
 
-check("menu: M switches dark and light, and remembers it", async ctx => {
+check("menu: the Light button switches dark and light, and remembers it", async ctx => {
   const page = await openMenu(ctx);
-  await waitCount(page, ".m-item", 6);
+  await waitCount(page, "[data-follow]", 1);
   assert((await page.locator("#menu-root").getAttribute("data-mode")) === "dark", "not dark by default");
-  await page.locator('.m-prompt[data-prompt="mode"]').click();
+  await page.locator("#m-mode").click();
   await page.waitForFunction(() => document.getElementById("menu-root").dataset.mode === "light", null, { timeout: 5000 });
+  assert(/dark/i.test(await page.locator("#m-mode").innerText()), "the button does not offer dark mode back");
   await page.reload();
-  await waitCount(page, ".m-item", 6);
+  await waitCount(page, "[data-follow]", 1);
   assert((await page.locator("#menu-root").getAttribute("data-mode")) === "light", "the mode was not remembered");
   return page;
 });
@@ -440,8 +441,10 @@ check("menu: the front door lists the four apps with their pages, and each card 
   assert(await page.locator(".m-tile").count() === 0, "a first visit was sent to team select");
   const names = (await page.locator(".m-appcard .m-appname").allInnerTexts()).map(t => t.toUpperCase()).join("|");
   assert(names === "DYNASTY|SEASON|WHAT IF|RECRUITING & PORTAL", `the apps are ${names}`);
-  const bar = (await page.locator(".m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase()).join("|");
-  assert(bar === "ALL APPS ▾|DYNASTY|SEASON|WHAT IF|RECRUITING & PORTAL|RESEARCH & METHODS", `the front door's bar is ${bar}`);
+  // v4.39: the app bar names the five places; the front door has no page row of its own (its pages ARE the apps).
+  const bar = (await page.locator(".m-appsnav .m-appbtn").allInnerTexts()).map(t => t.trim().toUpperCase()).join("|");
+  assert(bar === "DYNASTY|SEASON|WHAT IF|RECRUITING|LIBRARY", `the app bar is ${bar}`);
+  assert(await page.locator(".m-appbtn.is-here").count() === 0 && await page.locator(".m-nav .m-navbtn").count() === 0, "the front door marks an app or draws a page row");
   assert(await page.locator(".m-library .m-chip[data-to]").count() === 4 && await page.locator(".m-library .m-applink--finding").count() === 2, "the research library and the two newest findings are not under the apps");
   assert(!/classes$/.test((await page.locator('[data-now="dynasty"]').innerText()).trim()) && (await page.locator(".m-appnow").count()) === 4, "a card has no live line");
   await page.waitForFunction(() => /#1 class/.test(document.querySelector('[data-now="recruiting"]')?.textContent || ""), null, { timeout: 15000 });
@@ -470,7 +473,8 @@ check("menu: Season's This Week shows the week with no team chosen, and every ro
   assert(await page.locator(".m-tile").count() === 0, "a first visit was sent to team select");
   assert(/season\.html$/.test(new URL(page.url()).pathname), `This Week is not in Season: ${page.url()}`);
   const sections = await page.locator(".m-nav .m-navbtn").allInnerTexts();
-  assert(sections.join("|").toUpperCase() === "SEASON ▾|THIS WEEK|RANKINGS|STANDINGS|PLAYOFF|THE SEASON|COMPARE|PLAYERS", `Season's bar is ${sections}`);
+  assert(sections.join("|").toUpperCase() === "THIS WEEK|RANKINGS|STANDINGS|CONFERENCES|PLAYOFF|THE SEASON|COMPARE|PLAYERS", `Season's bar is ${sections}`);
+  assert(/SEASON/i.test(await page.locator(".m-appbtn.is-here").innerText()), "the app bar does not mark Season");
   assert(await page.locator(".m-mystrip").count() === 1, "no strip offering to follow a team");
   const rows = page.locator(".m-hp .m-row");
   const n = await rows.count();
@@ -480,7 +484,7 @@ check("menu: Season's This Week shows the week with no team chosen, and every ro
   // A team row opens its page, a player row opens his card, a game opens a team.
   await page.locator('.m-hp [data-nav-group="hp-teams"]').first().click();
   await page.waitForFunction(() => /^#\/team\/\d+$/.test(location.hash), null, { timeout: 20000 });
-  await waitCount(page, ".m-item", 6);
+  await waitCount(page, "[data-follow]", 1);
   await page.keyboard.press("Escape");
   await waitCount(page, ".m-hp", 5);
   await page.locator('.m-hp [data-nav-group="hp-players"]').first().click();
@@ -499,7 +503,7 @@ check("menu: any team has a page, reachable from a ranking, a standing, a schedu
   await waitCount(page, ".m-row--rank", 5);
   await page.locator(".m-row--rank").nth(2).click();
   await page.waitForFunction(() => /^#\/team\/\d+$/.test(location.hash), null, { timeout: 20000 });
-  await waitCount(page, ".m-item", 6);
+  await waitCount(page, "[data-follow]", 1);
   const id = (await page.evaluate(() => location.hash)).split("/")[2];
   for (const [sub, sel] of [["roster", ".m-row--roster"], ["depth", ".m-drow"], ["schedule", ".m-row--sched"]]) {
     await page.evaluate(h => { location.hash = h; }, `#/team/${id}/${sub}`);
@@ -541,8 +545,8 @@ check("menu: a team's own screens keep to the team in the route, not My Team", a
 
 check("menu: the quick menu offers the team being looked at, and Back at home opens it", async ctx => {
   const page = await openMenu(ctx, "#/team/52");
-  await waitCount(page, ".m-item", 6);
-  await page.locator('.m-prompt[data-prompt="home"]').click();
+  await waitCount(page, "[data-follow]", 1);
+  await page.locator("#m-more").click();
   await page.waitForSelector(".m-overlay", { timeout: 5000 });
   assert(await page.locator('.m-overlay [data-go="#/team/52/roster"]').count() === 1, "the quick menu does not offer LSU's roster");
   assert(/THIS TEAM/.test(await page.locator(".m-ovl-h").first().innerText()), "the team column is not marked as the team being viewed");
@@ -555,7 +559,7 @@ check("menu: the quick menu offers the team being looked at, and Back at home op
   assert(await home.locator('.m-overlay [data-go="#/home"]').count() === 1, "the quick menu has no Home entry");
   await home.keyboard.press("Escape");
   await home.waitForFunction(() => !document.querySelector(".m-overlay"), null, { timeout: 5000 });
-  await home.locator('.m-prompt[data-prompt="home"]').click();
+  await home.locator("#m-more").click();
   await home.waitForSelector(".m-overlay", { timeout: 5000 });
   await home.locator('.m-overlay [data-go="#/playoff"]').click();
   await home.waitForFunction(() => location.hash.startsWith("#/playoff"), null, { timeout: 10000 });
@@ -577,27 +581,28 @@ check("menu: the player card has Overview, Games, Stats and Career sections in t
   return null;
 });
 
-check("menu: with a mouse there are no key labels and no arrow or WASD movement; the bar is buttons", async ctx => {
+check("menu: with a mouse there is no prompt bar, no key labels and no arrow or WASD movement; mode, menu and season are buttons", async ctx => {
   const page = await openMenu(ctx, "#/home");
   await waitCount(page, ".m-hp .m-row", 5);
-  assert(await page.locator(".m-glyph").count() === 0, "key glyphs are drawn for a mouse user");
+  // v4.39: the button-prompt bar, its CFB badge and the ticker are gone; what they offered is in the app bar and the header.
+  assert(await page.locator(".m-prompts, .m-prompt, .m-ticker, .m-glyph, .m-backdrop").count() === 0, "the prompt bar, ticker or backdrop is still drawn");
   assert(await page.locator(".m-bumper:visible").count() === 0, "Q/E tab markers are showing without a controller");
-  const labels = (await page.locator(".m-prompt").allInnerTexts()).map(t => t.trim().toUpperCase());
-  for (const w of ["BACK", "MENU"]) assert(labels.includes(w), `no ${w} button: ${labels}`);
-  assert(labels.includes("YEAR") || labels.includes("SEASON"), `no season button: ${labels}`);
+  for (const sel of ["#m-mode", "#m-more", '.m-step[data-step="1"]']) assert(await page.locator(`${sel}:visible`).count() === 1, `no ${sel} button`);
   const before = await page.evaluate(() => document.querySelector(".m-row.is-selected")?.dataset.to);
   for (const k of ["ArrowDown", "ArrowDown", "s", "d"]) await page.keyboard.press(k);
   await page.waitForTimeout(300);
   assert((await page.evaluate(() => document.querySelector(".m-row.is-selected")?.dataset.to)) === before, "an arrow or WASD key moved the selection");
-  await page.locator('.m-prompt[data-prompt="season"]').click();
-  await page.waitForFunction(() => !/IN PROGRESS/.test(document.querySelector("#m-season-label")?.innerText || ""), null, { timeout: 15000 });
+  const seasonBefore = await page.evaluate(() => document.querySelector("#m-season-label")?.innerText || "");
+  await page.locator('.m-step[data-step="1"]').click();
+  // v4.38: the live season's label no longer says IN PROGRESS, so wait for the label to change instead.
+  await page.waitForFunction(b => (document.querySelector("#m-season-label")?.innerText || "") !== b, seasonBefore, { timeout: 15000 });
   return null;
 });
 
 check("menu: a section bar is on every screen and highlights where you are; a schedule game opens its matchup screen", async ctx => {
   const page = await openMenu(ctx, "#/rankings");
   await waitCount(page, ".m-row--rank", 5);
-  assert(/SEASON/i.test(await page.locator(".m-navbtn--app").innerText()), "the bar does not name Season");
+  assert(/SEASON/i.test(await page.locator(".m-appbtn.is-here").innerText()), "the app bar does not mark Season");
   assert(/RANKINGS/i.test(await page.locator(".m-navbtn.is-here").innerText()), "the bar does not mark Rankings");
   await page.locator('.m-navbtn[data-to="#/standings"]').click();
   await page.waitForFunction(() => location.hash.startsWith("#/standings"), null, { timeout: 10000 });
@@ -609,7 +614,7 @@ check("menu: a section bar is on every screen and highlights where you are; a sc
   await waitCount(page, ".m-gm-row", 8);
   assert(await page.locator(".m-gm-team").count() === 2, "a matchup shows two teams");
   // A game is shared: it opens inside the app you are in (Season), with its team's pages and the way into Dynasty under the bar.
-  assert(/SEASON/i.test(await page.locator(".m-navbtn--app").innerText()) && /season\.html$/.test(new URL(page.url()).pathname), "a game left Season");
+  assert(/SEASON/i.test(await page.locator(".m-appbtn.is-here").innerText()) && /season\.html$/.test(new URL(page.url()).pathname), "a game left Season");
   assert(/SCHEDULE/i.test(await page.locator(".m-subbtn.is-here").innerText()), "a game does not mark its team's Schedule");
   assert(await page.locator('.m-subbtn[data-app="dynasty"]').count() === 1, "a game in Season has no way into Dynasty");
   assert(await page.locator('.m-linkrow [data-app="whatif"]').count() === 1, "a played game has no way into What If");
@@ -640,7 +645,8 @@ check("menu: a team's schedule shows where each opponent is ranked now", async c
 check("menu: each app's bar lists its own pages, a shared screen keeps the bar it was opened from, and the page you are on is marked", async ctx => {
   const page = await openMenu(ctx, "#/home");
   await waitCount(page, ".m-nav .m-navbtn", 8);
-  const here = async () => ({ app: (await page.locator(".m-navbtn--app").innerText()).replace(/\s*▾\s*$/, ""),
+  const here = async () => ({ app: await page.evaluate(() => document.getElementById("menu-root").dataset.app),
+    place: await page.evaluate(() => document.getElementById("menu-root").dataset.place),
     file: new URL(page.url()).pathname.split("/").pop(),
     top: (await page.locator(".m-navbtn.is-here").allInnerTexts()).join(","),
     pages: (await page.locator(".m-subnav:not([hidden]) .m-subbtn").allInnerTexts()).join("|"),
@@ -648,28 +654,30 @@ check("menu: each app's bar lists its own pages, a shared screen keeps the bar i
   const go = async (hash, ready) => { await page.evaluate(h => { location.hash = h; }, hash); await waitCount(page, ready, 1); await page.waitForTimeout(150); };
   const TEAM = "OVERVIEW|ROSTER|DEPTH CHART|RATINGS|SCHEDULE|RECRUITING|TRANSFERS|HISTORY";
   const cases = [
-    // [route, ready selector, app, file, marked on the top bar, second bar, marked on the second bar]
-    ["#/home", ".m-hp", "SEASON", "season.html", "THIS WEEK", "", ""],
-    ["#/standings", ".m-row--stand", "SEASON", "season.html", "STANDINGS", "", ""],
-    ["#/scatter", ".m-scatter", "SEASON", "season.html", "PLAYERS", "LEADERS|TALENT VS PRODUCTION", "TALENT VS PRODUCTION"],
-    ["#/team/70/depth", ".m-drow", "SEASON", "season.html", "", `${TEAM}|OPEN IN DYNASTY ↗`, "DEPTH CHART"],
-    ["#/recruiting/prospects", ".m-row--prospect", "RECRUITING & PORTAL", "recruiting.html", "PROSPECTS", "", ""],
-    ["#/portal", ".m-row--portal", "RECRUITING & PORTAL", "recruiting.html", "TRANSFER PORTAL", "", ""],
-    ["#/methods", ".m-readlist", "RECRUITING & PORTAL", "recruiting.html", "", "HOW IT WORKS|METHODS|RESEARCH|BUILD LOG", "METHODS"],
-    ["#/team-select", ".m-tile", "DYNASTY", "dynasty.html", "ALL TEAMS", "", ""],
-    ["#/team/68/roster", ".m-row", "DYNASTY", "dynasty.html", "NEVADA", TEAM, "ROSTER"],
-    ["#/team/68/ratings", ".m-bar", "DYNASTY", "dynasty.html", "NEVADA", TEAM, "RATINGS"],
+    // [route, ready selector, app, place marked in the app bar, file, marked on the page row, second bar, marked on the second bar]
+    ["#/home", ".m-hp", "season", "season", "season.html", "THIS WEEK", "", ""],
+    ["#/standings", ".m-row--stand", "season", "season", "season.html", "STANDINGS", "", ""],
+    ["#/scatter", ".m-scatter", "season", "season", "season.html", "PLAYERS", "LEADERS|TALENT VS PRODUCTION", "TALENT VS PRODUCTION"],
+    ["#/team/70/depth", ".m-drow", "season", "season", "season.html", "", `${TEAM}|OPEN IN DYNASTY ↗`, "DEPTH CHART"],
+    ["#/recruiting/prospects", ".m-row--prospect", "recruiting", "recruiting", "recruiting.html", "PROSPECTS", "", ""],
+    ["#/portal", ".m-row--portal", "recruiting", "recruiting", "recruiting.html", "TRANSFER PORTAL", "", ""],
+    // A reader page stays in the app it was opened from, and the app bar marks Library.
+    ["#/methods", ".m-readlist", "recruiting", "library", "recruiting.html", "", "HOW IT WORKS|METHODS|RESEARCH|BUILD LOG", "METHODS"],
+    ["#/team-select", ".m-tile", "dynasty", "dynasty", "dynasty.html", "ALL TEAMS", "", ""],
+    // v4.39: Dynasty on a team is one row: All Teams, the team's pages, then My Team.
+    ["#/team/68/roster", ".m-row", "dynasty", "dynasty", "dynasty.html", "ROSTER", "", ""],
+    ["#/team/68/ratings", ".m-bar", "dynasty", "dynasty", "dynasty.html", "RATINGS", "", ""],
   ];
-  for (const [hash, ready, app, file, top, pages, cur] of cases) {
+  for (const [hash, ready, app, place, file, top, pages, cur] of cases) {
     await go(hash, ready);
     const h = await here();
-    assert(h.app.toUpperCase() === app && h.file === file && h.top.toUpperCase() === top && h.pages.toUpperCase() === pages && h.page.toUpperCase() === cur,
-      `${hash}: ${JSON.stringify(h)}; wanted ${app} ${file} / ${top} / ${pages} / ${cur}`);
+    assert(h.app === app && h.place === place && h.file === file && h.top.toUpperCase() === top && h.pages.toUpperCase() === pages && h.page.toUpperCase() === cur,
+      `${hash}: ${JSON.stringify(h)}; wanted ${app} ${place} ${file} / ${top} / ${pages} / ${cur}`);
   }
-  // Dynasty names the team in view, and My Team when that is another team.
-  await go("#/team/70", ".m-item");
+  // Dynasty's row on a team: All Teams first, the team's pages, and My Team when that is another team.
+  await go("#/team/70", "[data-follow]");
   const top = (await page.locator(".m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
-  assert(top.includes("MY TEAM") && top[1] === "ALL TEAMS", `Dynasty's bar on another team: ${top}`);
+  assert(top[0] === "ALL TEAMS" && top.slice(1, 9).join("|") === TEAM && top[9] === "MY TEAM", `Dynasty's row on another team: ${top}`);
   return page;
 });
 
@@ -677,7 +685,7 @@ check("menu: the app switcher opens any app at its own address without reloading
   const page = await openMenu(ctx, "#/rankings");
   await waitCount(page, ".m-row--rank", 5);
   await page.evaluate(() => { window.__sameDocument = true; });
-  await page.locator(".m-navbtn--app").click();
+  await page.locator("#m-more").click();
   await page.waitForSelector(".m-overlay", { timeout: 5000 });
   const heads = (await page.locator(".m-overlay .m-ovl-h").allInnerTexts()).map(t => t.toUpperCase()).join("|");
   assert(/DYNASTY/.test(heads) && /SEASON/.test(heads) && /WHAT IF/.test(heads) && /RECRUITING & PORTAL/.test(heads) && /RESEARCH & METHODS/.test(heads), `the switcher's columns: ${heads}`);
@@ -688,7 +696,10 @@ check("menu: the app switcher opens any app at its own address without reloading
   await page.evaluate(() => history.back());
   await page.waitForFunction(() => location.pathname.endsWith("season.html") && location.hash === "#/rankings", null, { timeout: 10000 });
   await waitCount(page, ".m-row--rank", 5);
-  assert(/SEASON/i.test(await page.locator(".m-navbtn--app").innerText()), "Back did not bring Season's bar back");
+  assert(/SEASON/i.test(await page.locator(".m-appbtn.is-here").innerText()), "Back did not bring Season's bar back");
+  await page.locator('.m-appbtn[data-app="recruiting"]').click();
+  await page.waitForFunction(() => location.pathname.endsWith("recruiting.html"), null, { timeout: 10000 });
+  assert(await page.evaluate(() => window.__sameDocument === true), "the app bar reloaded the page");
   for (const [file, hash, ready] of [["dynasty.html", "#/team/68/schedule", "button.m-row--sched"], ["season.html", "#/standings", ".m-row--stand"], ["recruiting.html", "#/portal", ".m-row--portal"]]) {
     const p = await openMenu(ctx, "");
     await p.goto(BASE + file + hash, { waitUntil: "domcontentloaded" });
@@ -704,30 +715,29 @@ check("menu: on a touch phone every navigation control is at least 44px, nothing
     await tctx.addInitScript(id => { try { localStorage.setItem("cfb-menu-team", id); } catch (e) {} }, MENU_TEAM_ID);
     const page = await tctx.newPage();
     await page.goto(BASE + "menu.html#/team/52/history", { waitUntil: "domcontentloaded" });
-    await waitCount(page, ".m-subbtn", 7);
-    const small = await page.evaluate(() => [...document.querySelectorAll(".m-navbtn, .m-subbtn, .m-step, .m-tab")]
+    await waitCount(page, ".m-nav .m-navbtn", 9);
+    const small = await page.evaluate(() => [...document.querySelectorAll(".m-navbtn, .m-subbtn, .m-step, .m-tab, .m-appbtn, .m-iconbtn")]
       .map(e => ({ t: e.textContent.trim(), h: e.getBoundingClientRect().height })).filter(x => x.h < 43.5));
     assert(!small.length, `controls under 44px: ${small.map(x => `${x.t} ${x.h.toFixed(0)}`).join(", ")}`);
     assert(await noHorizontalScroll(page), "the page scrolls sideways on a phone");
-    const view = await page.evaluate(() => { const s = document.querySelector(".m-subnav"), b = s.querySelector(".is-here").getBoundingClientRect(), r = s.getBoundingClientRect();
+    const view = await page.evaluate(() => { const s = document.querySelector(".m-nav"), b = s.querySelector(".is-here").getBoundingClientRect(), r = s.getBoundingClientRect();
       return b.left >= r.left - 1 && b.right <= r.right + 1; });
-    assert(view, "the current page (History, the seventh) is scrolled out of view in the page bar");
-    const rows = await page.evaluate(() => document.querySelector(".m-ticker") ? getComputedStyle(document.querySelector(".m-ticker")).display : "none");
-    assert(rows === "none", "the ticker still takes room on a phone");
+    assert(view, "the current page (History, the ninth) is scrolled out of view in the page row");
+    // v4.39: on a phone the five places are a bar along the bottom, inside the screen.
+    const bar = await page.evaluate(() => { const b = document.querySelector(".m-appsnav").getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: innerHeight }; });
+    assert(bar.bottom <= bar.h + 1 && bar.top >= bar.h - 70, `the app bar is not along the bottom on a phone: ${JSON.stringify(bar)}`);
   } finally { await tctx.close(); }
   return null;
 });
 
-check("menu: stepping to an earlier season from a live rankings address does not break Rankings, and the ticker follows the season", async ctx => {
+check("menu: stepping to an earlier season from a live rankings address does not break Rankings", async ctx => {
   const page = await openMenu(ctx, "#/rankings/live/top/blend/w7");
   await waitCount(page, "button.m-row--rank", 5);
-  const now = (await page.locator(".m-ticker-track").first().innerText()).slice(0, 60);
   await page.evaluate(() => { menuRouter.stepSeason(1); });
   await page.waitForFunction(() => /2025/.test(document.querySelector("#m-season-label")?.textContent || ""), null, { timeout: 15000 });
   await waitCount(page, "button.m-row--rank", 20);
   assert(!(await page.locator(".m-error-text").count()), "Rankings failed on a finished season reached from a live address");
   assert(!/by week|to date/i.test(await page.locator(".m-tab.is-active").innerText()), `the active list is ${await page.locator(".m-tab.is-active").innerText()}`);
-  await page.waitForFunction(prev => (document.querySelector(".m-ticker-track")?.textContent || "").slice(0, 60) !== prev, now, { timeout: 15000 });
   // and a season with no weekly file, from the same stale address
   await openMenu(ctx, "#/rankings/live/top/blend/w7");
   const old = await ctx.newPage();
@@ -774,11 +784,10 @@ check("menu: a player rated on two games says so on his card", async ctx => {
   return null;
 });
 
-check("menu: every screen's prompt bar always offers Back, Year and Menu", async ctx => {
+check("menu: every screen's frame offers the season stepper, All pages and light/dark", async ctx => {
   const page = await openMenu(ctx, "#/roster");
   await waitCount(page, ".m-row", 5);
-  const bar = (await page.locator(".m-prompts").innerText()).toUpperCase();
-  for (const w of ["BACK", "YEAR", "MENU"]) assert(bar.includes(w), `prompt bar lacks ${w}: ${bar}`);
+  for (const sel of ["#m-season:not([hidden]) .m-step", "#m-more", "#m-mode"]) assert(await page.locator(sel).count() >= 1, `the frame lacks ${sel}`);
   return page;
 });
 
@@ -1507,7 +1516,7 @@ check("menu: whatif.html opens on What If with the tour, and a new visitor can f
   await page.locator('[data-tour="next"]').click();
   assert(/whatif\.html#\/whatif\/start/.test(page.url()), `the address is not the What If door's: ${page.url()}`);
   const nav = (await page.locator("#m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
-  assert(nav.join("|") === "WHAT IF ▾|WHAT IF|REAL RANKINGS ↗", `What If's bar: ${nav}`);
+  assert(nav.join("|") === "WHAT IF|REAL RANKINGS ↗", `What If's bar: ${nav}`);
   assert(await page.locator("#m-wi-ideas .m-wi-card").count() === 6, "not six ready-made scenarios");
   const promised = (await page.locator("#m-wi-ideas .m-wi-card strong").first().innerText()).trim();
   await page.locator("#m-wi-ideas .m-wi-card").first().click();
@@ -1547,7 +1556,7 @@ check("menu: whatif.html opens on What If with the tour, and a new visitor can f
     assert(await noHorizontalScroll(phone), `What If ${view} scrolls sideways on a phone`);
   }
   await page.locator('#m-nav [data-to="#/rankings"]').click();
-  await page.waitForFunction(() => location.pathname.endsWith("season.html") && location.hash.startsWith("#/rankings") && /SEASON/i.test(document.querySelector(".m-navbtn--app")?.innerText || ""), null, { timeout: 20000 });
+  await page.waitForFunction(() => location.pathname.endsWith("season.html") && location.hash.startsWith("#/rankings") && /SEASON/i.test(document.querySelector(".m-appbtn.is-here")?.innerText || ""), null, { timeout: 20000 });
   return page;
 });
 
@@ -1720,7 +1729,7 @@ check("menu: a team's Ratings page breaks the rating down, rates the offensive l
   assert(await page.locator(".m-bars-wide .m-bar").count() === 5, "the breakdown is not five bars");
   assert(await page.locator(".m-stage .ovr-badge").count() >= 1, "no offensive line rating");
   assert(await page.locator(".m-stat").count() >= 12, "fewer than twelve team stats");
-  assert((await page.locator(".m-subbtn").allInnerTexts()).some(t => /ratings/i.test(t)), "Ratings is not in the page bar");
+  assert((await page.locator(".m-nav .m-navbtn, .m-subbtn").allInnerTexts()).some(t => /ratings/i.test(t)), "Ratings is not in the page bar");
   assert(await page.locator('[data-to="#/methods/ol"]').count() >= 1, "no link to why linemen are not rated one by one");
   // a season in progress shows what the games say to date beside the projection, not the projection alone (v4.27.5)
   const live = await openMenuIn(ctx, "#/team/52/ratings", CURRENT);
@@ -1735,8 +1744,8 @@ check("menu: a team's Ratings page breaks the rating down, rates the offensive l
   assert(!/\bNaN\b|\bundefined\b|\bnull\b/.test(await text(live, ".m-stage")), "the to-date panels show NaN, undefined or null");
   await live.keyboard.press("Escape");
   const hub = await openMenuIn(ctx, "#/team/52", PLAYED);
-  await waitCount(hub, ".m-item", 7);
-  assert((await hub.locator(".m-item .m-item-label").allInnerTexts()).some(t => /ratings/i.test(t)), "Ratings is not on the team page");
+  await waitCount(hub, "[data-follow]", 1);
+  assert((await hub.locator(".m-nav .m-navbtn").allInnerTexts()).some(t => /ratings/i.test(t)), "Ratings is not in the team page's row");
   return page;
 });
 
@@ -1823,8 +1832,8 @@ check("menu: Home carries storylines computed from the data, each a link to the 
 
 check("menu: the quick menu offers the team's Ratings and Talent vs Production, and carries the version and the data credit", async ctx => {
   const page = await openMenu(ctx, "#/team/52");
-  await waitCount(page, ".m-item", 7);
-  await page.locator(".m-navbtn--app").click();
+  await waitCount(page, "[data-follow]", 1);
+  await page.locator("#m-more").click();
   await page.waitForSelector(".m-overlay", { timeout: 10000 });
   const labels = await page.locator(".m-overlay .m-item-label").allInnerTexts();
   assert(labels.some(l => /^Ratings$/i.test(l.trim())), "no Ratings in the quick menu");

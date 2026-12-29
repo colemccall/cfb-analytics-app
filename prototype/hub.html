@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CFB Analytics · Hub prototype</title>
+  <!-- PROTOTYPE (2026-12-29). Not linked from the site, not shipped. A proposal for the hub overhaul: no photo backdrops,
+       logos and team colours only, one landing page, a Start Here guide, and every link that crosses apps labelled with
+       the app it goes to. It reads the real data/ files through the site's own dataLoader.js and draws no new number. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="hub.css?v=10">
+  <script>try { if (localStorage.getItem("cfb-hub-mode") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}</script>
+</head>
+<body>
+<div id="hub"></div>
+<script src="../js/config.js"></script>
+<script>CONFIG.DATA_BASE = "../data/";</script>
+<script src="../js/dataLoader.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/leagueData.js"></script>
+<script src="hub.js?v=10"></script>
+<script src="hub-more.js?v=10"></script>
+</body>
+</html>

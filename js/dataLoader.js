@@ -243,6 +243,12 @@ async function fetchConferenceStrength(season = CONFIG.CURRENT_SEASON) {
   return _load(`conference_strength_${season}.json`);
 }
 
+// The offseason file for a cycle (script 28, v4.38): the transfer portal pool linked to the previous season's rosters, the high
+// school class, and per-team counts: { cycle, portal, return_rates, pool, class, teams }. null when the cycle has no file.
+async function fetchOffseason(cycle = CONFIG.CURRENT_SEASON + 1) {
+  return _load(`offseason_${cycle}.json`);
+}
+
 // One team's per-game box scores for a season being played (script 12): { season, players: { player_id: [[game_id, { stat: value }], ...] } }.
 // null for a season with no game logs (CONFIG.GAMELOG_SEASONS) or no team, without a request.
 async function fetchGameLog(teamId, season = CONFIG.CURRENT_SEASON) {
@@ -284,12 +290,6 @@ async function fetchPlayerCard(playerId) {
   const shard = await _load(playerCardFile(playerId));
   if (!shard) return dataFailed(playerCardFile(playerId)) ? null : [];
   return shard[String(playerId)] || [];
-}
-
-// The slideshow photos, { home: [photo], teams: { team id: [photo] } } with each photo's url, credit, licence and
-// page (script 20), or null when the file is absent. Fetched once; a failure is not fatal (no photos, team colours).
-async function fetchBackdrops() {
-  return _load("backdrops.json");
 }
 
 // One season's per-game team statistics, {team_id: {yards_pg, rush_yards_pg, ...}} from team_stats_{season}.json, or {}

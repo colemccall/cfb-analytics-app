@@ -1,0 +1,345 @@
+/* hub.css — the hub overhaul prototype. One token block per mode; every colour below the blocks is a token or team data.
+   Type: Barlow Condensed for names and numbers, Inter for reading. Nothing below 12px; 12px is uppercase labels only.
+   The @media blocks are at the END of the file. */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+:root, [data-theme="dark"] {
+  --bg: #0e1116;
+  --surface: #161a21;
+  --surface-2: #1d222b;
+  --surface-3: #252b36;
+  --line: #2a313c;
+  --line-strong: #3a4352;
+  --text: #e9edf2;
+  --muted: #a3adbb;
+  --faint: #8a94a3;
+  --voice: #e3b341;            /* editorial gold */
+  --accent: #e9edf2;           /* interaction accent: re-pointed per app below */
+  --shadow: 0 1px 0 rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.25);
+  --app-dynasty: #f0645a;
+  --app-season: #5b9cff;
+  --app-whatif: #b49cff;
+  --app-recruiting: #3fd19a;
+  --app-library: #e3b341;
+  --win: #3fd19a;
+  --loss: #f0645a;
+  --disc: #f2f4f7;             /* the logo disc: logos are drawn for a light ground, so a black logo still reads in dark mode */
+  --shade: rgba(0,0,0,.18);
+  --disc-ink: #11151b;
+}
+[data-theme="light"] {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f3f5f8;
+  --surface-3: #e9edf2;
+  --line: #dde2e8;
+  --line-strong: #c4ccd6;
+  --text: #11151b;
+  --muted: #4f5967;
+  --faint: #5f6977;
+  --voice: #8a6200;
+  --accent: #11151b;
+  --shadow: 0 1px 0 rgba(16,24,40,.04), 0 6px 18px rgba(16,24,40,.06);
+  --app-dynasty: #b42318;
+  --app-season: #1d4ed8;
+  --app-whatif: #6d28d9;
+  --app-recruiting: #047857;
+  --app-library: #8a6200;
+  --win: #047857;
+  --loss: #b42318;
+  --disc: #ffffff;
+  --shade: rgba(0,0,0,.12);
+  --disc-ink: #11151b;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+h1, h2, h3 { font-family: "Barlow Condensed", Inter, sans-serif; font-weight: 700; margin: 0; letter-spacing: .01em; line-height: 1.1; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.muted { color: var(--muted); }
+.num { font-family: "Barlow Condensed", Inter, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* Each app re-points --accent; a screen or a card inside an app scope inherits it. */
+.app-dynasty   { --accent: var(--app-dynasty); }
+.app-season    { --accent: var(--app-season); }
+.app-whatif    { --accent: var(--app-whatif); }
+.app-recruiting{ --accent: var(--app-recruiting); }
+.app-library   { --accent: var(--app-library); }
+
+/* ── Top bar ────────────────────────────────────────────────────────────── */
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1240px; margin: 0 auto; padding: 0 20px; height: 60px; display: flex; align-items: center; gap: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: "Barlow Condensed"; font-weight: 800; font-size: 22px; letter-spacing: .02em; white-space: nowrap; }
+.brand-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--text); color: var(--bg); font-size: 14px; letter-spacing: 0; }
+.apps-nav { display: flex; gap: 2px; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.apps-nav a { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 100%; color: var(--muted); font-weight: 600; font-size: 14px; border-bottom: 2px solid transparent; white-space: nowrap; }
+.apps-nav a:hover { color: var(--text); }
+.apps-nav a.is-on { color: var(--text); border-bottom-color: var(--accent); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.season-pill { font-size: 13px; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+.season-pill b { color: var(--text); }
+.icon-btn { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.icon-btn:hover { color: var(--text); border-color: var(--line-strong); }
+.icon-btn--strong { color: var(--text); background: var(--surface-2); }
+
+/* The wayfinding row: where you are, and which app owns it. */
+.crumbs { max-width: 1240px; margin: 0 auto; padding: 14px 20px 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--faint); flex-wrap: wrap; }
+.crumbs a:hover { color: var(--text); }
+.crumbs .sep { opacity: .6; }
+.crumbs .here { color: var(--text); font-weight: 600; }
+
+main { max-width: 1240px; margin: 0 auto; padding: 18px 20px 80px; }
+
+/* ── Building blocks ────────────────────────────────────────────────────── */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 18px 10px; }
+.panel-h h2 { font-size: 22px; }
+.panel-b { padding: 0 18px 18px; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr); gap: 16px; align-items: start; }
+.stack > * + * { margin-top: 16px; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; font-weight: 600; font-size: 14px; border: 1px solid var(--line-strong); background: var(--surface-2); }
+.btn:hover { border-color: var(--accent); }
+.btn--primary { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
+
+/* The cross-app link: always names the app it goes to, in that app's colour. This is the connective tissue. */
+.go { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.go:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); }
+.go-app { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); display: flex; align-items: center; gap: 6px; }
+.go-t { font-weight: 600; }
+.go-s { font-size: 13px; color: var(--muted); }
+.go-arrow { margin-left: auto; color: var(--faint); font-weight: 700; }
+.go-list { display: grid; gap: 8px; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); background: var(--surface); }
+.chip.is-on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.chip:hover { color: var(--text); }
+
+/* Team marks: the logo on a neutral disc, so a dark logo still reads on dark mode. Monogram fallback comes from ui.js. */
+.mark { width: 32px; height: 32px; border-radius: 50%; background: var(--disc); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; flex: none; overflow: hidden; }
+.mark img, .mark .team-mark { width: 78%; height: 78%; object-fit: contain; }
+.mark .team-mark { width: 100%; height: 100%; display: grid; place-items: center; font: 700 12px/1 "Barlow Condensed"; letter-spacing: .02em; border-radius: 50%; color: var(--disc-ink); }
+.mark--lg { width: 76px; height: 76px; background: var(--disc); }
+.mark--md { width: 44px; height: 44px; }
+
+.badge { display: inline-grid; place-items: center; min-width: 38px; height: 26px; padding: 0 6px; border-radius: 6px; font: 700 16px/1 "Barlow Condensed"; }
+.badge.is-live { box-shadow: inset 0 0 0 1px var(--shade); }
+
+/* ── Landing ────────────────────────────────────────────────────────────── */
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: center; padding: 26px 0 30px; }
+.hero h1 { font-size: 56px; line-height: .98; font-weight: 800; }
+.hero h1 em { font-style: normal; color: var(--voice); }
+.hero p { font-size: 17px; color: var(--muted); max-width: 560px; margin: 14px 0 22px; }
+.hero-cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.now { padding: 16px 18px; }
+.now-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.now-row:first-of-type { border-top: 0; }
+.now-row .rk { width: 26px; text-align: right; font: 700 18px/1 "Barlow Condensed"; color: var(--faint); }
+.now-row .nm { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-row .rc { font-size: 13px; color: var(--muted); }
+.now-row:hover .nm { text-decoration: underline; text-underline-offset: 3px; }
+
+.section-h { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; margin: 34px 0 12px; }
+.section-h h2 { font-size: 28px; }
+
+.appcard { display: flex; flex-direction: column; padding: 18px; border-top: 3px solid var(--accent); min-height: 100%; }
+.appcard h3 { font-size: 26px; display: flex; align-items: center; gap: 10px; }
+.appcard .q { font-size: 15px; font-weight: 600; margin: 6px 0 4px; }
+.appcard .live { font-size: 13px; color: var(--muted); min-height: 20px; }
+.appcard ul { list-style: none; margin: 14px 0; padding: 0; border-top: 1px solid var(--line); }
+.appcard li a { display: flex; justify-content: space-between; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.appcard li a:hover { color: var(--accent); }
+.appcard li a span { color: var(--faint); }
+.appcard .open { margin-top: auto; }
+.appcard .links-to { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; color: var(--faint); align-items: center; }
+
+/* The map of how the apps hand off to each other. */
+.flow { padding: 22px; }
+.flow-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; position: relative; }
+.flow-node { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); }
+.flow-node b { display: block; font-family: "Barlow Condensed"; font-size: 20px; }
+.flow-node small { font-size: 13px; color: var(--muted); }
+.flow-edges { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; }
+.edge { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.edge .from, .edge .to { font-weight: 700; color: var(--accent); white-space: nowrap; }
+.edge .via { color: var(--muted); }
+
+.library { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lib { padding: 16px; }
+.lib b { display: block; font-family: "Barlow Condensed"; font-size: 20px; margin-bottom: 4px; }
+.lib span { font-size: 14px; color: var(--muted); }
+.lib:hover { border-color: var(--accent); }
+
+/* ── Start Here ─────────────────────────────────────────────────────────── */
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.step { padding: 18px; position: relative; }
+.step::before { counter-increment: s; content: counter(s); position: absolute; top: 14px; right: 16px; font: 800 40px/1 "Barlow Condensed"; color: var(--surface-3); }
+.step h3 { font-size: 22px; margin: 4px 0 8px; padding-right: 30px; }
+.step p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.ramp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.ramp-cell { border-radius: 8px; padding: 10px; text-align: center; }
+.ramp-cell b { display: block; font: 800 22px/1 "Barlow Condensed"; }
+.ramp-cell small { font-size: 13px; font-weight: 600; }
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: center; font-size: 14px; }
+
+/* ── Lists: rankings, classes, team picker ──────────────────────────────── */
+.list { border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 44px 4px 36px minmax(0, 1fr) 70px 54px 70px; align-items: center; gap: 12px; padding: 9px 18px; border-bottom: 1px solid var(--line); width: 100%; text-align: left; }
+.row:hover { background: var(--surface-2); }
+.row.is-sel { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.row .rk { font: 700 20px/1 "Barlow Condensed"; text-align: right; color: var(--muted); }
+.row .stripe { width: 4px; height: 28px; border-radius: 2px; background: var(--line-strong); }
+.row .nm { min-width: 0; }
+.row .nm b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .nm small { display: block; font-size: 13px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .r { text-align: right; font-size: 14px; }
+.row .rec small { display: block; font-size: 12px; color: var(--faint); }
+.rowhead { display: grid; grid-template-columns: 44px 4px 36px minmax(0, 1fr) 70px 54px 70px; gap: 12px; padding: 8px 18px; }
+.rowhead span:nth-child(n+5) { text-align: right; }
+
+.filters { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 18px 14px; }
+
+.side { position: sticky; top: 76px; }
+.side-team { display: flex; gap: 14px; align-items: center; padding: 18px; border-bottom: 1px solid var(--line); }
+.side-team h2 { font-size: 28px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.fact { padding: 12px 18px; }
+.fact + .fact { border-left: 1px solid var(--line); }
+.fact b { display: block; font: 700 24px/1.1 "Barlow Condensed"; }
+
+.picker-conf { margin-bottom: 18px; }
+.picker-conf h3 { font-size: 18px; margin: 0 0 8px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.tile { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid var(--team, var(--line-strong)); border-radius: 10px; background: var(--surface); }
+.tile:hover { background: var(--surface-2); border-color: var(--line-strong); border-left-color: var(--team, var(--line-strong)); }
+.tile b { font-weight: 600; font-size: 14px; }
+.tile small { display: block; font-size: 13px; color: var(--faint); }
+.search { width: 100%; max-width: 360px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; }
+
+/* ── Team page ──────────────────────────────────────────────────────────── */
+.team-head { position: relative; overflow: hidden; border-radius: 16px; padding: 26px; display: flex; gap: 22px; align-items: center; background: var(--team, var(--surface-3)); color: var(--team-ink, var(--text)); }
+.team-head::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, var(--shade)); pointer-events: none; }
+.team-head h1 { font-size: 52px; font-weight: 800; line-height: .95; }
+.team-head .sub { font-size: 15px; font-weight: 600; opacity: .9; margin-top: 6px; }
+.team-head .hstats { margin-left: auto; display: flex; gap: 26px; position: relative; z-index: 1; }
+.team-head .hstats div { text-align: right; }
+.team-head .hstats b { display: block; font: 800 36px/1 "Barlow Condensed"; }
+.team-head .hstats small { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.follow { position: relative; z-index: 1; }
+.team-head .btn { background: color-mix(in srgb, currentColor 12%, transparent); border-color: color-mix(in srgb, currentColor 40%, transparent); color: inherit; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 16px 0; overflow-x: auto; scrollbar-width: none; }
+.tabs a { padding: 10px 14px; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs a.is-on { color: var(--text); border-bottom-color: var(--accent); }
+.tabs a.is-stub { opacity: .55; }
+
+.bar { display: grid; grid-template-columns: 90px minmax(0, 1fr) 70px; gap: 12px; align-items: center; padding: 8px 0; }
+.bar-track { height: 10px; border-radius: 5px; background: var(--surface-3); position: relative; }
+.bar-track i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
+.bar-track em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); opacity: .7; }
+.bar .v { text-align: right; }
+.bar .v small { display: block; font-size: 12px; color: var(--faint); font-family: Inter; font-weight: 500; }
+
+.game { display: grid; grid-template-columns: 48px 32px minmax(0, 1fr) 84px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.game:last-child { border-bottom: 0; }
+.game .wk { color: var(--faint); font-size: 13px; }
+.game .res { text-align: right; font-weight: 700; }
+.game .W { color: var(--win); }
+.game .L { color: var(--loss); }
+
+.note { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 14px 16px; color: var(--muted); font-size: 14px; }
+.note b { color: var(--text); }
+.empty { padding: 30px 18px; color: var(--muted); }
+
+/* ── App page tabs: the only second level ───────────────────────────────── */
+.pagetabs { display: flex; gap: 4px; margin: 4px 0 14px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.pagetabs a { padding: 9px 14px; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.pagetabs a:hover { color: var(--text); }
+.pagetabs a.is-on { color: var(--text); border-bottom-color: var(--accent); }
+.season-pill a:hover b { color: var(--accent); }
+.fact small { display: block; font-size: 13px; margin-top: 2px; }
+
+/* ── More screens ───────────────────────────────────────────────────────── */
+.team-head--slim { padding: 16px 20px; gap: 16px; border-radius: 14px; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.prow:last-child { border-bottom: 0; }
+.prow .nm { flex: 1; min-width: 0; }
+.prow .nm b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .nm small { display: block; font-size: 13px; color: var(--faint); }
+a.prow:hover .nm b { color: var(--accent); }
+.tag-out { color: var(--app-recruiting); font-weight: 600; }
+.roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+.hrow { display: grid; grid-template-columns: 56px 54px minmax(0, 160px) minmax(0, 1fr) 56px; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.hrow .hconf { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.gcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.gc-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.gc-wi { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); display: flex; align-items: center; gap: 6px; }
+.gc-side { display: grid; grid-template-columns: 32px minmax(0, 1fr) 34px; gap: 10px; align-items: center; padding: 4px 0; color: var(--muted); }
+.gc-side.is-win { color: var(--text); }
+.gc-side.is-win .gc-nm { font-weight: 700; }
+.gc-side b { text-align: right; font-size: 20px; }
+.gc-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-nm small { color: var(--faint); font-weight: 600; font-size: 13px; }
+.gc-venue { font-size: 13px; color: var(--faint); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.row--stand, .rowhead--stand { grid-template-columns: 44px 4px 36px minmax(0, 1fr) 60px 70px 50px; }
+.row--conf, .rowhead--conf { grid-template-columns: 34px minmax(0, 1fr) 70px 120px 56px 56px; }
+.row--player, .rowhead--player { grid-template-columns: 44px 4px 36px minmax(0, 1fr) 50px 54px 60px; }
+.row--pool, .rowhead--pool { grid-template-columns: 4px 36px minmax(0, 1fr) 48px 64px 54px 64px; }
+.row--pool .to { display: inline-flex; align-items: center; gap: 4px; }
+.row--pool .to .mark { width: 26px; height: 26px; }
+
+/* ── Media (keep last) ──────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .g4, .library, .steps, .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .season-pill { display: none; }
+}
+@media (max-width: 860px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split--aside-first > aside { order: -1; }
+  .side { position: static; }
+}
+@media (max-width: 760px) {
+  .top-in { gap: 12px; padding: 0 12px; }
+  .brand span:last-child { display: none; }
+  /* On a phone the apps move to a bottom bar, all five in reach of a thumb. A backdrop-filter would make the header the
+     containing block of a fixed child, so the phone header is opaque instead. */
+  .top { backdrop-filter: none; background: var(--bg); }
+  .apps-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: var(--surface); border-top: 1px solid var(--line); justify-content: space-around; z-index: 30; }
+  .apps-nav a { flex-direction: column; justify-content: center; gap: 4px; padding: 0 4px; font-size: 13px; border-bottom: 0; border-top: 2px solid transparent; }
+  .apps-nav a.is-on { border-top-color: var(--accent); }
+  main { padding-bottom: 100px; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero h1 { font-size: 40px; }
+  .g2, .g3, .g4, .library, .steps, .flow-grid, .flow-edges { grid-template-columns: minmax(0, 1fr); }
+  .row, .rowhead { grid-template-columns: 30px 4px 32px minmax(0, 1fr) 46px 54px; gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .row > :nth-child(5), .rowhead > :nth-child(5) { display: none; }
+  .team-head { flex-wrap: wrap; padding: 18px; }
+  .team-head h1 { font-size: 38px; }
+  .team-head .hstats { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+  .team-head .follow { width: 100%; justify-content: center; }
+  .ramp { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .row--pool, .rowhead--pool { grid-template-columns: 4px 32px minmax(0, 1fr) 40px 54px; }
+  .row--pool > :nth-child(5), .rowhead--pool > :nth-child(5), .row--pool > :nth-child(7), .rowhead--pool > :nth-child(7) { display: none; }
+  .row--stand, .rowhead--stand { grid-template-columns: 26px 4px 32px minmax(0, 1fr) 46px 50px; }
+  .row--stand > :nth-child(7), .rowhead--stand > :nth-child(7) { display: none; }
+  .row--conf, .rowhead--conf { grid-template-columns: 26px minmax(0, 1fr) 60px 50px; }
+  .row--conf > :nth-child(4), .rowhead--conf > :nth-child(4), .row--conf > :nth-child(5), .rowhead--conf > :nth-child(5) { display: none; }
+  .row--player, .rowhead--player { grid-template-columns: 26px 4px 32px minmax(0, 1fr) 40px 50px; }
+  .row--player > :nth-child(7), .rowhead--player > :nth-child(7) { display: none; }
+  .hrow { grid-template-columns: 46px 46px minmax(0, 1fr) 44px; }
+  .hrow .hconf { display: none; }
+  .facts.panel { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .season-pill { display: none; }
+}

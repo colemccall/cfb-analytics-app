@@ -1,53 +1,52 @@
-// menuChrome.js — the frame every menu screen sits in: header, tab strip, the
-// button-prompt bar along the bottom, and the toast.
+// menuChrome.js — the frame every menu screen sits in (v4.39): one app bar across the top, the screen's header with its page row,
+// the tab strip, and the toast.
 //
-// The header carries the screen title, a breadcrumb, the team banner in the team's
-// colours and the season stepper. The prompt bar tells the player what each button
-// does RIGHT NOW on this screen, in the labels of the device they are using
-// (keyboard keys, controller buttons), and every prompt is also a clickable button,
-// so a mouse user can go back, switch tabs or change season without a keyboard.
+// The app bar names the site and its five places (Dynasty, Season, What If, Recruiting, Library), marks the one you are in with
+// its colour, and carries light/dark and the all-pages menu. Under it, the header: the team's logo on a light disc with a stripe
+// of its colour, the breadcrumb, the title and the season stepper, then the pages of the app as one row. There is no bottom bar:
+// v4.39 removed the button-prompt bar, its badge and the Top 25 ticker (owner, 2026-12-29: gamepad and keyboard navigation are
+// not needed), so every action a screen offers is a button on the screen itself.
 //
-// Must never contain: data fetching or screen content. Screens hand it a header
-// description and a list of prompts; it only draws them.
+// Must never contain: data fetching or screen content. Screens hand it a header description; it only draws it.
 //
 // Load order: after menuInput.js and menuFocus.js, before menuRouter.js.
 
-// What each action is called on each device. The mouse shows the keyboard labels:
-// those are the ones a mouse user who wants a shortcut needs.
-const MENU_GLYPHS = {
-  keys: { select: "Enter", back: "Esc", tabs: "Q / E", page: "PgUp / PgDn", alt: "Space", season: "Y", home: "H", mode: "M", move: "↑ ↓ ← →" },
-  pad:  { select: "A",     back: "B",   tabs: "LB / RB", page: "LT / RT",   alt: "X",     season: "Y", home: "Start", mode: "Select", move: "D-pad" },
-};
-
 const menuChrome = { el: {}, prompts: [], toastTimer: null };
 
-// Builds the frame inside `root` once: header, stage, prompt bar and toast. Returns
-// the stage element, which the router fills with each screen.
+// The five places in the app bar, in order: [id, label]. "library" is the reader pages (How It Works, Methods, Research, Build
+// Log), which open in whichever app you are in, and from the bar in the front door.
+const MENU_BAR_APPS = [["dynasty", "Dynasty"], ["season", "Season"], ["whatif", "What If"], ["recruiting", "Recruiting"], ["library", "Library"]];
+
+// Builds the frame inside `root` once: app bar, header, page bars, stage and toast. Returns the stage element, which the router
+// fills with each screen.
 menuChrome.build = function (root) {
   root.innerHTML = `
-    <header class="m-header">
+    <header class="m-appbar">
+      <button class="m-brand" type="button" data-nav data-nav-group="apps" data-app="front" data-to="#/apps" aria-label="CFB Analytics: all apps"><span class="m-brand-mark" aria-hidden="true">CFB</span><span class="m-brand-name">CFB Analytics</span></button>
+      <nav class="m-appsnav" id="m-appsnav" aria-label="Apps"></nav>
+      <div class="m-appbar-end">
+        <button class="m-iconbtn" id="m-mode" type="button" data-nav data-nav-group="apps"></button>
+        <button class="m-iconbtn" id="m-more" type="button" data-nav data-nav-group="apps" data-nav-more aria-haspopup="dialog">All pages</button>
+      </div>
+    </header>
+    <div class="m-header">
       <div class="m-banner" id="m-banner" aria-hidden="true"></div>
       <div class="m-titles">
         <div class="m-crumb" id="m-crumb"></div>
         <h1 class="m-title" id="m-title">Home</h1>
       </div>
-      <nav class="m-nav" id="m-nav" aria-label="Sections"></nav>
       <div class="m-season" id="m-season">
         <button class="m-step" type="button" data-nav data-nav-group="season" data-step="1" aria-label="Previous season">◀</button>
         <span class="m-season-label" id="m-season-label"></span>
         <button class="m-step" type="button" data-nav data-nav-group="season" data-step="-1" aria-label="Next season">▶</button>
       </div>
-    </header>
+      <nav class="m-nav" id="m-nav" aria-label="Pages"></nav>
+    </div>
     <nav class="m-subnav" id="m-subnav" aria-label="Pages in this section" hidden></nav>
     <nav class="m-tabs" id="m-tabs" aria-label="Screen tabs" hidden></nav>
     <main class="m-stage" id="m-stage" tabindex="-1"></main>
-    <footer class="m-bottom">
-      <div class="m-prompts" id="m-prompts" aria-label="Controls"></div>
-      <div class="m-ticker" aria-label="Top 25 teams"><span class="m-ticker-tag">TOP 25</span>
-        <div class="m-ticker-run"><div class="m-ticker-track" id="m-ticker-track"></div></div><span class="m-ticker-end">CFB</span></div>
-    </footer>
     <div class="m-toast" id="m-toast" role="status" aria-live="polite"></div>`;
-  for (const id of ["banner", "crumb", "title", "season", "season-label", "nav", "subnav", "tabs", "stage", "prompts", "ticker-track", "toast"]) {
+  for (const id of ["banner", "crumb", "title", "season", "season-label", "appsnav", "nav", "subnav", "tabs", "stage", "mode", "more", "toast"]) {
     this.el[id] = root.querySelector(`#m-${id}`);
   }
   window.addEventListener("menu:device", () => this.renderPrompts());
@@ -57,23 +56,41 @@ menuChrome.build = function (root) {
   });
   this.el.season.querySelectorAll(".m-step").forEach(b =>
     b.addEventListener("click", () => menuRouter.stepSeason(parseInt(b.dataset.step))));
+  this.el.mode.addEventListener("click", () => menuInput.dispatch("mode"));
+  this.el.more.addEventListener("click", () => this.openMenu());
+  root.querySelector(".m-brand").addEventListener("click", e => menuRouter.follow(e.currentTarget));
   this.root = root;
   this.setMode(menuChrome.savedMode(), false);
   menuInput.on("mode", () => { this.setMode(this.mode === "light" ? "dark" : "light", true); return true; });
-  this.loadTicker();
   return this.el.stage;
 };
+
+// The section names crumbs were written with before the v4.35 apps split.
+const MENU_OLD_SECTIONS = new Set(["LEAGUE", "NEWS", "TEAM", "SEASON", "PLAYERS", "PLAYER", "ABOUT"]);
+// A screen's breadcrumb with its first step named for the app it is showing in (v4.38). Screens still declare crumbs written
+// for the old seven sections ("LEAGUE › PLAYOFF", "NEWS › SEASON", "TEAM › ROSTER"), which named sections that no longer exist
+// after the v4.35 apps split; the app is decided by menuAppFor, the same rule the bars use, so a shared screen says the app it
+// opened in, and a reader page says LIBRARY. Repeated steps collapse ("LEAGUE › WHAT IF" in What If is "WHAT IF").
+function menuCrumbForApp(crumb, route) {
+  const parts = String(crumb || "").split(" › ").filter(Boolean);
+  const library = route && MENU_LIBRARY_PAGES.some(p => p[2].includes(route.id));
+  const appId = library ? "library" : route && typeof menuAppFor === "function" ? menuAppFor(route) : null;
+  if (!parts.length || !appId || appId === "front" || !MENU_OLD_SECTIONS.has(parts[0])) return parts.join(" › ");
+  const label = (MENU_BAR_APPS.find(a => a[0] === appId) || [, MENU_APPS[appId].label])[1];      // v4.39: the app bar's name
+  const steps = [label.toUpperCase(), ...(parts[0] === "PLAYER" ? parts : parts.slice(1))];
+  return steps.filter((s, i) => s !== steps[i - 1]).join(" › ");
+}
 
 // Draws the header from a description: { title, crumb, team, season }. `team` is a
 // team row with a colour; its banner is the block in the top-left corner.
 menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
   this.drawNav(route, team);
   this.el.title.textContent = title;
-  this.el.crumb.textContent = crumb || "";
+  this.el.crumb.textContent = menuCrumbForApp(crumb, route);
   this.el.season.hidden = season == null;
   this.el["season-label"].textContent = season == null ? "" :
-    `${season}${CONFIG.LIVE_SEASONS.includes(season) ? " · IN PROGRESS" : isProjectedSeason(season) ? " · PROJECTED" : ""}`;
-  this.el.banner.style.setProperty("--m-team", team?.color || "");
+    `${season}${!CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? " · PROJECTED" : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
+  this.el.banner.style.setProperty("--m-team", team?.color || "");      // the team's colour is the stripe beside its logo disc
   this.el.banner.innerHTML = team ? teamMark(team, "m-banner-mark") : "";
   this.el.banner.classList.toggle("has-team", !!team);
 };
@@ -152,17 +169,24 @@ menuChrome.bars = function (app, route, team) {
   const teamScreen = MENU_TEAM_ROUTES.has(route.id) || (route.id === "player" && teamId);
   const teamRows = () => MENU_TEAM_PAGES.map(([label, sub, ids]) => ({ label, to: menuTeamPath(teamId, sub), here: ids.includes(route.id), app: null }));
   let top, sub = [];
+  const library = MENU_LIBRARY_PAGES.some(p => p[2].includes(route.id));
   if (app === "dynasty") {
-    top = [{ label: "All Teams", to: "#/team-select", here: route.id === "team-select", app: null }];
-    if (teamId) top.push({ label: team && team.id === teamId ? team.school : "This Team", to: menuTeamPath(teamId), here: !!teamScreen, app: null });
-    if (MENU.teamId && MENU.teamId !== teamId) top.push({ label: "My Team", to: menuTeamPath(MENU.teamId), here: false, app: null });
-    if (teamId && teamScreen) sub = teamRows();
+    // v4.39: one row. On a team's screen it is the team's pages, with All Teams before them and My Team after when that is another
+    // team (the team's name is the title and the breadcrumb). Elsewhere it is All Teams and My Team.
+    const all = { label: "All Teams", to: "#/team-select", here: route.id === "team-select", app: null };
+    const mine = MENU.teamId && MENU.teamId !== teamId ? [{ label: "My Team", to: menuTeamPath(MENU.teamId), here: false, app: null }] : [];
+    if (teamId && teamScreen) top = [all, ...teamRows(), ...mine];
+    else if (library) { top = menuPageRows(MENU_LIBRARY_PAGES, route); sub = []; }
+    else top = [all, ...(teamId ? [{ label: team && team.id === teamId ? team.school : "This Team", to: menuTeamPath(teamId), here: false, app: null }] : []), ...mine];
+  } else if (app === "front") {
+    // The front door's own pages are the apps, which the app bar already lists: its row is the library on a reader page, else none.
+    top = library ? menuPageRows(MENU_LIBRARY_PAGES, route) : [];
   } else {
     top = menuPageRows(A.pages, route);
     const on = (A.pages || []).find(p => A.subs && A.subs[p[1]] && p[2].includes(route.id));
     if (on) sub = menuPageRows(A.subs[on[1]], route);
     else if (teamScreen && teamId) sub = [...teamRows(), { label: "Open in Dynasty ↗", to: location.hash || menuTeamPath(teamId), here: false, app: "dynasty", handoff: true }];
-    else if (MENU_LIBRARY_PAGES.some(p => p[2].includes(route.id))) sub = menuPageRows(MENU_LIBRARY_PAGES, route);
+    else if (library) sub = menuPageRows(MENU_LIBRARY_PAGES, route);
   }
   return { top, sub };
 };
@@ -172,21 +196,29 @@ function menuNavButton(p, cls, group) {
   return `<button class="${cls}${p.here ? " is-here" : ""}${p.handoff ? ` ${cls}--handoff` : ""}" type="button" data-nav data-nav-group="${group}" data-to="${_esc(p.to)}"${p.app ? ` data-app="${p.app}"` : ""}${p.here ? ' aria-current="page"' : ""}>${_esc(p.label)}</button>`;
 }
 
-// Draws the app's bars. `route` is the parsed route; `team` the team on the screen. The first button names the app and opens the
-// app switcher (the quick menu). A second bar with fewer than two pages is not drawn.
+// Draws the app bar and the app's page bars. `route` is the parsed route; `team` the team on the screen. The app bar marks the app
+// you are in, or Library on a reader page, and the root carries it as data-place, which picks the colour of the marks. A second
+// bar with fewer than two pages is not drawn.
 menuChrome.drawNav = function (route, team) {
   route = route || { id: "apps", params: [] };
   const app = menuRouter.app || "front";
+  const place = MENU_LIBRARY_PAGES.some(p => p[2].includes(route.id)) ? "library" : app;
+  this.root.dataset.place = place;
+  this.el.appsnav.innerHTML = MENU_BAR_APPS.map(([id, label]) => {
+    const to = id === "library" ? "#/guide" : MENU_APPS[id].start;
+    return `<button class="m-appbtn m-appbtn--${id}${id === place ? " is-here" : ""}" type="button" data-nav data-nav-group="apps" data-app="${id === "library" ? "front" : id}" data-to="${to}"${id === place ? ' aria-current="page"' : ""}><i class="m-appdot" aria-hidden="true"></i>${_esc(label)}</button>`;
+  }).join("");
   const { top, sub } = this.bars(app, route, team);
-  this.el.nav.innerHTML = `<button class="m-navbtn m-navbtn--app" type="button" data-nav data-nav-group="nav" data-nav-more aria-haspopup="dialog">${_esc(MENU_APPS[app].label)} ▾</button>`
-    + top.map(p => menuNavButton(p, "m-navbtn", "nav")).join("");
-  this.el.nav.querySelector("[data-nav-more]").addEventListener("click", () => this.openMenu());
+  this.el.nav.hidden = !top.length;
+  this.el.nav.innerHTML = top.map(p => menuNavButton(p, "m-navbtn", "nav")).join("");
   const bar = this.el.subnav;
   bar.hidden = sub.length < 2;
   bar.innerHTML = sub.length < 2 ? "" : sub.map(p => menuNavButton(p, "m-subbtn", "subnav")).join("");
-  for (const el of [this.el.nav, bar]) el.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => menuRouter.follow(b)));
-  const here = bar.querySelector(".is-here");              // a narrow screen scrolls the bar: the current page must be in view
-  if (here && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, here.offsetLeft - 16);
+  for (const el of [this.el.appsnav, this.el.nav, bar]) el.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => menuRouter.follow(b)));
+  for (const el of [this.el.nav, bar]) {                    // a narrow screen scrolls a bar: the current page must be in view
+    const here = el.querySelector(".is-here");
+    if (here && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, el.scrollLeft + here.getBoundingClientRect().left - el.getBoundingClientRect().left - 24);
+  }
 };
 
 // Draws the tab strip for a screen: { items: [{id,label}], active, go(id) }, or hides
@@ -204,44 +236,20 @@ menuChrome.setTabs = function (tabs) {
   this.renderPrompts();
 };
 
-// Sets the prompts a screen offers: a list of { action, label } where action is one
-// of "select" "back" "tabs" "page" "alt" "season" "home" "move". Redrawn in the
-// labels of the current device.
+// Keeps the prompts a screen declares: a list of { action, label }. v4.39 draws no prompt bar; the list is kept for the controller
+// layer (menuInput.js), which phase 6 of docs/PLAN_2026-12_HUB_OVERHAUL.md removes.
 menuChrome.setPrompts = function (prompts) {
   this.prompts = prompts || [];
   this.renderPrompts();
 };
 
-// Draws the prompt bar in the labels of whichever device was used last. The LB/RB
-// markers on the tab strip pick up the same labels.
+// The LB / RB markers at the ends of the tab strip, shown only while a controller is in use, and the mode button's label.
 menuChrome.renderPrompts = function () {
-  const g = MENU_GLYPHS[menuInput.device === "pad" ? "pad" : "keys"];
-  const run = { select: "select", back: "back", home: "home", season: "season", alt: "alt", mode: "mode" };
-  // Back, Year and Menu are on every screen, whatever the screen lists, so the way out and the
-  // way to change season are never a guess on a controller.
-  const have = new Set(this.prompts.map(p => p.action));
-  const fixed = [];
-  if (!have.has("back")) fixed.push({ action: "back", label: "Back" });
-  if (!have.has("season")) fixed.push({ action: "season", label: "Year" });
-  if (!have.has("home")) fixed.push({ action: "home", label: "Menu" });
   const pad = menuInput.device === "pad";
-  // With a controller the bar lists its buttons, moving and tabs included. With the mouse it is a row of
-  // on-screen buttons only (Back, Year, Menu, the sort, light and dark): moving is pointing, tabs are the
-  // strip above, and no key labels are drawn.
-  const shown = pad ? this.prompts : this.prompts.filter(p => run[p.action] && p.action !== "select");
-  const all = [...shown, ...fixed, { action: "mode", label: this.mode === "light" ? "Dark mode" : "Light mode" }];
-  this.el.prompts.innerHTML = all.map(p => {
-    const act = run[p.action];
-    const glyph = pad ? `<span class="m-glyph m-glyph--pad">${_esc(g[p.action] || "")}</span>` : "";
-    return act
-      ? `<button class="m-prompt" type="button" data-prompt="${act}">${glyph}<span>${_esc(p.label)}</span></button>`
-      : `<span class="m-prompt is-static">${glyph}<span>${_esc(p.label)}</span></span>`;
-  }).join("");
-  this.el.prompts.querySelectorAll("[data-prompt]").forEach(b =>
-    b.addEventListener("click", () => menuInput.dispatch(b.dataset.prompt)));
-  const bumpers = this.el.tabs.querySelectorAll(".m-bumper");
+  const bumpers = this.el.tabs ? this.el.tabs.querySelectorAll(".m-bumper") : [];
   bumpers.forEach(b => { b.hidden = !pad; });
   if (bumpers.length === 2) { bumpers[0].textContent = "LB"; bumpers[1].textContent = "RB"; }
+  if (this.el.mode) { this.el.mode.textContent = this.mode === "light" ? "Dark" : "Light"; this.el.mode.setAttribute("aria-label", this.mode === "light" ? "Dark mode" : "Light mode"); }
 };
 
 // A short message, bottom-centre, that fades by itself.
@@ -272,25 +280,8 @@ menuChrome.setMode = function (mode, redraw) {
   if (redraw) { menuRouter.render(); this.toast(mode === "light" ? "Light mode" : "Dark mode"); }
 };
 
-// Fills the scores ticker with the top 25 by our team rating (earned to date when the season
-// has it, else the projection), each with its record. The text is written twice so the
-// marquee can loop without a gap. A failed load leaves the ticker empty, which is harmless.
-menuChrome.loadTicker = async function () {
-  const season = MENU.season;
-  this.tickerSeason = season;          // the router redraws the ticker when the season it shows is not the season being viewed
-  try {
-    const d = await menuTeams(season);
-    const top = d.teams.filter(t => menuTeamRankValue(t, d) != null).sort((a, b) => menuTeamRankValue(b, d) - menuTeamRankValue(a, d)).slice(0, 25);
-    const one = top.map((t, i) => {
-      const s = d.standings[t.id];
-      return `<a href="${menuTeamPath(t.id)}">#${i + 1} <b>${_esc(t.school)}</b>${s ? ` (${s.w}-${s.l})` : ""}</a>`;
-    }).join("");
-    if (season === MENU.season) this.el["ticker-track"].innerHTML = one + one;     // a slower, older request must not overwrite a newer one
-  } catch (e) { /* no ticker */ }
-};
-
-// The quick menu, which is also the app switcher: an overlay reachable from anywhere (the app's name at the left of the bar, Back at the
-// start of an app, Start or H, or the Menu prompt). One column per app, each listing that app's pages; a choice opens in its own
+// The quick menu: every page of every app in one overlay, from All pages in the app bar (or Back at the start of an app, Start or
+// H on a controller). One column per app, each listing that app's pages; a choice opens in its own
 // app. The Dynasty column is the team being looked at (else the one you follow). It takes over the selection while it is open, and
 // Back, Menu or choosing an item closes it. Opening it twice does nothing.
 menuChrome.openMenu = function () {

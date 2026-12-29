@@ -312,6 +312,7 @@ menuRouter.register("players", {
           <input class="m-input" id="m-pq" type="search" placeholder="Search a player or a team" aria-label="Search players and teams" autocomplete="off" value="${_esc(f.q)}" data-nav data-nav-group="filters">
           <button class="m-chip" id="m-pconf" type="button" data-nav data-nav-group="filters" title="Press to step through the conferences">Conference: ${_esc(f.conf || "all")}</button>
           <button class="m-chip" id="m-pmin" type="button" data-nav data-nav-group="filters" title="Press to step through the minimum ratings">Rating: ${f.min ? f.min + "+" : "any"}</button>
+          <button class="m-chip" id="m-psort" type="button" data-nav data-nav-group="filters" title="Press to step through the sort orders">Sort: ${_esc(MENU_ROSTER_SORTS[_menuPlayersSort].label)}</button>
           <span class="m-count" id="m-pcount" aria-live="polite">${view.count}</span>
         </div>
         <div class="m-rowhead m-row--player"><span>#</span><span>PLAYER</span><span>POS</span><span>TEAM</span><span>CL</span>${head}</div>
@@ -335,6 +336,8 @@ menuRouter.register("players", {
     q.addEventListener("keydown", e => { if (e.key === "Enter") q.blur(); });
     conf.addEventListener("click", () => { f.conf = menuCycle(["", ...ctx.confs], f.conf); conf.textContent = `Conference: ${f.conf || "all"}`; repaint(); });
     min.addEventListener("click", () => { f.min = menuCycle(MENU_MIN_RATINGS, f.min); min.textContent = `Rating: ${f.min ? f.min + "+" : "any"}`; repaint(); });
+    // v4.39: the sort was reachable only from the prompt bar, which is gone; it is a button beside the filters.
+    stage.querySelector("#m-psort").addEventListener("click", () => { _menuPlayersSort = (_menuPlayersSort + 1) % MENU_ROSTER_SORTS.length; menuRouter.render(); });
     // Escape in the search box leaves the box (and keeps what was typed) instead of leaving the screen.
     ctx.cleanups.push(menuInput.on("back", () => { if (document.activeElement === q) { q.blur(); return true; } return false; }));
     ctx.cleanups.push(menuInput.on("alt", () => { _menuPlayersSort = (_menuPlayersSort + 1) % MENU_ROSTER_SORTS.length; menuRouter.render(); return true; }));

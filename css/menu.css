@@ -1,24 +1,19 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    menu.css — the menu (menu.html), the primary front end of the app.
-   Its look follows the early-2010s console college-football menus as the author
-   remembers them: a dusk stadium behind everything, a black glossy title bar with a
-   red selector pill, brushed-silver buttons, team-coloured tiles with a gloss, a
-   black button-prompt bar and a scores ticker along the bottom. Original art only:
-   every surface is a CSS gradient, clip-path or dot pattern — no images, no borrowed
-   assets, fonts, logos or copy.
+   v4.39 (the hub overhaul, phase 1): one app bar across the top, each app marked by its own colour, team identity as the
+   logo on a light disc beside a stripe of the team's colour. No photographs, no button-prompt bar, no ticker. The panels,
+   lists and scoreboards keep their v4.x look; the later phases of docs/PLAN_2026-12_HUB_OVERHAUL.md take them on.
 
-   Two modes, one token block each: dark (dusk, the default) and light (daylight).
+   Two modes, one token block each: dark (the default) and light.
    Every colour lives in the token blocks below and is held to the contrast floors
    for BOTH modes by tools/contrast-check.mjs. Nothing below 12px; 12px only for
    uppercase labels. The @media block is at the END of the file, where it must stay.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .menu-app {
-  /* Field: the dusk behind the stadium */
+  /* Field: the ground behind the panels */
   --m-bg-0:       #0b0d11;
   --m-bg-1:       #232a33;
-  --m-sky:        #b9774a;
-  --m-crowd:      rgba(255,255,255,0.07);
   /* Panels: dark glass lit from above */
   --m-panel-top:  #323944;
   --m-panel-bot:  #171b22;
@@ -41,24 +36,19 @@
   --m-btn-text:   #12161c;
 
   /* The fixed skin: surfaces that look the same in both modes (the black title bars, the red selector,
-     scoreboards, gold stars, the veil over a photo). Named by role; the components below read these, never
+     scoreboards, gold stars, the logo disc). Named by role; the components below read these, never
      a literal (tools/theme-check.mjs fails on one). Moved out of the components in v4.24, values unchanged. */
   --m-white:         #fff;   /* white text and highlights on the fixed red and black surfaces */
   --m-black:         #000;
   --m-bar-ink:       #f6f8fa;   /* text on the black title bars (the same in both modes) */
   --m-bar-muted:     #c6ced8;   /* secondary text on the black bars */
   --m-bar-hi:        #2b3037;   /* a black bar or button: lit top, middle, bottom */
-  --m-bar-mid:       #1c2026;
   --m-bar-lo:        #0a0c0f;
   --m-ink-0:         #0b0d11;   /* the darkest grounds: scoreboards and the dark end of gradients */
   --m-ink-1:         #05070a;
-  --m-ink-2:         #050607;
   --m-ink-3:         #14171c;
-  --m-ink-4:         #1b1f25;
   --m-ink-5:         #3a414b;
   --m-slate:         #3d4650;   /* fixed greys */
-  --m-slate-2:       #5d6672;
-  --m-slate-3:       #6b7480;
   --m-rim:           #d9dde2;   /* the thin light rim around a red or black control */
   --m-silver:        #c9ced6;   /* silver edges and scoreboard frames */
   --m-steel-hi:      #dfe5ec;   /* steel gradients */
@@ -69,50 +59,40 @@
   --m-hot-lo:        #7a0a10;
   --m-hot-deep:      #820b12;
   --m-hot-bright:    #cf1a23;
-  --m-hot-edge:      #2a0508;
   --m-hot-ink:       #ff8f84;   /* red as text on a dark ground (fixed; --m-accent follows the mode) */
   --m-hot-ground:    #14080a;   /* the near-black red of the schedule band and a red panel */
   --m-hot-ground-2:  #1a0d10;
   --m-gold:          #ffd75e;   /* gold: stars and the gold chip */
   --m-gold-mid:      #c89a1a;
   --m-gold-lo:       #8a6a10;
-  --m-shade-28:      rgba(0,0,0,0.28);   /* black at an opacity (shadows, dimming) */
-  --m-shade-35:      rgba(0,0,0,0.35);
   --m-shade-40:      rgba(0,0,0,0.4);
-  --m-shade-50:      rgba(0,0,0,0.5);
-  --m-shade-60:      rgba(0,0,0,0.6);
   --m-shade-62:      rgba(0,0,0,0.62);
   --m-shade-65:      rgba(0,0,0,0.65);
   --m-shade-72:      rgba(0,0,0,0.72);
   --m-shine-04:      rgba(255,255,255,0.04);   /* white at an opacity (gloss and glints) */
-  --m-shine-18:      rgba(255,255,255,0.18);
   --m-shine-30:      rgba(255,255,255,0.3);
   --m-shine-35:      rgba(255,255,255,0.35);
   --m-shine-50:      rgba(255,255,255,0.5);
   --m-shine-60:      rgba(255,255,255,0.6);
-  --m-shine-78:      rgba(255,255,255,0.78);
-  --m-shine-90:      rgba(255,255,255,0.9);
-  --m-veil-25:       rgba(5,7,10,0.25);   /* the veil over a backdrop photo, light to heavy */
-  --m-veil-35:       rgba(5,7,10,0.35);
-  --m-veil-55:       rgba(5,7,10,0.55);
-  --m-veil-72:       rgba(5,7,10,0.72);
-  --m-veil-88:       rgba(5,7,10,0.88);
+  --m-disc:          #f2f4f7;   /* v4.39: the logo disc. Logos are drawn for a light ground, so a dark logo still reads in dark mode */
+
+  /* v4.39: one colour per app, for its dot and the underline that marks it in the bars (never text) */
+  --m-app-dynasty:    #f0645a;
+  --m-app-season:     #5b9cff;
+  --m-app-whatif:     #b49cff;
+  --m-app-recruiting: #3fd19a;
+  --m-app-library:    #e3b341;
 
 
   position: fixed; inset: 0;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr);
   color: var(--m-text); font-family: var(--font-ui);
-  background:
-    radial-gradient(110% 60% at 50% -8%, color-mix(in srgb, var(--m-sky) 40%, transparent) 0%, transparent 68%),   /* v4.26: 62% put muted text at 3.9:1 where it peaks */
-    radial-gradient(circle at 50% 50%, transparent 55%, color-mix(in srgb, var(--m-bg-0) 70%, transparent) 100%),
-    linear-gradient(var(--m-bg-1), var(--m-bg-0));
+  background: linear-gradient(var(--m-bg-1), var(--m-bg-0) 40%);   /* v4.39: the dusk sky and the crowd texture went with the photos */
   overflow: hidden;
 }
 .menu-app[data-mode="light"] {
   --m-bg-0:       #dfe3e8;
   --m-bg-1:       #f2f4f6;
-  --m-sky:        #f0cfa6;
-  --m-crowd:      rgba(0,0,0,0.05);
   --m-panel-top:  #ffffff;
   --m-panel-bot:  #dde1e6;
   --m-panel-edge: #7b8490;
@@ -123,14 +103,11 @@
   --m-muted:      #4a525d;
   --m-hot-glow:   rgba(168,15,23,0.35);
   --m-accent:     #a80f17;
-}
-/* The stands: a faint crowd texture along the lower half, and a band of "concrete". */
-.menu-app::before {
-  content: ""; position: absolute; inset: 38% 0 0; pointer-events: none;
-  background:
-    radial-gradient(circle, var(--m-crowd) 1.2px, transparent 1.6px) 0 0 / 9px 7px,
-    linear-gradient(transparent, color-mix(in srgb, var(--m-bg-0) 55%, transparent));
-  -webkit-mask-image: linear-gradient(transparent, var(--m-black) 40%); mask-image: linear-gradient(transparent, var(--m-black) 40%);
+  --m-app-dynasty:    #b42318;
+  --m-app-season:     #1d4ed8;
+  --m-app-whatif:     #6d28d9;
+  --m-app-recruiting: #047857;
+  --m-app-library:    #8a6200;
 }
 body.menu-body { display: block; margin: 0; background: var(--bg); }
 .menu-app *, .menu-app *::before, .menu-app *::after { box-sizing: border-box; }
@@ -138,103 +115,117 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 :where(.menu-app) button { font: inherit; color: inherit; cursor: pointer; }
 .menu-app :focus-visible { outline: 3px solid var(--m-accent); outline-offset: 2px; }
 
-/* ── Header: banner · black title bar · red selector pill ────────────────── */
+/* ── v4.39: the app bar. The brand, the five places, light/dark and All pages. The place you are in is underlined in its colour. ── */
+.menu-app { --m-app: var(--m-hot); }
+.menu-app[data-place="dynasty"] { --m-app: var(--m-app-dynasty); }
+.menu-app[data-place="season"] { --m-app: var(--m-app-season); }
+.menu-app[data-place="whatif"] { --m-app: var(--m-app-whatif); }
+.menu-app[data-place="recruiting"] { --m-app: var(--m-app-recruiting); }
+.menu-app[data-place="library"] { --m-app: var(--m-app-library); }
+.m-appbar {
+  display: flex; align-items: stretch; gap: 1.2rem; height: 3.25rem; padding: 0 2rem;
+  background: var(--m-panel-bot); border-bottom: 1px solid var(--m-line);
+}
+.m-brand { display: flex; align-items: center; gap: 0.6rem; padding: 0; background: transparent; border: 0; color: var(--m-text); white-space: nowrap;
+  font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: 0.02em; }
+.m-brand-mark { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 6px; background: var(--m-text); color: var(--m-bg-0); font-size: var(--fs-sm); letter-spacing: 0; }
+.m-appsnav { display: flex; gap: 0.1rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.m-appbtn {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; background: transparent; border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent;
+  color: var(--m-muted); font-weight: 600; font-size: var(--fs-sm); white-space: nowrap;
+}
+.m-appbtn:hover { color: var(--m-text); }
+.m-appbtn.is-here { color: var(--m-text); border-bottom-color: var(--m-dot); }
+.m-appbtn.is-selected { color: var(--m-text); background: var(--m-bg-0); }
+.m-appdot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--m-dot); flex: none; }
+.m-appbtn--dynasty { --m-dot: var(--m-app-dynasty); }
+.m-appbtn--season { --m-dot: var(--m-app-season); }
+.m-appbtn--whatif { --m-dot: var(--m-app-whatif); }
+.m-appbtn--recruiting { --m-dot: var(--m-app-recruiting); }
+.m-appbtn--library { --m-dot: var(--m-app-library); }
+.m-appbar-end { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+.m-iconbtn { height: 2.1rem; padding: 0 0.8rem; background: transparent; border: 1px solid var(--m-line); border-radius: 6px; color: var(--m-muted); font-weight: 600; font-size: var(--fs-sm); white-space: nowrap; }
+.m-iconbtn:hover, .m-iconbtn.is-selected { color: var(--m-text); border-color: var(--m-text); }
+
+/* ── The screen's header: the team's disc and stripe, the breadcrumb and title, the season stepper; the app's pages under them ── */
 .m-header {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: 1.1rem 0; padding: 0.8rem 2rem 0.3rem;
+  gap: 0.35rem 0; padding: 0.55rem 2rem 0;
 }
-/* v4.27.1: the banner sits beside the title only, and the menu bar spans the whole row, so a team page's banner no longer pushes the bar 92px right.
-   No column gap (the banner carries its own margin), so with no banner the title and the bar start where the rows below start. */
-.m-banner { grid-column: 1; grid-row: 1; margin-right: 1.1rem; }
-.m-titles { grid-column: 2; min-height: 64px; }
-.m-nav { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0 0 0.1rem; }
-.m-season { grid-row: 1; }
-.m-season { grid-column: 3; justify-self: end; margin-left: 1.1rem; }
+.m-banner { grid-column: 1; grid-row: 1; margin-right: 0.9rem; }
+.m-titles { grid-column: 2; grid-row: 1; min-width: 0; }
+.m-season { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 1rem; }
+.m-nav { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 0.1rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--m-line); }
+.m-nav[hidden] { display: none; }
 .m-banner {
   --m-team: var(--m-line);
-  width: 92px; height: 64px; display: none; place-items: center;
-  background: linear-gradient(115deg, var(--m-team), color-mix(in srgb, var(--m-team) 50%, var(--m-black)));
-  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
-  box-shadow: inset 0 0 0 2px var(--m-gloss);
+  display: none; align-items: center; gap: 0.55rem;
 }
-.m-banner.has-team { display: grid; }
-.m-titles {
-  padding: 0.35rem 1.4rem 0.45rem; color: var(--m-bar-ink);
-  background: linear-gradient(var(--m-black), var(--m-bar-mid) 70%, var(--m-bar-lo));
-  border-bottom: 4px solid var(--m-hot);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
-  box-shadow: inset 0 1px 0 var(--m-shine-18);
-}
+.m-banner.has-team { display: flex; }
+.m-banner::before { content: ""; width: 5px; height: 2.6rem; border-radius: 3px; background: var(--m-team); }   /* the team's colour */
 .m-crumb {
   font-family: var(--font-display); font-size: var(--fs-label); font-weight: 700;
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--m-bar-muted);
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--m-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .m-title {
-  font-family: var(--font-display); font-weight: 900; text-transform: uppercase;
-  font-size: clamp(1.8rem, 3.6vw, 2.9rem); line-height: 1.05; letter-spacing: 0.03em; margin: 0;
+  font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+  font-size: clamp(1.45rem, 2.4vw, 2rem); line-height: 1.1; letter-spacing: 0.03em; margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .m-season {
-  display: flex; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem; color: var(--m-white);
-  background:
-    radial-gradient(circle, var(--m-shade-28) 1px, transparent 1.4px) 0 0 / 5px 5px,
-    linear-gradient(var(--m-hot-hi), var(--m-hot) 55%, var(--m-hot-lo));
-  border: 2px solid var(--m-hot-edge); border-radius: 4px; box-shadow: 0 0 0 1px var(--m-rim), 0 6px 14px var(--m-shadow);
+  display: flex; align-items: center; gap: 0.2rem; padding: 0.1rem; color: var(--m-text);
+  border: 1px solid var(--m-line); border-radius: 6px; background: var(--m-panel-bot);
 }
 .m-season[hidden] { display: none; }
 .m-season-label {
-  font-family: var(--font-display); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
-  font-size: var(--fs-md); min-width: 10rem; text-align: center; text-shadow: 0 1px 2px var(--m-shade-50);
+  font-family: var(--font-display); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: var(--fs-md); min-width: 7.5rem; text-align: center;
 }
-.m-step { background: var(--m-shade-35); border: 0; width: 2rem; height: 2rem; color: var(--m-white); font-size: var(--fs-sm); border-radius: 3px; }
-.m-step.is-selected { background: var(--m-white); color: var(--m-hot); }
+.m-step { background: transparent; border: 0; width: 2rem; height: 2rem; color: var(--m-muted); font-size: var(--fs-sm); border-radius: 4px; }
+.m-step:hover { color: var(--m-text); background: var(--m-bg-0); }
+.m-step.is-selected { background: var(--m-text); color: var(--m-bg-0); }
 
-.m-navbtn {
-  padding: 0.28rem 0.95rem; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-md); letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--m-btn-text); background: linear-gradient(var(--m-btn-top), var(--m-btn-bot)); border: 1px solid var(--m-btn-edge); border-radius: 3px;
-  box-shadow: inset 0 1px 0 var(--m-white), 0 2px 5px var(--m-shadow);
+/* The app's pages (and on a team's screen, the team's pages): one row, the page you are on underlined in the app's colour. */
+.m-navbtn, .m-subbtn {
+  flex: none; padding: 0.5rem 0.9rem 0.45rem; background: transparent; border: 0; border-bottom: 3px solid transparent; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-md); letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-muted);
 }
-.m-navbtn.is-here { color: var(--m-white); background: linear-gradient(var(--m-hot-hi), var(--m-hot) 60%, var(--m-hot-lo)); border-color: var(--m-hot-edge); box-shadow: 0 0 0 1px var(--m-rim); }
-/* v4.35: the first button names the app you are in and opens the app switcher; it sits apart from the app's own pages. */
-.m-navbtn--app { margin-right: 0.6rem; background: linear-gradient(var(--m-bar-hi), var(--m-bar-mid)); color: var(--m-bar-ink); border-color: var(--m-black); box-shadow: none; }
+.m-navbtn:first-child { padding-left: 0; }
+.m-navbtn:hover, .m-subbtn:hover { color: var(--m-text); }
+.m-navbtn.is-here, .m-subbtn.is-here { color: var(--m-text); border-bottom-color: var(--m-app); }
+.m-navbtn.is-selected, .m-subbtn.is-selected { color: var(--m-text); background: var(--m-panel-bot); border-bottom-color: var(--m-app); }
 
-/* ── The pages of the current section: the second bar (v4.24). An underline marks the page you are on. ── */
+/* ── A second row of pages: the pages under the one you are on (Players: Leaders, Talent vs Production), or a team's pages on a
+   team screen outside Dynasty, with the way into Dynasty at the end. ── */
 .m-subnav {
-  display: flex; align-items: stretch; gap: 0.2rem; padding: 0.3rem 2rem 0; overflow-x: auto; scrollbar-width: none;
+  display: flex; align-items: stretch; gap: 0.1rem; padding: 0 2rem; overflow-x: auto; scrollbar-width: none;
   border-bottom: 1px solid var(--m-line);
-  background: color-mix(in srgb, var(--m-panel-bot) 96%, transparent);   /* v4.26: its labels sat on the photo, 2.6:1 at the median */
 }
 .m-subnav[hidden] { display: none; }
-.m-subbtn {
-  flex: none; padding: 0.5rem 1.1rem 0.4rem; background: transparent; border: 0; border-bottom: 4px solid transparent; white-space: nowrap;
-  font-family: var(--font-display); font-weight: 800; font-size: var(--fs-md); letter-spacing: 0.1em; text-transform: uppercase; color: var(--m-muted);
-}
-.m-subbtn:hover { color: var(--m-text); }
-.m-subbtn.is-here { color: var(--m-text); border-bottom-color: var(--m-hot); }
+.m-subbtn { font-size: var(--fs-sm); padding-top: 0.45rem; padding-bottom: 0.4rem; }
 .m-subbtn--handoff { margin-left: auto; color: var(--m-accent); }     /* v4.35: "Open in Dynasty": leaves the app, so it stands apart */
-.m-subbtn.is-selected { color: var(--m-white); background: linear-gradient(var(--m-bar-hi), var(--m-black)); border-bottom-color: var(--m-hot); box-shadow: 0 0 14px var(--m-hot-glow); }
-.m-navbtn.is-selected { color: var(--m-white); background: linear-gradient(var(--m-bar-hi), var(--m-black)); border-color: var(--m-black); box-shadow: 0 0 0 1px var(--m-rim), 0 0 14px var(--m-hot-glow); }
 
 /* ── Tab strip: dark slanted tabs, the active one red, bumper markers at the ends ── */
 .m-tabs {
-  display: flex; align-items: flex-end; gap: 0.2rem; padding: 0.55rem 2rem 0;
-  border-bottom: 3px solid var(--m-hot); overflow-x: auto; scrollbar-width: none;
+  display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 2rem 0;
+  overflow-x: auto; scrollbar-width: none;
 }
 .m-tabs[hidden] { display: none; }
-/* Explicit rows: a hidden tab strip must not let the stage and bottom bar slide up a row. */
-.m-header { grid-row: 1; }
-.m-subnav { grid-row: 2; }
-.m-tabs { grid-row: 3; }
-.m-stage { grid-row: 4; }
-.m-bottom { grid-row: 5; }
-.m-tab {
-  padding: 0.5rem 1.5rem; border: 0; white-space: nowrap;
-  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-md);
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--m-steel-hi);
-  background: linear-gradient(var(--m-ink-5), var(--m-ink-3));
-  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+/* Explicit rows: a hidden bar must not let the stage slide up a row. */
+.m-appbar { grid-row: 1; }
+.m-header { grid-row: 2; }
+.m-subnav { grid-row: 3; }
+.m-tabs { grid-row: 4; }
+.m-stage { grid-row: 5; }
+.m-tab {   /* v4.39: a screen's own views (To date, Preseason, Polls; a roster's positions): a row of pills, the one in view outlined in the app's colour */
+  padding: 0.3rem 0.95rem; margin-bottom: 0.25rem; border: 1px solid var(--m-line); border-radius: 999px; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-muted); background: transparent;
 }
-.m-tab.is-active { background: linear-gradient(var(--m-hot-bright), var(--m-hot)); color: var(--m-white); }
-.m-tab.is-selected:not(.is-active) { color: var(--m-white); box-shadow: inset 0 -4px 0 var(--m-hot); }
+.m-tab:hover { color: var(--m-text); }
+.m-tab.is-active { color: var(--m-text); background: var(--m-panel-top); border-color: var(--m-app); box-shadow: inset 0 0 0 1px var(--m-app); }
+.m-tab.is-selected:not(.is-active) { color: var(--m-text); border-color: var(--m-text); }
 .m-bumper {
   align-self: center; min-width: 2.2rem; height: 1.6rem; padding: 0 0.4rem; margin: 0 0.4rem;
   font-weight: 800; font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase;
@@ -248,6 +239,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 @keyframes m-in { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
 .m-split { display: grid; grid-template-columns: minmax(260px, 36%) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .m-split--hub { grid-template-columns: minmax(280px, 32%) minmax(0, 1fr); }
+.m-teamhub-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; align-items: start; }   /* v4.39: the team panel beside its top players */
 .m-error, .m-empty { padding: 2rem; color: var(--m-muted); text-align: center; }
 .m-error { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; color: var(--m-text); }
 .m-error--banner {
@@ -352,7 +344,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
   background: linear-gradient(var(--m-shine-30), var(--m-shine-04));
 }
 .m-tile .team-mark { width: auto; min-width: 48px; height: 48px; font-size: var(--fs-md); }
-img.m-tile-mark { width: 48px; height: 48px; object-fit: contain; background: var(--m-shine-90); border-radius: 50%; padding: 4px; }
+img.m-tile-mark { width: 48px; height: 48px; object-fit: contain; background: var(--m-disc); border-radius: 50%; padding: 4px; }
 .m-tile-name {
   width: calc(100% + 0.6rem); margin: 0 -0.3rem; padding: 0.22rem 0.2rem; text-align: center;
   background: var(--m-shade-72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -366,46 +358,8 @@ img.m-tile-mark { width: 48px; height: 48px; object-fit: contain; background: va
 .m-tile.is-mine::after { content: "★"; position: absolute; top: 2px; right: 6px; color: var(--m-gold); }
 .m-tile.is-selected { outline: 3px solid var(--m-white); outline-offset: 0; box-shadow: 0 0 0 5px var(--m-hot), 0 0 26px var(--m-hot-glow); z-index: 1; transform: translateY(-2px); }
 
-/* ── Bottom: the button-prompt bar over the scores ticker ────────────────── */
-.m-bottom { display: flex; flex-direction: column; }
-.m-prompts {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.6rem; padding: 0.5rem 2rem 0.5rem 5.4rem;
-  position: relative; color: var(--m-bar-ink);
-  background: linear-gradient(var(--m-steel-lo), var(--m-black)); border-top: 2px solid var(--m-silver);
-}
-.m-prompts::before {            /* the round maker's badge: original mark, not a logo */
-  content: "CFB"; position: absolute; left: 1.4rem; top: -1rem; width: 3rem; height: 3rem;
-  display: grid; place-items: center; border-radius: 50%; font-family: var(--font-display); font-weight: 900;
-  font-size: var(--fs-md); letter-spacing: 0.04em; color: var(--m-ink-dark); background: var(--m-white);
-  border: 4px solid var(--m-hot); box-shadow: 0 3px 8px var(--m-shade-60);
-}
-.m-prompt { display: inline-flex; align-items: center; gap: 0.5rem; background: transparent; border: 0; padding: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-bar-ink); }
-.m-prompt:not(.is-static):hover span:last-child { color: var(--m-hot-ink); }
-.m-prompt:not(.is-static) { padding: 0.2rem 0.9rem; border: 1px solid var(--m-slate-3); border-radius: 3px; background: linear-gradient(var(--m-bar-hi), var(--m-ink-0)); }
-.m-prompt:not(.is-static):hover { border-color: var(--m-hot-ink); }
-.m-bumper[hidden] { display: none; }
-.m-glyph {
-  display: inline-grid; place-items: center; min-width: 1.9rem; height: 1.6rem; padding: 0 0.5rem;
-  font-family: var(--font-ui); font-weight: 800; font-size: var(--fs-sm); letter-spacing: 0; border-radius: 4px; background: var(--m-bar-ink); color: var(--m-ink-0);
-}
-.m-glyph--pad { border-radius: 999px; background: var(--m-rim); color: var(--m-ink-0); }
-.m-ticker {
-  display: flex; align-items: stretch; min-height: 1.9rem; overflow: hidden; color: var(--m-bar-ink);
-  background: linear-gradient(var(--m-ink-4), var(--m-ink-2)); border-top: 1px solid var(--m-slate-2);
-}
-.m-ticker-tag {
-  display: grid; place-items: center; padding: 0 1.1rem 0 5.4rem; font-family: var(--font-display); font-weight: 800; letter-spacing: 0.1em;
-  font-size: var(--fs-md); color: var(--m-white); background: linear-gradient(var(--m-hot-bright), var(--m-hot-lo));
-  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); flex: none;
-}
-.m-ticker-run { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; }
-.m-ticker-track { display: inline-flex; gap: 2.2rem; white-space: nowrap; padding-left: 1.2rem; font-weight: 700; font-size: var(--fs-sm); animation: m-marquee 90s linear infinite; }
-.m-ticker-track b { color: var(--m-hot-ink); font-family: var(--font-display); letter-spacing: 0.04em; }
-@keyframes m-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.m-ticker-end { flex: none; display: grid; place-items: center; padding: 0 1rem; font-family: var(--font-display); font-weight: 800; letter-spacing: 0.1em; font-size: var(--fs-sm); background: var(--m-hot-lo); color: var(--m-white); }
-
 .m-toast {
-  position: fixed; left: 50%; bottom: 6.2rem; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
   padding: 0.55rem 1.2rem; background: var(--m-bar-ink); color: var(--m-ink-0); font-weight: 700;
   border-left: 6px solid var(--m-hot); transition: opacity 160ms, transform 160ms; z-index: 5;
 }
@@ -414,7 +368,8 @@ img.m-tile-mark { width: 48px; height: 48px; object-fit: contain; background: va
 /* ── Lists: roster rows, depth rows ──────────────────────────────────────── */
 .m-split--roster { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); }
 .m-split--card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 1rem; }
-.m-list { padding: 0; overflow: hidden; }
+.m-list { padding: 0; overflow: hidden; container-type: inline-size; }   /* v4.38: rows read the list's own width (the @container block at the end) */
+.menu-app small { font-size: max(var(--fs-sm), 0.85em); }   /* v4.38: a bare <small> inherited 0.833em and drew at 11.7px under the 12px floor */
 .m-rowhead, .m-row {
   display: grid; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem;
   grid-template-columns: 2.2rem 3.6rem minmax(0, 1fr) 5.2rem 4.8rem;
@@ -528,12 +483,13 @@ img.m-tile-mark { width: 48px; height: 48px; object-fit: contain; background: va
 .m-result.is-win { color: var(--m-accent); }
 .m-row.is-selected .m-result, .m-row.is-selected .m-pmeta { color: var(--m-on-hot); }
 .m-row-mark.team-mark { width: auto; min-width: 2.2rem; height: 1.6rem; font-size: var(--fs-label); vertical-align: middle; margin-right: 0.4rem; }
-img.m-row-mark { width: 2.2rem; height: 1.6rem; object-fit: contain; vertical-align: middle; margin-right: 0.4rem; }
-img.m-banner-mark { width: 50px; height: 50px; object-fit: contain; }
+/* v4.39: every logo sits on a light disc, so a dark logo reads on a dark row. */
+img.m-row-mark { width: 1.75rem; height: 1.75rem; object-fit: contain; vertical-align: middle; margin-right: 0.45rem; background: var(--m-disc); border-radius: 50%; padding: 3px; box-shadow: 0 0 0 1px var(--m-line); }
+img.m-banner-mark { width: 44px; height: 44px; object-fit: contain; }
 img.m-preview-mark { width: 74px; height: 74px; object-fit: contain; }
 /* A light plate so a navy or black mark stays legible on a dark panel. */
-img.m-banner-mark, img.m-preview-mark { background: var(--m-bar-ink); border-radius: 6px; padding: 4px; }
-.m-banner .team-mark { background: transparent; border: none; font-size: var(--fs-xl); color: var(--m-white); text-shadow: 0 1px 2px var(--m-black); }
+img.m-banner-mark, img.m-preview-mark { background: var(--m-disc); border-radius: 50%; padding: 5px; box-shadow: 0 0 0 1px var(--m-line); }
+.m-banner .team-mark { width: 44px; height: 44px; border-radius: 50%; font-size: var(--fs-md); }
 .m-gap { text-align: center; color: var(--m-muted); padding: 0.2rem; letter-spacing: 0.4em; }
 .m-vs { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .m-vs-side { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; text-align: center; font-family: var(--font-display); text-transform: uppercase; }
@@ -603,7 +559,8 @@ img.m-banner-mark, img.m-preview-mark { background: var(--m-bar-ink); border-rad
 
 /* ── Bracket ─────────────────────────────────────────────────────────────── */
 .m-bracketpanel { padding: 0.8rem 0.6rem; overflow-x: auto; border: 2px solid var(--m-panel-edge); }
-.m-bracket { display: flex; align-items: stretch; justify-content: center; gap: 0.5rem; min-height: 24rem; min-width: 640px; }
+.m-bracket { display: flex; align-items: stretch; justify-content: safe center;   /* v4.38: safe, so a bracket wider than its panel starts at the left edge instead of overflowing both sides out of reach */
+  gap: 0.5rem; min-height: 24rem; min-width: 640px; }
 .m-bcol { display: flex; flex-direction: column; justify-content: space-around; gap: 0.5rem; flex: 1 1 0; min-width: 8.4rem; max-width: 13rem; }
 .m-bcol--final { justify-content: center; gap: 0.8rem; align-items: stretch; flex: 1.1 1 0; }
 .m-bmatch { position: relative; display: flex; flex-direction: column; gap: 2px; }
@@ -620,6 +577,7 @@ img.m-banner-mark, img.m-preview-mark { background: var(--m-bar-ink); border-rad
 .m-bslot.is-empty { background: color-mix(in srgb, var(--m-panel-bot) 80%, transparent); border-style: dashed; color: var(--m-muted); justify-content: center; }
 .m-bslot.is-empty span { font-family: var(--font-display); letter-spacing: 0.08em; font-size: var(--fs-label); text-transform: uppercase; }
 img.m-bmark, .m-bmark.team-mark { width: 1.3rem; height: 1.3rem; min-width: 1.3rem; object-fit: contain; font-size: 0; }
+img.m-bmark { background: var(--m-disc); border-radius: 50%; padding: 2px; }
 .m-bchamp { text-align: center; font-family: var(--font-display); font-weight: 900; letter-spacing: 0.1em; color: var(--m-ink-dark); background: linear-gradient(var(--m-gold), var(--m-gold-mid)); border-radius: 3px; padding: 0.4rem; border: 2px solid var(--m-gold-lo); }
 .m-bnote { margin: 0.7rem 0; }
 .m-bracketpanel + .m-bnote + .m-list { margin-top: 0.5rem; }
@@ -718,30 +676,6 @@ img.m-bmark, .m-bmark.team-mark { width: 1.3rem; height: 1.3rem; min-width: 1.3r
 .m-next .m-chip { align-self: flex-start; }
 .m-row--pl { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.32rem 0.5rem; }
 
-/* ── Backdrop slideshow: photos behind the home page and a team's screens ─────────────── */
-.m-backdrop { position: absolute; inset: 0; z-index: auto; overflow: hidden; pointer-events: none; }   /* v4.26: auto (was 0) so the credit can sit above the stage */
-.m-header, .m-subnav, .m-tabs, .m-stage, .m-bottom { position: relative; z-index: 1; }
-.m-bd-img { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transform: scale(1.04); transition: opacity 1.6s ease; }
-.m-bd-img.is-on { opacity: 1; animation: m-kenburns 14s ease-out forwards; }
-@keyframes m-kenburns { from { transform: scale(1.04); } to { transform: scale(1.12) translateX(-1.2%); } }
-.m-bd-shade { position: absolute; inset: 0; background:
-    linear-gradient(180deg, var(--m-veil-72) 0, var(--m-veil-25) 22%, var(--m-veil-35) 60%, var(--m-veil-88) 100%),
-    radial-gradient(120% 90% at 50% 40%, transparent 40%, var(--m-veil-55) 100%),
-    linear-gradient(115deg, color-mix(in srgb, var(--m-bd-team, transparent) 38%, transparent), transparent 55%); }
-.m-bd-credit { position: absolute; right: 1rem; bottom: 2.6rem; max-width: 46vw; font-size: var(--fs-sm); color: var(--m-white); text-decoration: none; text-shadow: 0 1px 3px var(--m-black); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  background: var(--m-veil-72); padding: 0 0.55rem; line-height: 1.5rem; min-height: 1.5rem; border-radius: 3px; z-index: 2; }
-/* v4.26: on a veil, 24px tall, and above the stage (it was under the home panels at rest, so the licence's attribution was hidden).
-   On a wide screen it sits in the prompt bar's empty right side, and on a narrow one in the top row beside the season stepper:
-   where it covers nothing. */
-.m-bd-credit:hover { color: var(--m-white); text-decoration: underline; }
-/* v4.26: a footnote that sits on the stage itself (the home footer, a roster's note) was text straight on the photo */
-.menu-app[data-bd="home"] :is(.m-stage, .m-home) > .m-foot, .menu-app[data-bd="team"] :is(.m-stage, .m-home) > .m-foot {
-  display: inline-block; padding: 0.3rem 0.6rem; border-radius: 3px; background: color-mix(in srgb, var(--m-panel-bot) 92%, transparent); }
-.menu-app[data-bd="none"] .m-backdrop, .menu-app:not([data-bd]) .m-backdrop { display: none; }
-/* v4.26: the glass was 62% to 78% opaque, so the photo behind decided whether a row could be read (1.7:1 over a bright one).
-   92% to 96% keeps a hint of the photo and puts every token pair back on a known ground. */
-.menu-app[data-bd="home"] .m-panel, .menu-app[data-bd="team"] .m-panel { background: linear-gradient(color-mix(in srgb, var(--m-panel-top) 92%, transparent), color-mix(in srgb, var(--m-panel-bot) 96%, transparent)); backdrop-filter: blur(5px); }
-
 /* ── Schedule band and the game screen ───────────────────────────────────── */
 .m-sband { --m-team: var(--m-hot); display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem; border-left: 8px solid var(--m-team);
   background: linear-gradient(90deg, color-mix(in srgb, var(--m-team) 70%, var(--m-black)), var(--m-hot-ground) 60%, var(--m-ink-0)); color: var(--m-bar-ink); }
@@ -812,8 +746,6 @@ img.m-bmark, .m-bmark.team-mark { width: 1.3rem; height: 1.3rem; min-width: 1.3r
 button.m-bslot.is-selected { border-color: var(--m-white); background: linear-gradient(var(--m-hot-hi), var(--m-hot) 60%, var(--m-hot-deep)); box-shadow: 0 0 0 2px var(--m-white); }
 button.m-vs-side { background: transparent; border: 0; color: var(--m-text); padding: 0.4rem; border-radius: 3px; }
 button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(--m-hot) 60%, var(--m-hot-deep)); color: var(--m-on-hot); }
-.m-ticker-track a { color: inherit; text-decoration: none; display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }   /* v4.26: 24px targets */
-.m-ticker-track a:hover { text-decoration: underline; }
 
 /* ── Brought over from the classic site (v4.25): filters, the projection's reasoning, a team's Ratings, the scatter, storylines ── */
 .m-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.6rem 1rem; background: var(--m-bg-0); border-bottom: 1px solid var(--m-line); }
@@ -907,7 +839,6 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-wi-more summary { cursor: pointer; color: var(--m-muted); font-size: var(--fs-sm); margin: 0.3rem 0; }
 .m-wi-addrow .m-pname { color: var(--m-accent); font-weight: 700; }
 .m-wi-tour li, .m-wi-tour p { margin-bottom: 0.6rem; }
-.menu-app[data-app="whatif"] .m-ticker { display: none; }
 .m-ovl-panel--wi { width: min(760px, calc(100% - 2rem)); }
 .m-ovl-panel--wi .m-ovl-opts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .m-wi-steps { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0 0 0.7rem; padding: 0; list-style: none; color: var(--m-muted); font-size: var(--fs-sm); }
@@ -934,6 +865,11 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-front { gap: 1.1rem; }
 .m-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
 .m-appcard { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.9rem 1rem 0.8rem; border-top: 4px solid var(--m-hot); }
+.m-appcard--dynasty { border-top-color: var(--m-app-dynasty); }   /* v4.39: each card wears its app's colour, as the app bar does */
+.m-appcard--season { border-top-color: var(--m-app-season); }
+.m-appcard--whatif { border-top-color: var(--m-app-whatif); }
+.m-appcard--recruiting { border-top-color: var(--m-app-recruiting); }
+.m-library { border-top: 4px solid var(--m-app-library); }
 .m-apphead { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .m-apphead .m-chip--lead { flex: none; }
 .m-library .m-apphead { flex-wrap: wrap; }
@@ -960,18 +896,23 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-appsays { font-size: var(--fs-sm); }
   .m-applist { flex-direction: row; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; border-top: 0; margin: 0 -0.8rem; padding: 0 0.8rem 0.1rem; }
   .m-applist .m-applink { flex: none; padding: 0.55rem 0.8rem; border: 1px solid var(--m-line); border-radius: 3px; font-size: var(--fs-sm); white-space: nowrap; }
-  .m-bd-credit { top: 0.75rem; bottom: auto; max-width: 42vw; }   /* v4.26: the prompt bar is full here; the top row beside the season stepper is free */
-  .m-header { padding: 0.5rem 1rem 0.2rem; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0; }
-  .m-season { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
-  .m-banner { grid-column: 1; grid-row: 2; width: 64px; height: 46px; margin-right: 0.7rem; }
-  .m-season { margin-left: 0; }
-  .m-titles { grid-column: 2; grid-row: 2; padding: 0.2rem 1rem 0.3rem; min-height: 0; }
-  .m-title { font-size: 1.7rem; }
-  .m-ticker { display: none; }
+  /* v4.39: on a phone the five places move to a bar along the bottom (thumb reach), and the app bar keeps the brand and the buttons. */
+  .m-appbar { padding: 0 1rem; height: 3rem; gap: 0.6rem; }
+  .m-brand-name { display: none; }
+  .m-appsnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; justify-content: space-around; gap: 0; height: 3.4rem;
+    background: var(--m-panel-bot); border-top: 1px solid var(--m-line); }
+  .m-appbtn { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.2rem; padding: 0 0.2rem; font-size: var(--fs-label); border-bottom: 0; border-top-width: 3px; }
+  .m-appbtn.is-here { border-top-color: var(--m-dot); }
+  .m-stage { padding-bottom: 4.6rem; }
+  .m-toast { bottom: 4.4rem; }
+  .m-header { padding: 0.45rem 1rem 0; }
+  .m-season-label { min-width: 3.4rem; }
+  .m-title { font-size: 1.35rem; white-space: normal; }   /* a long name takes two lines rather than an ellipsis */
+  .m-banner { margin-right: 0.6rem; }
+  .m-banner::before { height: 2.2rem; }
+  img.m-banner-mark, .m-banner .team-mark { width: 36px; height: 36px; }
   .m-tabs, .m-stage { padding-left: 1rem; padding-right: 1rem; }
-  .m-prompts { padding: 0.5rem 1rem 0.5rem 4.6rem; }
-  .m-ticker-tag { padding-left: 4.6rem; }
-  .m-split, .m-split--hub { grid-template-columns: 1fr; }
+  .m-split, .m-split--hub, .m-teamhub-grid { grid-template-columns: 1fr; }
   .m-bar { grid-template-columns: 4.6rem minmax(0, 1fr) 2.4rem; }
   .m-item { font-size: 1.15rem; }
   .m-split--roster, .m-split--card { grid-template-columns: 1fr; }
@@ -982,9 +923,6 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-ovl-opts { grid-template-columns: 1fr; }
   .m-ovl-cols { grid-template-columns: 1fr; }
   .m-home-grid { grid-template-columns: 1fr; }
-  .m-nav { grid-column: 1 / -1; grid-row: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .m-navbtn { flex: none; }
-  .m-navbtn--app { margin-right: 0; }
   .m-subnav { padding-left: 1rem; padding-right: 1rem; }
   .m-sband { flex-wrap: wrap; }
   .m-rhead--card { grid-template-columns: auto minmax(0, 1fr); gap: 0.7rem 1rem; padding: 0.8rem; }
@@ -1037,26 +975,55 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
    specificity silently loses to it (see css/README.md). Moved here in v4.24. ───────────────────── */
 /* A touch screen: every control that navigates is at least 44px tall (the size a fingertip can hit), and the season stepper too. */
 @media (pointer: coarse) {
-  .m-navbtn, .m-subbtn, .m-tab, .m-prompt:not(.is-static), .m-chip, .m-retry { min-height: 44px; }
+  .m-navbtn, .m-subbtn, .m-tab, .m-chip, .m-retry, .m-iconbtn { min-height: 44px; }
   .m-navbtn, .m-subbtn { display: inline-flex; align-items: center; justify-content: center; }
   .m-step { width: 44px; height: 44px; }
   .m-season-label { min-width: 8rem; }
   .m-ovl-cols .m-item { min-height: 44px; }
 }
-/* A phone that is touched: Year and Menu are already on screen (the season stepper, the Menu button), so the button bar keeps
-   Back and what the screen itself offers (light and dark is in the Menu), in one row instead of three. */
-@media (pointer: coarse) and (max-width: 900px) {
-  .m-prompt[data-prompt="season"], .m-prompt[data-prompt="home"], .m-prompt[data-prompt="mode"] { display: none; }
-  .m-prompts { gap: 0.4rem; padding-top: 0.3rem; padding-bottom: 0.3rem; }
-}
+@media (pointer: coarse) and (max-width: 900px) { .m-season-label { min-width: 3.4rem; } }   /* v4.39: beside the title on a phone; 8rem left the team's name 60px */
 @media (min-width: 901px) and (max-width: 1100px) { .m-ovl-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (prefers-reduced-motion: reduce) { .m-bd-img { transition: none; } .m-bd-img.is-on { animation: none; } }
 
-@media (max-width: 480px) {
-  /* v4.27.1: beside the season stepper the photo credit covered the stepper's next-season arrow below about 480px. It now takes
-     the width left of it (the stepper ends near 16rem) and wraps to two lines. */
-  .m-bd-credit { max-width: calc(100vw - 17.5rem); white-space: normal; line-height: 1.1rem; padding: 0.1rem 0.45rem;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; }
-  .m-bd-credit[hidden] { display: none; }
-}
 @media (max-width: 900px) { .m-wi-rip td:last-child { display: none; } .m-wi-window .m-wi-rip td { white-space: normal; } .m-split--wi { grid-template-columns: minmax(0, 1fr); } .m-wi-edit { gap: 0.5rem; } .m-wi-hero { display: block; } .m-wi-hero .m-ovl-title { font-size: 1.5rem; line-height: 1.15; letter-spacing: 0.03em; } }
+
+/* v4.38: a list's rows answer to the width of the LIST, not the window. A list beside a side panel at 901-1240px was
+   500-560px wide while the window rules still drew desktop columns: the fixed columns took everything and the team's name
+   got 0-6px (Rankings, a team's Schedule) or was cut to 60-75px (Transfers, Prospects, Conferences). Measured 2026-12-29 at
+   1024px. These are the phone columns, applied by list width. */
+@container (max-width: 640px) {
+  .m-rowhead.m-row--rank, .m-row--rank { grid-template-columns: 3rem minmax(0, 1fr) 4.4rem 3.6rem 4.4rem; }
+  .m-rowhead.m-row--rank > span:nth-child(3), .m-row--rank > :nth-child(3) { display: none; }
+  .m-rowhead.m-row--sched, .m-row--sched { grid-template-columns: 3rem minmax(0, 1fr) 3.4rem 5.6rem 5.6rem; }
+  .m-row--sched > :nth-child(n+5):nth-child(-n+6), .m-rowhead.m-row--sched > :nth-child(n+5):nth-child(-n+6) { display: none; }
+  .m-rowhead.m-row--conf, .m-row--conf { grid-template-columns: 3rem minmax(0, 1fr) 3.8rem 3.4rem 3.4rem; }
+  .m-row--conf > :nth-child(4), .m-rowhead.m-row--conf > :nth-child(4), .m-row--conf > :nth-child(6), .m-rowhead.m-row--conf > :nth-child(6) { display: none; }
+  .m-rowhead.m-row--portal, .m-row--portal { grid-template-columns: 1.6rem minmax(0, 1fr) 3.2rem 2.8rem 3.8rem; }
+  .m-row--portal > :nth-child(n+4):nth-child(-n+5), .m-rowhead.m-row--portal > :nth-child(n+4):nth-child(-n+5) { display: none; }   /* the move's origin is on the player's panel */
+  .m-rowhead.m-row--cmp, .m-row--cmp { grid-template-columns: 2rem minmax(0, 1fr) repeat(3, 4.4rem); }   /* Compare keeps power, headline, results */
+  .m-row--cmp > :nth-child(n+6), .m-rowhead.m-row--cmp > :nth-child(n+6) { display: none; }
+  .m-rowhead.m-row--prospect, .m-row--prospect { grid-template-columns: 2.8rem minmax(0, 1fr) 3rem 4rem 3.6rem; }
+  .m-row--prospect > :nth-child(n+6), .m-rowhead.m-row--prospect > :nth-child(n+6) { display: none; }
+}
+
+
+/* v4.38: the narrowest lists (a phone, about 360px). Measured 2026-12-29 at 390px: Standings, the Playoff seed list and
+   Recruiting classes had no phone columns and gave the team's name 0px; a team's Schedule gave it 10px. Each row keeps its
+   number, the name and the one or two columns that matter there; the rest is on the row's own panel. Header cells and row
+   cells are hidden by the same index, so the two can never drift apart (the old generic rule hid header cell 4 only). */
+@container (max-width: 480px) {
+  .m-rowhead.m-row--rank, .m-row--rank { grid-template-columns: 2.4rem minmax(0, 1fr) 3.4rem 3.8rem; }
+  .m-list .m-row--rank > :nth-child(5), .m-list .m-rowhead.m-row--rank > :nth-child(5) { display: none; }
+  .m-rowhead.m-row--sched, .m-row--sched { grid-template-columns: 2.6rem minmax(0, 1fr) 5.4rem; }
+  .m-list .m-row--sched > :nth-child(n+3):nth-child(-n+6), .m-list .m-rowhead.m-row--sched > :nth-child(n+3):nth-child(-n+6) { display: none; }
+  .m-rowhead.m-row--stand, .m-row--stand { grid-template-columns: 1.8rem minmax(0, 1fr) 3.6rem 3.4rem; }
+  .m-list .m-row--stand > :nth-child(n+4):nth-child(-n+6), .m-list .m-rowhead.m-row--stand > :nth-child(n+4):nth-child(-n+6) { display: none; }
+  .m-rowhead.m-row--seed, .m-row--seed { grid-template-columns: 2.8rem minmax(0, 1fr) 4rem; }
+  .m-list .m-row--seed > :nth-child(n+3):nth-child(-n+4), .m-list .m-rowhead.m-row--seed > :nth-child(n+3):nth-child(-n+4) { display: none; }
+  .m-rowhead.m-row--class, .m-row--class { grid-template-columns: 2rem minmax(0, 1fr) 3.8rem 4rem; }
+  .m-list .m-row--class > :nth-child(n+4):nth-child(-n+5), .m-list .m-rowhead.m-row--class > :nth-child(n+4):nth-child(-n+5) { display: none; }
+  .m-rowhead.m-row--cmp, .m-row--cmp { grid-template-columns: 1.8rem minmax(0, 1fr) 4rem 4rem; }
+  .m-list .m-row--cmp > :nth-child(n+5), .m-list .m-rowhead.m-row--cmp > :nth-child(n+5) { display: none; }
+  .m-rowhead.m-row--portal, .m-row--portal { grid-template-columns: 1.6rem minmax(0, 1fr) 2.8rem 3rem 3.6rem; }
+  .m-list .m-row--portal > :nth-child(7) { display: block; }              /* a team's Transfers: HOME is a .m-pmeta, which the phone rule hid from the row only */
+  .m-list .m-rowhead.m-row--prospect > span:nth-child(4) { display: block; }  /* STARS: the phone rule hid it from the header only */
+}

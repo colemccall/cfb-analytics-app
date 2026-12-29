@@ -188,7 +188,6 @@ menuRouter.render = async function () {
     season: def.season === false ? null : MENU.season,
     route,
   });
-  if (menuChrome.tickerSeason !== MENU.season) menuChrome.loadTicker();      // the ticker is the top 25 of the season being viewed
   const tabs = safe(() => (def.tabs ? def.tabs(ctx) : null), null);
   this.tabs = tabs;
   menuChrome.setTabs(tabs);
@@ -211,8 +210,6 @@ menuRouter.render = async function () {
   }
   stage.querySelectorAll("[data-retry]").forEach(b => b.addEventListener("click", () => menuRouter.render()));
   if (!menuChrome.overlay) menuFocus.reset(def.prefer ? def.prefer(ctx) : null);      // a window the screen opened keeps the selection
-  // The slideshow behind the screen (home: famous stadiums; a team's screens: that team). Never waits on or blocks the screen.
-  fetchBackdrops().then(b => menuBackdrop.apply(route, b, ctx.team)).catch(() => menuBackdrop.show({ kind: "none" }));
   document.title = title === MENU_APPS[this.app].title ? title : `${title} — ${MENU_APPS[this.app].title}`;
 };
 

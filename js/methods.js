@@ -2056,6 +2056,56 @@ prospects    = matched recruits sorted by national_rank, first 400`,
     source: "scripts/18_export_recruiting.py · tests/test_export_contract.py (TestRecruitingBoard)",
   },
   {
+    id: "offseason-2027",
+    group: "data",
+    title: "The 2027 offseason file: the transfer portal linked to 2026 rosters, and the 2027 high school class",
+    summary: `The 2027 cycle's first data, in one file (data/offseason_2027.json, script 28). The transfer portal pool: every entry CFBD
+      lists for 2027 (2,814 on 2026-12-29), each FBS entrant matched to the row he had on his school's 2026 roster, so his 2026 rating to date
+      comes with him. The 2027 high school class: 3,437 recruits, the 2,820 committed to FBS schools grouped by school and ranked on the same
+      best-15 rule as the 2026 classes. And per team: roster size, how many have entered the portal, how many have committed in, and the
+      class. Nothing in the file is a 2027 rating or projection: those come after the title game, once a transfer term has passed its backtest.`,
+    inputs: [
+      { name: "Portal", source: "CFBD /player/portal?year=2027, through utils/api_client (cached); the raw rows frozen daily to data/raw/portal_2027/{date}.json, never rewritten", coverage: "2,814 entries; 2,556 dated in December 2026" },
+      { name: "2026 rosters", source: "data/rosters_2026.json (the app export): player_id, name, position group, class year, live_rating, live_status", coverage: "every FBS team" },
+      { name: "2027 class", source: "CFBD /recruiting/players?year=2027", coverage: "3,437 recruits, 3,234 committed (2,820 to FBS schools)" },
+      { name: "Return rates", source: "rosters_2023 to rosters_2026: who on one season's roster is on any FBS roster the next", coverage: "47,735 player-seasons" },
+    ],
+    formula: `origin    = the entry's origin school -> an FBS team_id, else "fcs" (not matched; 941 entries)
+link      = the origin team's 2026 roster only, by folded name (lower case, accents, punctuation and Jr./II/III removed):
+            one exact match -> linked; else difflib.get_close_matches(cutoff 0.86) with one candidate -> linked ("close");
+            two or more rows with that name -> "ambiguous", not linked; none -> "none"
+rating_2026 = live_rating when live_status == "rated", else null   (never a projection, never a recruiting-basis number)
+class rank  = mean composite of the school's best 15 committed recruits; under 15 commits -> unranked
+return_rate(class year y) = share of players in year y on one roster who are on any FBS roster the next season, 2023-24 to 2025-26
+scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped)`,
+    reality: `As stated. A name is looked for on the origin school's roster only, so a player listed under a school he never played for is not
+      linked rather than linked to someone else. The 2027 class is not matched to player records (none exist before a player's first season),
+      so its rank uses every committed recruit, where the 2026 class rank uses matched recruits only.`,
+    why: `The portal window opens in early January 2027 and many players have announced already (owner, 2026-12-29). The first thing a reader can use is who has left and what he
+      was rated, which needs only a correct link, not a model. Linking to the origin roster alone trades a few misses for no false links: a
+      false link would put another player's rating on an entrant.`,
+    evidence: [
+      { label: "Entries from FBS schools linked to their 2026 roster row", value: "1,818 of 1,873 (97.1%): 1,811 exact, 7 close, 7 ambiguous, 48 none" },
+      { label: "Close links, read by hand", value: "7 of 7 correct (spelling variants such as \"Cam Netwon\" for Cam Newton)" },
+      { label: "Ambiguous names, read by hand", value: "7 of 7 are one player listed twice on one 2026 roster under two player_ids, a roster data issue, so none is guessed" },
+      { label: "FCS origins, read by hand", value: "941 of 941 are FCS schools" },
+      { label: "Entrants with a 2026 rating to date", value: "1,098; the rest played too little to be rated, or are offensive linemen (not rated)" },
+      { label: "Return rate by class year, 2023-26", value: "year 1 77.5%, 2 77.0%, 3 75.3%, 4 63.9%, 5 42.8%, 6 23.1%" },
+    ],
+    limits: `**Not a 2027 number of any kind.** Every rating is 2026's to date, and a player who moves will play a new role on a new team: the one
+      measured adjustment so far is G5 to P4, about −4.5 in year one. **The pool is entrants only**: it does not know who will turn pro, graduate
+      or quit, and class year cannot stand in for that (43% of fifth-years and 64% of fourth-years were back on a roster). **Commitments lag**: 4
+      of 2,814 had a destination on 2026-12-29, before the window opened. CFBD adds and dates entries on its own schedule, so the counts move
+      daily and the frozen snapshots are the record. The class rank is the site's own summary, not a published ranking. FCS entrants are listed
+      but carry no rating.`,
+    alternatives: [
+      { label: "Infer departures from class year (seniors and fifth-years leave)", basis: "rosters 2023-2026", status: "rejected", note: "42.8% of fifth-year and 63.9% of fourth-year players were on an FBS roster the next season, so a class-year rule would wrongly remove about half of them. Only confirmed portal entries count as leaving." },
+      { label: "Link a portal name against every 2026 roster", basis: "the 2027 pool", status: "rejected", note: "Common names appear on several rosters, and a wrong link puts another player's rating on an entrant. The origin school's roster alone links 97.1% with no false link found in the hand check." },
+    ],
+    changelog: [{ version: "v4.38", change: "New: the 2027 portal pool, the 2027 class and per-team offseason counts." }],
+    source: "scripts/28_offseason_2027.py; data/offseason_2027.json; data/raw/portal_2027/; tests/test_offseason_2027.py",
+  },
+  {
     id: "ea-removed",
     group: "data",
     title: "EA CFB 27 ratings were removed from the project",

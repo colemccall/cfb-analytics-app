@@ -175,6 +175,11 @@ for (const [themeName, t] of Object.entries(themes)) {
     check(name, "ink on --m-text (key glyphs)", m["m-bg-0"], m["m-text"], 7.0);
     check(name, "ink on --m-muted (bumpers)", m["m-bg-0"], m["m-muted"], 4.5);
     check(name, "line vs --m-panel-bot", m["m-line"], m["m-panel-bot"], 1.8);
+    // v4.39: each app's colour marks where you are (a dot and an underline in the bars, never text): non-text contrast, 3:1
+    // (WCAG 1.4.11), on the app bar's ground and the page's.
+    for (const app of ["dynasty", "season", "whatif", "recruiting", "library"]) {
+      for (const f of ["m-panel-bot", "m-bg-0", "m-bg-1"]) check(name, `app-${app} mark on --${f}`, m[`m-app-${app}`], m[f], 3.0);
+    }
     // v4.26: the data colours (styles.css) are drawn on the menu's grounds too, not only on --surface: the light-mode green
     // passed on --surface and measured 3.6 to 3.9:1 on the menu's light panels (tools/ui-smoke/a11y.mjs).
     const site = themes[mode] || {};

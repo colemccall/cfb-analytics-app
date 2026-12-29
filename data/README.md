@@ -17,7 +17,7 @@ How they are made: `cfb-analytics-pipeline/docs/DATA_FLOW.md`.
 | `cards/` | player shard | 12 `--cards` | Player cards (1,024 shards). |
 | `research/index.json` | — | 12 | The Published Findings list. It is `[]`: the publishing path is not wired (root `CLAUDE.md` §6). |
 | `manifest.json` | — | 12 | Which seasons exist and which are projected; `js/config.js` must agree (`tests/test_frontend_config.py`). |
-| `headshots.json`, `backdrops.json`, `api_availability.json` | — | 19, 20, 09 | Images and the API coverage table. |
+| `headshots.json`, `api_availability.json` | — | 19, 09 | Headshots and the API coverage table. (`backdrops.json` was deleted in v4.39 with the photo backdrops.) |
 
 **Size.** About 600 MB in about 1,320 files. GitHub Pages publishes up to 1 GB, so large additions need a reason.
 The weekly files cost about 4 MB per season.

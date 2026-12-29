@@ -81,21 +81,22 @@ const GUIDE = [
     id: "getting-around",
     group: "start",
     title: "Getting around",
-    summary: `The whole site is one menu. Seven sections run along the top (Home, My Team, Season, Teams, Players,
-      Recruiting, About); under them a second bar lists the pages of the section you are in, with the current one
-      marked. Use the mouse, the keyboard (Enter opens, Esc goes back) or a game controller. Almost every team and
-      player name is a button to its page: a **team** opens its team page, a **player** opens his card.
+    summary: `The whole site is one page with four apps and a library. The bar across the top names them: **Dynasty** (one
+      team), **Season** (the league this year), **What If** (change a result), **Recruiting** (classes and the portal) and
+      **Library** (how every number is made). The one you are in is underlined in its own colour; on a phone the bar sits
+      along the bottom. Under it, the screen's title and the pages of the app, with the current one underlined. Almost every
+      team and player name is a button to its page: a **team** opens its team page, a **player** opens his card.
 
       Addresses carry their place, so a page can be shared or bookmarked: \`menu.html#/team/13\` is a team, \`menu.html#/player/57596\`
       a card, and \`menu.html?player=57596&season=2024\` or \`menu.html?team=Boise%20State&season=2013\` opens that player or
       team in that season. The old page addresses (players.html?player=…, teams.html?team=…, methods.html#ol and the rest)
       still work: each forwards here.`,
     controls: [
-      { name: "Season stepper (◀ ▶, Y)", what: "Sets the season the whole menu shows: every page, the ticker and the rankings follow it. Remembered on this device." },
-      { name: "Menu (Start, H)", what: "The quick menu: every screen in one list, plus Change Year and Light or Dark mode. Back or Menu closes it." },
+      { name: "Season stepper (◀ ▶)", what: "Beside the title. Sets the season the whole site shows: every page and the rankings follow it. Remembered on this device." },
+      { name: "All pages", what: "In the top bar: every screen of every app in one list, plus Change Year and Light or Dark mode. A click outside it closes it." },
       { name: "Light / Dark mode", what: "Remembered on this device; every coloured number repaints in the new mode's palette." },
       { name: "Search boxes", what: "Players, the Transfer Portal and Talent vs Production each have one. Type to narrow; Esc or Enter leaves the box without leaving the page. What you typed is kept while you change position or season." },
-      { name: "Column headings", what: "On a roster, click a heading to sort by it. The Sort button in the bar below cycles through the sorts for Players and rosters." },
+      { name: "Column headings", what: "On a roster, click a heading to sort by it. On Players, the Sort button beside the filters cycles through the sorts." },
       { name: "My Team", what: "Follow a team from its page. Home shows it, My Team opens it, and the short menu entries default to it." },
     ],
     tips: [
@@ -258,31 +259,31 @@ const GUIDE = [
     id: "page-menu",
     group: "pages",
     title: "The menu: home, teams and players",
-    summary: `The app is one menu laid out like the franchise menus of an early-2010s console football game. It opens on the
-      home page: the top ten teams, the best players, last week's results and the coming week's games, the playoff picture, the
+    summary: `The app is one page, first laid out like the franchise menus of an early-2010s console football game and, since
+      v4.39, a plain app bar over the same screens (no photographs, no button bar along the bottom). Season opens on This Week: the top ten teams, the best players, last week's results and the coming week's games, the playoff picture, the
       biggest rating movers, the best recruiting classes and the biggest transfers, with quick links to every screen along the top.
       Every row on it is a link: a team opens its page, a player opens his card, a game opens either team. Any team has a page
       (roster, depth chart, schedule, recruiting, transfers, history, and its top players); a team's page, a ranking, a standing,
-      a schedule opponent, a bracket box, a recruiting class and the scores ticker all lead to it. You can follow one team (on its
+      a schedule opponent, a bracket box and a recruiting class all lead to it. You can follow one team (on its
       page) to keep it on the home page; nothing requires it. A player card opens on an Overview (his three ratings, his key
       stats, how the rating is built), with Stats (every stat, regular season, postseason and total) and Career (every season,
       with totals) one tab away. It reads the same data as the rest of the site, so a number here is the same number there.
-      The look is original; the layout is from the author's memory of that style and may not match it exactly.
+      The look is original.
 
       A 2026 roster row and player card show three ratings side by side: last season, the preseason
       projection, and earned to date. They are never combined.`,
     controls: [
-      { name: "Mouse", what: "The bar along the bottom is a row of buttons: Back, Year, Menu (every screen), Sort where a list has one, and Light or Dark mode. Hover moves the highlight, click opens. A team, player, game or ranking row opens its page. Tabs along the top are clickable." },
-      { name: "Keyboard", what: "There are no arrow-key or WASD controls: the menu is for the mouse and a controller. Esc or Backspace goes back and Enter opens the highlighted item; Esc on the home page opens the quick menu. Everything else is a button on screen." },
-      { name: "Game controller", what: "Plug one in and press any button. Controller movement turns on when a pad is plugged in and you press a button: D-pad or left stick moves; A selects; B goes back; X sorts; Y changes season; LB and RB switch tabs; Start opens the quick menu; Select switches light and dark. The bar at the bottom then shows the controller buttons." },
+      { name: "Mouse or touch", what: "Everything is a button on screen: the apps in the top bar, the pages under the title, the season stepper, All pages, Light or Dark, and Sort where a list has one. A team, player, game or ranking row opens its page. The browser's Back goes back." },
+      { name: "Keyboard", what: "Tab moves between buttons and Enter opens; Esc or Backspace goes back. There are no arrow-key or WASD controls." },
+      { name: "Game controller", what: "Still works, and is being retired (the owner does not need it): D-pad or left stick moves; A selects; B goes back; X sorts; Y changes season; LB and RB switch tabs; Start opens All pages; Select switches light and dark. No on-screen labels are drawn for it." },
     ],
     tips: [
-      "The bar along the bottom always lists what the buttons do on the current screen.",
+      "The colour of the underline in the top bar tells you which app you are in.",
       "Your followed team and season are remembered on this device.",
-      "Any team name or player row is a link; the ticker along the bottom links to the top 25.",
+      "Any team name or player row is a link.",
     ],
-    limits: `Controller support follows the browser's standard gamepad layout and has been tested here with a
-      simulated pad only; an unusual controller may map differently. The depth chart is the order the ratings
+    limits: `Controller support is being retired (phase 6 of the hub plan); until then it follows the browser's standard gamepad
+      layout and has been tested here with a simulated pad only. The depth chart is the order the ratings
       imply, not an official chart. Polls are not shown (none are on disk), and the recruiting class rank is
       our own summary: see the recruiting entry in Methods.`,
   },

@@ -303,28 +303,17 @@ menuRouter.register("team", {
     const team = menuViewTeam(ctx, d);
     ctx.team = team; ctx.d = d;
     if (!team) return menuErrorPanel(`That team is not in the ${MENU.season} list.`, true);
-    const to = (label, route, hint) => `<button class="m-item" type="button" data-nav data-nav-group="team" data-to="${route}" data-hint="${_esc(hint)}"><span class="m-item-label">${label}</span></button>`;
     const mine = team.id === MENU.teamId;
-    return `<div class="m-split m-split--hub">
-      <nav class="m-panel m-menu" aria-label="${_esc(team.school)}">
-        ${to("Roster", menuTeamPath(team.id, "roster"), "Every player, with last season, projection and to-date ratings.")}
-        ${to("Depth Chart", menuTeamPath(team.id, "depth"), "Position groups ordered by the to-date rating. Not an official chart.")}
-        ${to("Ratings", menuTeamPath(team.id, "ratings"), "The rating broken into pass and run, offense and defense, the offensive line as a unit, and the team's per-game numbers.")}
-        ${to("Schedule", menuTeamPath(team.id, "schedule"), "Every game, byes, bowls, the result so far and what is next.")}
-        ${to("Recruiting", menuTeamPath(team.id, "recruiting"), "The recruiting class, with a map of where the players come from.")}
-        ${to("Transfers", menuTeamPath(team.id, "transfers"), "Players coming in and going out, with the rating before and after.")}
-        ${to("History", menuTeamPath(team.id, "history"), "Every season: record, conference and ratings.")}
-        <button class="m-item" type="button" data-nav data-nav-group="team" data-follow data-hint="${_esc(mine ? "Stop following this team." : "Follow this team: the home page shows it and the short menu entries open it.")}">
-          <span class="m-item-label">${mine ? "Following ✓" : "Follow this team"}</span></button>
-      </nav>
-      <div class="m-stack">${menuTeamPanel(d, team)}
-        <section class="m-panel" id="m-top"><h3 class="m-h3">Top players</h3><p class="m-empty">Loading…</p></section>
-        ${CONFIG.WEEKLY_SEASONS.includes(MENU.season) ? '<section class="m-panel" id="m-weekly"><h3 class="m-h3">Week by week</h3><p class="m-empty">Loading…</p></section>' : ""}</div>
-    </div>
-    <div class="m-hint" id="m-hint"></div>`;
+    // v4.39: the page row above lists the team's pages, so the list of them that stood beside this panel (a controller menu) is
+    // gone; Follow, which was the last item of that list, is a button in the panel's own row.
+    return `<div class="m-stack m-teamhub">
+      <div class="m-facts m-viewbar"><button class="m-chip${mine ? " is-view" : ""}" type="button" data-nav data-nav-group="team" data-follow title="${_esc(mine ? "Stop following this team." : "Follow this team: the front door and This Week show it, and All pages opens it.")}">${mine ? "Following ✓" : "Follow this team"}</button></div>
+      <div class="m-teamhub-grid">${menuTeamPanel(d, team)}
+        <section class="m-panel" id="m-top"><h3 class="m-h3">Top players</h3><p class="m-empty">Loading…</p></section></div>
+        ${CONFIG.WEEKLY_SEASONS.includes(MENU.season) ? '<section class="m-panel" id="m-weekly"><h3 class="m-h3">Week by week</h3><p class="m-empty">Loading…</p></section>' : ""}
+    </div>`;
   },
   mount(stage, ctx) {
-    menuMountHints(stage);
     const team = ctx.team;
     stage.querySelector("[data-follow]")?.addEventListener("click", () => {
       MENU.teamId = team.id === MENU.teamId ? null : team.id;
@@ -337,14 +326,6 @@ menuRouter.register("team", {
     const weekly = stage.querySelector("#m-weekly");
     if (weekly) menuFillWeeklyTeam(weekly, team, ctx.d);
   },
-  prefer: () => ".m-item",
+  prefer: () => "[data-follow]",
 });
 
-// Makes the hint line under a menu list follow the selection: each item carries its own data-hint.
-function menuMountHints(stage) {
-  const hint = stage.querySelector("#m-hint");
-  stage.addEventListener("menu:select", e => {
-    const it = e.target.closest && e.target.closest("[data-hint]");
-    if (it && hint) hint.textContent = it.dataset.hint || "";
-  });
-}
