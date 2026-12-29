@@ -33,6 +33,86 @@
 
 const CHANGES = [
   {
+    id: "v4.41-hub-phase-3",
+    version: "v4.41",
+    date: "2026-12-29",
+    title: "Hub overhaul phase 3: every link that leaves an app names the app it opens",
+    summary: `Phase 3 of docs/PLAN_2026-12_HUB_OVERHAUL.md. A link from one app into another is drawn as menuGo: the destination app's dot and name, then where in it. The owner approved all six phases on 2026-12-29.
+      - A team's page (in Dynasty, or opened inside another app) gains its place in the rankings (Season) and Change a result (What If).
+      - Rankings gains Change a result, and a team's earned panel gains Change its results.
+      - The game page's link to What If is the same box.
+      - In a page row, a hand-off wears its app's dot and says the app: "Real rankings in Season" (What If), "Open in Dynasty" (a team's page in another app). The ↗ marks are gone.
+      A link that names a team's place in the rankings opens Rankings with that team selected and scrolled to. Below the top 25, its row is added under the gap, as your own team's is. The test is a smoke check that walks 16 screens: every team logo outside the screen's own header is inside a link or a button, and every link to another app carries that app's dot. No number changed.`,
+    motivation: `Owner, 2026-12-29: "clear connectivity between each one", and "i approve all 6 phases of work". The plan's phase 3 test: every screen that names a team links to it, and every link that leaves an app names the app.`,
+    did: [
+      { what: "menuGo gains compact (one line, for a row of chips) and focus (a team id the destination selects). menuRouter.follow carries focus in MENU.focus; Rankings reads it once and clears it", why: "\"#28 in the rankings\" that opened the top of the list made you look for #28.", cost: "MENU.focus is set by a click and read by one screen. A Back into Rankings selects the first row, as before." },
+      { what: "menuTeamGo on a team's Overview: Season (#N in the rankings) and What If (Change a result), each left out when you are already in that app", why: "The team page was the hub of Dynasty with no way to the other two apps that are about the same team.", cost: "The Follow row is two boxes longer." },
+      { what: "Rankings: the What if? chip becomes a What If box (and is shown only for a season What If can solve, 2016 on); the earned panel adds Change its results (current week only)", why: "Named the app; the old chip opened #/whatif, which What If treats as Start.", cost: "None." },
+      { what: "menuNavButton: a page-row link to another app has the app's dot and, unless its label already names it, \" in {App}\" after the label. MENU_APPS labels lose ↗", why: "↗ meant \"opens somewhere else\" without saying where.", cost: "\"Real rankings in Season\" is longer than \"Real Rankings ↗\"." },
+      { what: "GUIDE the-apps lists seven links between apps (was five), so Start Here and How It Works say what the screens now do", why: "The registry is the text of Start Here.", cost: "None." },
+      { what: "Smoke check 'every team logo on a screen is a link, and every link that leaves an app names the app it opens': 16 screens across the four apps; then the rankings box on a team page must select that team", why: "Phase 3's test, so the rule is enforced rather than remembered.", cost: "Adds about 41 s to the suite." },
+    ],
+    tried: [
+      { what: "Counting a logo inside any button that is not a link (What If's pickers) as unlinked", result: "6 failures on What If Start, all of them buttons that choose that team for a scenario, which is what that screen is for.", verdict: "rejected" },
+      { what: "Linking the screen's own team in its header (the team card's head, the schedule's band)", result: "It would link the page to itself.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Screens walked by the check", before: "—", after: "16, in four apps" },
+      { label: "Team logos not inside a link or button (outside the screen's own header)", before: "0 found once the rule above was settled", after: "0" },
+      { label: "Links to another app without that app's name on them, on those screens", before: "3 (Real Rankings ↗, Open in Dynasty ↗, What if? chip); the game page's said What If in text", after: "0" },
+      { label: "Clicks from a team's page to its row in the rankings", before: "2 and a scroll (Season, Rankings, find it)", after: "1" },
+    ],
+    gates: [
+      { check: "UI smoke, phase 3 check alone", result: "1/1 pass (41 s)" },
+      { check: "pytest", result: "741 passed, 1 failed: the known recruiting-basis test (open since v4.20)" },
+      { check: "UI smoke (tools/ui-smoke/smoke.mjs)", result: "90/93. The three failures are the long-standing ones (team weekly chart's grade markers, the player weekly table's row count, the whatif.html tour timeout); the landing, Start Here and phase 3 checks pass" },
+    ],
+    unfixed: `The focus is the one hand-off that selects its target; the others land on the screen's default selection, and What If opens the team's games rather than one game. Phase 6 removes the selection layer (menuFocus) that the focus uses, so it must be rebuilt as a scroll and a highlight then. The landing's hero button opens Dynasty without the box treatment: every link on the landing leaves it, so it is exempt. Player cards opened from Recruiting stay in Recruiting; whether a player's card should hand off to Dynasty is not decided.`,
+    methods: [],
+    files: ["js/menuChrome.js", "js/menuRouter.js", "js/menuScreens.js", "js/menuScreensLeague.js", "js/menuGame.js", "js/menuApps.js", "js/guide.js", "css/menu.css", "js/config.js", "menu.html", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
+    id: "v4.40-hub-phase-2",
+    version: "v4.40",
+    date: "2026-12-29",
+    title: "Hub overhaul phase 2: a landing page and Start Here, both reading the How It Works registry",
+    summary: `Phase 2 of docs/PLAN_2026-12_HUB_OVERHAUL.md. The front door (#/apps, now titled Home) is rebuilt as a landing page in four blocks.
+      1. A hero: what the site is in one line, a button that opens your team (or picks one), a Start Here button and the top five.
+      2. When you follow a team, a strip with one box into each app: its page (Dynasty), its place in the rankings (Season), its games (What If) and its class (Recruiting). Each box names the app it opens, in that app's colour.
+      3. A card per app: its name (the card's button), the one question it answers, a live line and at most three pages.
+      4. The library in one line.
+      Start Here (#/start, the first library page) is four numbered steps, one per app, then how the apps link to each other, how to read a number (the tier scale and four marks) and how to get around. Every word of it is read from the GUIDE registry, so it cannot say something How It Works does not. That needed one new entry, the-apps, and a brief flag on four marks. The box that names its destination app is a component (menuGo), built here for the landing's team strip and for phase 3. No number changed.`,
+    motivation: `Owner, 2026-12-29: "Nice so much better. Let's commit, continue with phase 2. I want to work through all phases", after asking for "a landing page, instructions on how to use the app, and clear connectivity between each one". The plan's phase 2 test: every app reachable in one click from the landing; every GUIDE entry still renders.`,
+    did: [
+      { what: "The landing page (menuApps.js): the hero with the top five; Open {your team} or Pick your team; New here? Start here; the followed team's strip of four boxes, one per app; four app cards; the library line", why: "The v4.35 front door was four page lists (14 links) and two research cards under a follow strip: it said where things were but not what to do first.", cost: "A card lists at most three pages (Season's eight, the What If ideas and the newest research are one click further in). The newest-research cards are gone from the landing." },
+      { what: "Start Here (#/start): the steps, the links between apps, the rating scale, four marks and the controls, each block ending at its full entry in How It Works", why: "\"instructions on how to use the app\", without a second copy of the guide that could drift from it (the guide replaced info.html in 2026-09 for exactly that reason).", cost: "It is only as current as the GUIDE text: if an entry is wrong, both pages are." },
+      { what: "GUIDE entry the-apps (group Start here): the four apps, each with its question, what it holds and a first page, and the links that exist today between them. The marks Rating pill, To-date rating, The three ratings and Not rated carry brief: true. guidePage.js renders the new apps and connects fields as two tables", why: "Start Here is drawn from it, and How It Works shows the same entry.", cost: "The contract gained two optional fields (apps, connects)." },
+      { what: "menuGo(app, label, to) in menuChrome.js: a box with the app's dot and name, then the destination", why: "The plan's principle: a link that leaves the app you are in says which app it opens. Phase 3 puts it on the team, rankings, game, class and portal screens.", cost: "None yet; it is used only on the landing." },
+      { what: "Start Here is the first library page (MENU_LIBRARY_PAGES), so it shows in the library row and All pages, and is marked as Library in the app bar. All pages' last two headings are LIBRARY and HOME; its Recruiting column is RECRUITING, as the bar spells it", why: "One name per place everywhere.", cost: "None." },
+      { what: "Season's card line no longer repeats #1 (the top five above it does); the Dynasty card says Following {team} when the strip below it has the record", why: "Less said twice.", cost: "None." },
+      { what: "The smoke suite: the front-door check becomes the landing check (each card opens its app's start, the hero, the top five, the library line, the followed team's four boxes each naming its app) and a new Start Here check (four steps, every connection and brief mark from GUIDE, the scale, and every GUIDE entry still opening in How It Works)", why: "Phase 2's test, run by the suite rather than by hand.", cost: "None." },
+    ],
+    tried: [
+      { what: "A How they connect map on the landing (the prototype had one)", result: "It doubled the landing's height at 1280×800 and repeated what the followed team's strip already shows.", verdict: "rejected" },
+      { what: "Start Here's text written into the screen, as the prototype did", result: "That would be a second guide; GUIDE's rule is that nothing restates what another registry holds.", verdict: "rejected" },
+      { what: "Classes m-hero and m-step for the new blocks", result: "Both were taken: m-hero is the player card's head (a 2 px border appeared round the landing) and m-step is the season stepper's arrows (they dropped out of line). Renamed m-lead and m-startstep.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Buttons on the landing, first visit (counted in the page)", before: "25: 4 Open, 14 app pages, Pick a team, 4 library, 2 research", after: "25: 4 card names, 9 app pages, 2 hero buttons, 5 top teams, Full rankings, 4 library. The same number; the difference is that two of them lead" },
+      { label: "Clicks from the landing to each app's start", before: "1 (Open on each card)", after: "1 (the card's name), and the hero's button for Dynasty" },
+      { label: "Where the library starts at 1024×768, first visit", before: "about 1,200 px (two rows of tall cards)", after: "756 px" },
+      { label: "Sideways scroll on a phone (375 px): landing, Start Here", before: "0, —", after: "0, 0" },
+      { label: "GUIDE entries that render in How It Works", before: "18", after: "19 (the-apps added)" },
+    ],
+    gates: [
+      { check: "pytest", result: "741 passed, 1 failed: the known recruiting-basis test (open since v4.20)" },
+      { check: "UI smoke (tools/ui-smoke/smoke.mjs)", result: "90/93. The three failures are the long-standing ones (team weekly chart's grade markers, the player weekly table's row count, the whatif.html tour timeout); the landing, Start Here and phase 3 checks pass" },
+    ],
+    unfixed: `The links between apps (phase 3) are still unlabelled everywhere but the landing's team strip; the-apps lists only the five that exist. "#N in the rankings" opens the rankings at the top, not at the team. The landing is still the menu's grid of panels; the panels' glossy console look is not touched (that is the owner's next round of feedback). The old How It Works entry page-menu still describes the app as a console-style menu in its first paragraph. Performance is unchanged (phase 4): the landing fetches the teams files and the recruiting classes.`,
+    methods: [],
+    files: ["js/menuApps.js", "js/menuChrome.js", "js/guide.js", "js/guidePage.js", "css/menu.css", "js/config.js", "menu.html", "js/README.md", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.39-hub-phase-1",
     version: "v4.39",
     date: "2026-12-29",

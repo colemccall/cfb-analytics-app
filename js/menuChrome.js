@@ -17,6 +17,15 @@ const menuChrome = { el: {}, prompts: [], toastTimer: null };
 // Log), which open in whichever app you are in, and from the bar in the front door.
 const MENU_BAR_APPS = [["dynasty", "Dynasty"], ["season", "Season"], ["whatif", "What If"], ["recruiting", "Recruiting"], ["library", "Library"]];
 
+// A link that leaves the app you are in for another (v4.40, hub plan phases 2-3): a box that names the app it opens, in that app's
+// colour, then where in it. `app` is a MENU_BAR_APPS id; "library" opens in the app you are in, so it carries no data-app.
+// `compact` draws it as one line, for a row of chips; `focus` is a team id the destination selects (Rankings reads it, menuRouter.follow).
+function menuGo(app, label, to, { sub = "", compact = false, focus = null } = {}) {
+  const name = (MENU_BAR_APPS.find(a => a[0] === app) || [, app])[1];
+  return `<button class="m-go${compact ? " m-go--compact" : ""} m-go--${_esc(app)}" type="button" data-nav data-nav-group="links"${app !== "library" ? ` data-app="${_esc(app)}"` : ""} data-to="${_esc(to)}"${focus != null ? ` data-focus="${_esc(focus)}"` : ""}>
+      <span class="m-go-app"><i class="m-appdot"></i>${_esc(name)}</span><span class="m-go-label">${_esc(label)}${sub ? ` <small>${_esc(sub)}</small>` : ""} →</span></button>`;
+}
+
 // Builds the frame inside `root` once: app bar, header, page bars, stage and toast. Returns the stage element, which the router
 // fills with each screen.
 menuChrome.build = function (root) {
@@ -105,7 +114,7 @@ const MENU_TEAM_PAGES = [["Overview", "", ["team"]], ["Roster", "roster", ["rost
   ["Schedule", "schedule", ["schedule", "game"]], ["Recruiting", "recruiting", ["team-recruiting"]], ["Transfers", "transfers", ["team-portal"]],
   ["History", "history", ["team-history"]]];
 const MENU_TEAM_ROUTES = new Set(MENU_TEAM_PAGES.flatMap(p => p[2]));
-const MENU_LIBRARY_PAGES = [["How It Works", "#/guide", ["guide"]], ["Methods", "#/methods", ["methods"]], ["Research", "#/research", ["research"]], ["Build Log", "#/changes", ["changes"]]];
+const MENU_LIBRARY_PAGES = [["Start Here", "#/start", ["start"]], ["How It Works", "#/guide", ["guide"]], ["Methods", "#/methods", ["methods"]], ["Research", "#/research", ["research"]], ["Build Log", "#/changes", ["changes"]]];
 const MENU_APPS = {
   front: { label: "All Apps", title: "CFB Analytics", file: "menu.html", start: "#/apps", screens: ["apps"],
     pages: [["Dynasty", "#/team", [], null, "dynasty"], ["Season", "#/home", [], null, "season"], ["What If", "#/whatif/start", [], null, "whatif"],
@@ -117,7 +126,7 @@ const MENU_APPS = {
             ["The Season", "#/season", ["season"]], ["Compare", "#/compare", ["compare"]], ["Players", "#/players", ["players", "scatter"]]],
     subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] } },
   whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
-    pages: [["What If", "#/whatif/start", ["whatif"]], ["Real Rankings ↗", "#/rankings", [], null, "season"]] },
+    pages: [["What If", "#/whatif/start", ["whatif"]], ["Real rankings", "#/rankings", [], null, "season"]] },
   recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/recruiting", screens: ["recruiting", "portal"],
     pages: [["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
             ["Transfer Portal", "#/portal", ["portal"]]] },
@@ -185,15 +194,19 @@ menuChrome.bars = function (app, route, team) {
     top = menuPageRows(A.pages, route);
     const on = (A.pages || []).find(p => A.subs && A.subs[p[1]] && p[2].includes(route.id));
     if (on) sub = menuPageRows(A.subs[on[1]], route);
-    else if (teamScreen && teamId) sub = [...teamRows(), { label: "Open in Dynasty ↗", to: location.hash || menuTeamPath(teamId), here: false, app: "dynasty", handoff: true }];
+    else if (teamScreen && teamId) sub = [...teamRows(), { label: "Open in Dynasty", to: location.hash || menuTeamPath(teamId), here: false, app: "dynasty", handoff: true }];
     else if (library) sub = menuPageRows(MENU_LIBRARY_PAGES, route);
   }
   return { top, sub };
 };
 
-// A bar button. `app` makes it a hand-off: it opens its route in that app.
+// A bar button. `app` makes it a hand-off: it opens its route in that app. A hand-off to another app (v4.40) wears that app's dot and
+// says the app's name, as every link that leaves an app does (menuGo).
 function menuNavButton(p, cls, group) {
-  return `<button class="${cls}${p.here ? " is-here" : ""}${p.handoff ? ` ${cls}--handoff` : ""}" type="button" data-nav data-nav-group="${group}" data-to="${_esc(p.to)}"${p.app ? ` data-app="${p.app}"` : ""}${p.here ? ' aria-current="page"' : ""}>${_esc(p.label)}</button>`;
+  const away = p.app && p.app !== (menuRouter.app || "front") && p.app !== "front";
+  const name = away ? (MENU_BAR_APPS.find(a => a[0] === p.app) || [, p.app])[1] : "";
+  const label = away && !p.label.includes(name) ? `${p.label} in ${name}` : p.label;
+  return `<button class="${cls}${p.here ? " is-here" : ""}${p.handoff ? ` ${cls}--handoff` : ""}${away ? ` ${cls}--away m-go--${p.app}` : ""}" type="button" data-nav data-nav-group="${group}" data-to="${_esc(p.to)}"${p.app ? ` data-app="${p.app}"` : ""}${p.here ? ' aria-current="page"' : ""}>${away ? '<i class="m-appdot" aria-hidden="true"></i>' : ""}${_esc(label)}</button>`;
 }
 
 // Draws the app bar and the app's page bars. `route` is the parsed route; `team` the team on the screen. The app bar marks the app
@@ -300,8 +313,8 @@ menuChrome.openMenu = function () {
       <div class="m-ovl-cols">
         <div>${teamCol}</div>
         <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "This Week")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/conferences", "Conferences")}${item("#/playoff", "Playoff Picture")}${item("#/season", "The Season")}${item("#/compare", "Compare ratings")}${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}</div>
-        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING &amp; PORTAL</h3>${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
-        <div><h3 class="m-ovl-h">RESEARCH &amp; METHODS</h3>${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">FRONT DOOR</h3>${item("#/apps", "All Apps", "front")}</div>
+        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING</h3>${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
+        <div><h3 class="m-ovl-h">LIBRARY</h3>${item("#/start", "Start Here")}${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">HOME</h3>${item("#/apps", "Home", "front")}</div>
       </div>
       <div class="m-ovl-opts">
           <button class="m-item" type="button" data-nav data-nav-group="ovl" data-act="season"><span class="m-item-label">Change Year</span></button>

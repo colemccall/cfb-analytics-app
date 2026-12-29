@@ -435,18 +435,23 @@ check("menu: a rostered player with no ratings row still opens a card, with a st
 });
 
 
-check("menu: the front door lists the four apps with their pages, and each card opens its app at its own address", async ctx => {
+check("menu: the landing page reaches every app in one click, and the team you follow gets one link into each", async ctx => {
   const page = await openPage(ctx, "menu.html");
   await waitCount(page, ".m-appcard", 4);
   assert(await page.locator(".m-tile").count() === 0, "a first visit was sent to team select");
-  const names = (await page.locator(".m-appcard .m-appname").allInnerTexts()).map(t => t.toUpperCase()).join("|");
-  assert(names === "DYNASTY|SEASON|WHAT IF|RECRUITING & PORTAL", `the apps are ${names}`);
-  // v4.39: the app bar names the five places; the front door has no page row of its own (its pages ARE the apps).
+  const names = (await page.locator(".m-appcard .m-appname").allInnerTexts()).map(t => t.trim().toUpperCase()).join("|");
+  assert(names === "DYNASTY|SEASON|WHAT IF|RECRUITING", `the apps are ${names}`);
+  // v4.39: the app bar names the five places; the landing has no page row of its own (its pages ARE the apps).
   const bar = (await page.locator(".m-appsnav .m-appbtn").allInnerTexts()).map(t => t.trim().toUpperCase()).join("|");
   assert(bar === "DYNASTY|SEASON|WHAT IF|RECRUITING|LIBRARY", `the app bar is ${bar}`);
-  assert(await page.locator(".m-appbtn.is-here").count() === 0 && await page.locator(".m-nav .m-navbtn").count() === 0, "the front door marks an app or draws a page row");
-  assert(await page.locator(".m-library .m-chip[data-to]").count() === 4 && await page.locator(".m-library .m-applink--finding").count() === 2, "the research library and the two newest findings are not under the apps");
-  assert(!/classes$/.test((await page.locator('[data-now="dynasty"]').innerText()).trim()) && (await page.locator(".m-appnow").count()) === 4, "a card has no live line");
+  assert(await page.locator(".m-appbtn.is-here").count() === 0 && await page.locator(".m-nav .m-navbtn").count() === 0, "the landing marks an app or draws a page row");
+  // v4.40 (phase 2's test): every app is one click away, by its card's own button, each opening that app's start.
+  const heads = await page.locator(".m-appcard .m-apphead").evaluateAll(els => els.map(e => `${e.dataset.app} ${e.dataset.to}`));
+  assert(heads.join("|") === "dynasty #/team|season #/home|whatif #/whatif/start|recruiting #/recruiting", `the cards open ${heads.join(", ")}`);
+  assert(await page.locator('.m-lead-cta [data-to="#/start"]').count() === 1, "no Start Here button in the hero");
+  assert(await page.locator(".m-lead-top .m-row").count() === 5, "the hero has no top five");
+  assert(await page.locator(".m-libline [data-to]").count() === 4, "the library line is not the four reader pages");
+  assert(await page.locator(".m-mine").count() === 0, "a first visit shows a followed team");
   await page.waitForFunction(() => /#1 class/.test(document.querySelector('[data-now="recruiting"]')?.textContent || ""), null, { timeout: 15000 });
   for (const [w, cols] of [[1400, 4], [1000, 2]]) {
     await page.setViewportSize({ width: w, height: 900 });
@@ -456,14 +461,87 @@ check("menu: the front door lists the four apps with their pages, and each card 
   await page.setViewportSize({ width: 1400, height: 900 });
   const phone = await openPage(ctx, "menu.html", { width: 375, height: 740 });
   await waitCount(phone, ".m-appcard", 4);
-  assert(await noHorizontalScroll(phone), "the front door scrolls sideways on a phone");
-  assert(await phone.evaluate(() => getComputedStyle(document.querySelector(".m-applist")).flexDirection) === "row", "a card's pages are not one row on a phone");
-  assert(await page.locator(".m-mystrip").count() >= 1, "no strip offering to follow a team");
+  assert(await noHorizontalScroll(phone), "the landing scrolls sideways on a phone");
   await page.locator('.m-appcard [data-app="recruiting"][data-to="#/portal"]').click();
   await page.waitForFunction(() => location.pathname.endsWith("recruiting.html") && location.hash === "#/portal", null, { timeout: 15000 });
   await waitCount(page, ".m-row--portal", 3);
   await page.evaluate(() => history.back());
   await page.waitForFunction(() => location.pathname.endsWith("menu.html") && document.querySelectorAll(".m-appcard").length === 4, null, { timeout: 15000 });
+  // Following a team adds its strip: one box per app, each naming the app it opens.
+  await page.evaluate(() => { localStorage.setItem("cfb-menu-team", "68"); location.reload(); });
+  await waitCount(page, ".m-mine .m-go", 4);
+  const go = await page.locator(".m-mine .m-go").evaluateAll(els => els.map(e => e.dataset.app));
+  assert(go.join("|") === "dynasty|season|whatif|recruiting", `the followed team's links open ${go.join(", ")}`);
+  const named = await page.locator(".m-mine .m-go .m-go-app").allInnerTexts();
+  assert(named.map(t => t.trim().toUpperCase()).join("|") === "DYNASTY|SEASON|WHAT IF|RECRUITING", `a link does not name its app: ${named}`);
+  assert(/NEVADA/i.test(await page.locator(".m-lead-cta .m-btn--primary").innerText()), "the hero does not open the followed team");
+  await page.evaluate(() => localStorage.removeItem("cfb-menu-team"));
+  return page;
+});
+
+check("menu: every team logo on a screen is a link, and every link that leaves an app names the app it opens (hub phase 3)", async ctx => {
+  const page = await openMenu(ctx, "#/home");
+  await waitCount(page, ".m-hp", 5);
+  const routes = [["season", "#/home"], ["season", "#/rankings"], ["season", "#/standings"], ["season", "#/conferences"], ["season", "#/playoff/12"],
+    ["season", "#/season"], ["season", "#/compare"], ["season", "#/team/13/roster"], ["dynasty", "#/team/13"], ["dynasty", "#/team/13/schedule"],
+    ["dynasty", "#/team/13/recruiting"], ["dynasty", "#/team/13/transfers"], ["dynasty", "#/team/13/history"], ["recruiting", "#/recruiting"],
+    ["recruiting", "#/portal"], ["whatif", "#/whatif/start"]];
+  const bad = [];
+  for (const [app, hash] of routes) {
+    await page.evaluate(([a, h]) => menuRouter.open(a, h), [app, hash]);
+    await page.waitForFunction(h => location.hash === h && !document.querySelector("#m-stage .m-loading"), hash, { timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => {
+      const root = document.getElementById("menu-root");
+      // A logo outside a link: a team named on the screen that cannot be opened from it. A logo inside any button is an action on
+      // that team (What If's pickers choose it); the team card's head and the schedule's band are the screen's own team, as the banner is.
+      const marks = [...document.querySelectorAll("#m-stage img.m-row-mark, #m-stage img.m-bmark, #m-stage img.m-preview-mark")]
+        .filter(m => !m.closest("button, a, [data-to], [data-team]") && !m.closest(".m-teamcard .m-preview-head, .m-sband"))
+        .map(m => `${m.alt || "?"} in ${m.parentElement?.className || m.parentElement?.tagName}`);
+      // A link to another app with no dot and name on it (the app bar is the list of apps, so it is the one exception).
+      const away = [...document.querySelectorAll("#m-stage [data-app], #m-nav [data-app], #m-subnav [data-app]")]
+        .filter(e => e.dataset.app !== root.dataset.app && !e.querySelector(".m-appdot")).map(e => `${e.innerText.trim().slice(0, 30)} → ${e.dataset.app}`);
+      return { marks, away };
+    });
+    if (r.marks.length) bad.push(`${hash}: ${r.marks.length} team logo(s) not a link (${r.marks.slice(0, 3).join(", ")})`);
+    if (r.away.length) bad.push(`${hash}: a link leaves for another app without naming it (${r.away.slice(0, 3).join("; ")})`);
+  }
+  assert(!bad.length, bad.join(" | "));
+  // The rankings link on a team's page selects that team in the list, below the top 25 if it is lower.
+  await page.evaluate(() => menuRouter.open("dynasty", "#/team/13"));
+  await waitCount(page, ".m-viewbar .m-go--season", 1);
+  await page.locator(".m-viewbar .m-go--season").click();
+  await page.waitForFunction(() => location.pathname.endsWith("season.html") && document.querySelector("button.m-row--rank.is-selected"), null, { timeout: 20000 });
+  assert(await page.evaluate(() => document.querySelector("button.m-row--rank.is-selected").dataset.team) === "13", "the rankings did not select the team the link named");
+  assert(!page.problems.length, page.problems[0]);
+  return page;
+});
+
+check("menu: Start Here is drawn from the guide: four steps, the links between apps, the rating scale and the controls", async ctx => {
+  const page = await openPage(ctx, "menu.html#/start");
+  await waitCount(page, ".m-startstep", 4);
+  const steps = await page.locator(".m-startstep .m-btn").evaluateAll(els => els.map(e => e.dataset.app));
+  assert(steps.join("|") === "dynasty|season|whatif|recruiting", `the steps open ${steps.join(", ")}`);
+  const wanted = await page.evaluate(() => {
+    const g = id => GUIDE.find(e => e.id === id);
+    return { connects: g("the-apps").connects.length, marks: g("marks").glossary.filter(x => x.brief).length, controls: g("getting-around").controls.length };
+  });
+  assert(await page.locator(".m-connects li").count() === wanted.connects, "Start Here does not list every connection in GUIDE the-apps");
+  assert(await page.locator(".m-mark").count() === wanted.marks + wanted.controls, "Start Here does not show the brief marks and every control");
+  assert(await page.locator(".m-start .tier-row").count() >= 5, "no rating scale");
+  assert(!(await page.locator(".m-mark-sample").allInnerTexts()).some(t => t.trim() === "—"), "a mark's sample failed to draw");
+  assert(/LIBRARY/i.test(await page.locator(".m-appbtn.is-here").innerText()), "Start Here is not marked as the library");
+  assert(/START HERE/i.test(await page.locator(".m-nav .m-navbtn.is-here").innerText()), "Start Here is not the current library page");
+  // Every GUIDE entry still renders in How It Works (phase 2's second test), the new one included.
+  const ids = await page.evaluate(() => GUIDE.map(e => e.id));
+  for (const id of ids) {
+    await page.evaluate(h => { location.hash = h; }, `#/guide/${id}`);
+    await page.waitForFunction(i => document.querySelector(`#m-reader article#${CSS.escape(i)}`), id, { timeout: 15000 }).catch(() => { throw new Fail(`GUIDE ${id} did not render`); });
+  }
+  await page.evaluate(() => { location.hash = "#/guide/the-apps"; });
+  await page.waitForFunction(() => document.querySelectorAll("#m-reader article#the-apps .data-table").length >= 2, null, { timeout: 15000 })
+    .catch(() => { throw new Fail("the-apps renders without its apps and links tables"); });
+  assert(!page.problems.length, page.problems[0]);
   return page;
 });
 
@@ -658,11 +736,11 @@ check("menu: each app's bar lists its own pages, a shared screen keeps the bar i
     ["#/home", ".m-hp", "season", "season", "season.html", "THIS WEEK", "", ""],
     ["#/standings", ".m-row--stand", "season", "season", "season.html", "STANDINGS", "", ""],
     ["#/scatter", ".m-scatter", "season", "season", "season.html", "PLAYERS", "LEADERS|TALENT VS PRODUCTION", "TALENT VS PRODUCTION"],
-    ["#/team/70/depth", ".m-drow", "season", "season", "season.html", "", `${TEAM}|OPEN IN DYNASTY ↗`, "DEPTH CHART"],
+    ["#/team/70/depth", ".m-drow", "season", "season", "season.html", "", `${TEAM}|OPEN IN DYNASTY`, "DEPTH CHART"],
     ["#/recruiting/prospects", ".m-row--prospect", "recruiting", "recruiting", "recruiting.html", "PROSPECTS", "", ""],
     ["#/portal", ".m-row--portal", "recruiting", "recruiting", "recruiting.html", "TRANSFER PORTAL", "", ""],
     // A reader page stays in the app it was opened from, and the app bar marks Library.
-    ["#/methods", ".m-readlist", "recruiting", "library", "recruiting.html", "", "HOW IT WORKS|METHODS|RESEARCH|BUILD LOG", "METHODS"],
+    ["#/methods", ".m-readlist", "recruiting", "library", "recruiting.html", "", "START HERE|HOW IT WORKS|METHODS|RESEARCH|BUILD LOG", "METHODS"],
     ["#/team-select", ".m-tile", "dynasty", "dynasty", "dynasty.html", "ALL TEAMS", "", ""],
     // v4.39: Dynasty on a team is one row: All Teams, the team's pages, then My Team.
     ["#/team/68/roster", ".m-row", "dynasty", "dynasty", "dynasty.html", "ROSTER", "", ""],
@@ -688,7 +766,7 @@ check("menu: the app switcher opens any app at its own address without reloading
   await page.locator("#m-more").click();
   await page.waitForSelector(".m-overlay", { timeout: 5000 });
   const heads = (await page.locator(".m-overlay .m-ovl-h").allInnerTexts()).map(t => t.toUpperCase()).join("|");
-  assert(/DYNASTY/.test(heads) && /SEASON/.test(heads) && /WHAT IF/.test(heads) && /RECRUITING & PORTAL/.test(heads) && /RESEARCH & METHODS/.test(heads), `the switcher's columns: ${heads}`);
+  assert(/DYNASTY/.test(heads) && /SEASON/.test(heads) && /WHAT IF/.test(heads) && /RECRUITING/.test(heads) && /LIBRARY/.test(heads), `the switcher's columns: ${heads}`);
   await page.locator('.m-overlay [data-go="#/team/68/roster"][data-app="dynasty"]').click();
   await page.waitForFunction(() => location.pathname.endsWith("dynasty.html") && location.hash === "#/team/68/roster", null, { timeout: 10000 });
   await waitCount(page, ".m-row", 5);
@@ -1516,7 +1594,7 @@ check("menu: whatif.html opens on What If with the tour, and a new visitor can f
   await page.locator('[data-tour="next"]').click();
   assert(/whatif\.html#\/whatif\/start/.test(page.url()), `the address is not the What If door's: ${page.url()}`);
   const nav = (await page.locator("#m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
-  assert(nav.join("|") === "WHAT IF|REAL RANKINGS ↗", `What If's bar: ${nav}`);
+  assert(nav.join("|") === "WHAT IF|REAL RANKINGS IN SEASON", `What If's bar: ${nav}`);
   assert(await page.locator("#m-wi-ideas .m-wi-card").count() === 6, "not six ready-made scenarios");
   const promised = (await page.locator("#m-wi-ideas .m-wi-card strong").first().innerText()).trim();
   await page.locator("#m-wi-ideas .m-wi-card").first().click();

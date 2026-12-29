@@ -306,7 +306,7 @@ menuRouter.register("rankings", {
     return { items, active: ctx.list, go: id => menuRouter.go(`#/rankings/${id}/${ctx.view || "top"}`) };
   },
   // The first team row starts selected (so its power panel is open), not the view chips above the list.
-  prefer: () => "button.m-row--rank",
+  prefer: ctx => (ctx.focus != null ? `button.m-row--rank[data-team="${ctx.focus}"]` : "button.m-row--rank"),
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     ctx.d = d; ctx.team = menuMyTeam(d);
@@ -350,6 +350,10 @@ menuRouter.register("rankings", {
     const ranked = d.teams.filter(t => sortKey(t) != null).sort((a, b) => sortKey(b) - sortKey(a));
     ctx.ranked = ranked; ctx.pw = pw; ctx.val = val;
     const mineIdx = ranked.findIndex(t => t.id === MENU.teamId);
+    // v4.40: a link that names a team's place ("#95 in the rankings") selects that team; below the top 25 its row is added under the gap.
+    ctx.focus = MENU.focus != null && ranked.some(t => t.id === MENU.focus) ? MENU.focus : null;
+    MENU.focus = null;
+    const focusIdx = ctx.focus != null ? ranked.findIndex(t => t.id === ctx.focus) : -1;
     const recordOf = t => {
       const e = weekly && ctx.week != null ? snap.get(t.id) : null;
       return e && e.w != null ? `${e.w}-${e.l}` : d.standings[t.id] ? `${d.standings[t.id].w}-${d.standings[t.id].l}` : "—";
@@ -368,7 +372,8 @@ menuRouter.register("rankings", {
     // Two views of the same list: the top 25 (with your team's row below it when it is lower) or every ranked team.
     const all = ctx.view === "all";
     const top = (all ? ranked : ranked.slice(0, 25)).map(row).join("");
-    const mineRow = !all && mineIdx >= 25 ? `<div class="m-gap">· · ·</div>${row(ranked[mineIdx], mineIdx)}` : "";
+    const below = [...new Set([mineIdx, focusIdx])].filter(i => i >= 25).sort((a, b) => a - b);
+    const mineRow = !all && below.length ? `<div class="m-gap">· · ·</div>${below.map(i => row(ranked[i], i)).join("")}` : "";
     const href = (view, method, week, cmp = ctx.cmp) => `#/rankings/${ctx.list}/${view}/${method}${week != null ? `/w${week}${cmp === "now" ? "/now" : ""}` : ""}`;
     const chip = (to, text, on, title = "") => `<button class="m-chip${on ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="${to}"${on ? ' aria-current="true"' : ""}${title ? ` title="${_esc(title)}"` : ""}>${text}</button>`;
     const methods = menuRankMethods(ctx.list);
@@ -387,7 +392,7 @@ menuRouter.register("rankings", {
       : isProjectedSeason(MENU.season) ? "Preseason has no results yet, so power is the projection alone." : "Final for a played season.";
     return `<div class="m-facts m-viewbar">${chip(href("top", ctx.method, ctx.week), "Top 25", ctx.view === "top")}${chip(href("all", ctx.method, ctx.week), `All FBS · ${ranked.length}`, ctx.view === "all")}
         <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/compare/earned/${ctx.list === "weeks" ? "pre" : ctx.list}">Compare the readings →</button>
-        ${earned ? '<button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/whatif">What if? Change a result →</button>' : ""}</div>
+        ${earned && MENU.season >= WHATIF.first ? menuGo("whatif", "Change a result", "#/whatif/start", { compact: true }) : ""}</div>
       <div class="m-facts m-viewbar" role="group" aria-label="Rank by"><span class="m-viewlabel">RANK BY</span>${methods.map(([id, label, what]) => chip(href(ctx.view, id, ctx.week), label, ctx.method === id, what)).join("")}</div>
       ${weekChips ? `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>` : ""}
       ${live && ctx.week != null ? `<div class="m-facts m-viewbar" role="group" aria-label="Arrows show"><span class="m-viewlabel">ARROWS</span>${chip(href(ctx.view, ctx.method, ctx.week, "prev"), "Since the week before", ctx.cmp === "prev")}${chip(href(ctx.view, ctx.method, ctx.week, "now"), "From then to today", ctx.cmp === "now", `How far each team has moved from week ${ctx.week} to today`)}</div>` : ""}
@@ -403,6 +408,7 @@ menuRouter.register("rankings", {
   mount(stage, ctx) {
     const detail = stage.querySelector("#m-detail");
     if (!detail) return;
+    if (ctx.focus != null) requestAnimationFrame(() => stage.querySelector(`button.m-row--rank[data-team="${ctx.focus}"]`)?.scrollIntoView({ block: "center" }));
     const byId = new Map((ctx.ranked || []).map((t, i) => [String(t.id), { t, rank: i + 1 }]));
     let token = 0;
     // The panel follows the selection: the team's power in its two parts and the games behind the results part.
@@ -481,7 +487,8 @@ function menuEarnedPanel(t, rank, ctx, games, byId) {
   const rows = games.map(gameRow).join("");      // the bowls and the playoff count here (v4.29), so they share the table
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
     <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
-      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(t.id)}">Open team page →</button></div>
+      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(t.id)}">Open team page →</button>
+      ${MENU.season >= WHATIF.first && ctx.week == null ? menuGo("whatif", "Change its results", `#/whatif/${t.id}/${MENU.season}`, { compact: true }) : ""}</div>
     <div class="m-pparts"><div class="is-total"><span>EARNED</span><b>${menuPowerText(ctx.pw(t))}</b><small>points a game above an average team</small></div></div>
     ${rows ? `<table class="m-ptable"><thead><tr><th>WK</th><th>OPPONENT</th><th title="Where the opponent stands in this order">OPP</th><th>RESULT</th><th title="12 for a win or minus 12 for a loss, plus the margin up to 7">VALUE</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="m-note">Each game is worth 12 for a win or minus 12 for a loss, plus the margin up to 7. A conference championship, bowl or playoff game counts as one and a half games. Every game is solved at once, so beating a team that has also won counts for more. ${tier ? `This number includes ${menuPowerText(tier)} for being ${tier > 0 ? "a" : "outside the"} power-conference team${tier > 0 ? "" : "s"}: the gap between those teams and the rest, measured from this season's games.` : ""} Nothing about a team's players or last season goes in. Power, one chip over, is the better predictor of the next game; this is what the team has done.</p>`

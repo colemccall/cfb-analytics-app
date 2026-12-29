@@ -63,6 +63,12 @@ function _guideGlossary(items) {
     </div>`;
 }
 
+// An app's name as the top bar spells it (menuChrome.js MENU_BAR_APPS), or the id when that bar is not loaded.
+function _guideAppName(id) {
+  const row = typeof MENU_BAR_APPS !== "undefined" ? MENU_BAR_APPS.find(a => a[0] === id) : null;
+  return row ? row[1] : id;
+}
+
 // One GUIDE entry as an <article> anchored by its id: summary, live line, the
 // render block, glossary, panels, controls, tips, what it cannot tell you, and
 // the METHODS entries that explain the numbers behind it.
@@ -75,6 +81,8 @@ function _guideEntry(e) {
       ${e.live ? `<div class="method-prose guide-live" data-live="${_esc(e.id)}"></div>` : ""}
       ${e.render ? `<div class="method-block">${e.render()}</div>` : ""}
       ${_guideGlossary(e.glossary)}
+      ${_guideTable("The apps", (e.apps || []).map(a => ({ name: _guideAppName(a.app), what: `${a.question} ${a.what}` })), "App")}
+      ${_guideTable("How they connect", (e.connects || []).map(c => ({ name: `${_guideAppName(c.from)} → ${_guideAppName(c.to)}`, what: c.via })), "Link")}
       ${_guideTable("On the page", e.panels, "Panel")}
       ${_guideTable("Controls", e.controls, "Control")}
       ${e.tips && e.tips.length ? `

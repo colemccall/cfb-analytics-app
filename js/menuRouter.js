@@ -105,6 +105,7 @@ menuRouter.open = function (app, path) {
 
 // Follows a link element: data-to is the route, data-app (when present) the app to open it in.
 menuRouter.follow = function (el) {
+  MENU.focus = el.dataset.focus ? Number(el.dataset.focus) : null;      // v4.40: a team the destination selects (menuGo's focus)
   if (el.dataset.app) this.open(el.dataset.app, el.dataset.to); else this.go(el.dataset.to);
 };
 

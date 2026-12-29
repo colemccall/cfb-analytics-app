@@ -28,7 +28,9 @@
 //   page      optional — the page this entry documents, rendered as a link
 //   panels    optional [{ name, what }]   — what you see, top to bottom
 //   controls  optional [{ name, what }]   — what you can do
-//   glossary  optional [{ term, sample() → html, meaning }]
+//   glossary  optional [{ term, sample() → html, meaning, brief? }] — brief: also on Start Here
+//   apps      optional [{ app, question, what, go: [label, route] }] — the apps, one row each (Start Here's steps)
+//   connects  optional [{ from, to, via }] — a link that leaves one app for another, and where it is
 //   tips      optional [string]           — deep links, shortcuts, gotchas
 //   live      optional async () → html    — a sentence computed from data/
 //   render    optional () → html          — a block drawn from CONFIG (the tier legend)
@@ -97,7 +99,7 @@ const GUIDE = [
       { name: "Light / Dark mode", what: "Remembered on this device; every coloured number repaints in the new mode's palette." },
       { name: "Search boxes", what: "Players, the Transfer Portal and Talent vs Production each have one. Type to narrow; Esc or Enter leaves the box without leaving the page. What you typed is kept while you change position or season." },
       { name: "Column headings", what: "On a roster, click a heading to sort by it. On Players, the Sort button beside the filters cycles through the sorts." },
-      { name: "My Team", what: "Follow a team from its page. Home shows it, My Team opens it, and the short menu entries default to it." },
+      { name: "My Team", what: "Follow a team from its page. The home page then shows it with one link into each app, Dynasty opens on it, and All pages lists its pages." },
     ],
     tips: [
       "A first player card on a page can be slow: it reads one small file for his whole career. Later cards are instant.",
@@ -105,6 +107,33 @@ const GUIDE = [
     ],
     limits: `The site is static files with no accounts or server, so nothing you do on it is saved
       beyond My Team, the season and the colour mode on this device.`,
+  },
+
+  {
+    id: "the-apps",
+    group: "start",
+    title: "Four apps, and how they connect",
+    summary: `The site is four apps over one set of numbers, plus a library that explains them. Each app answers one kind of
+      question. A team or a player is the same row in every app, so a number in one is the number in all of them. Follow a team
+      (on its page) and every app starts from it.`,
+    apps: [
+      { app: "dynasty", question: "How is one team built?", what: "One team at a time: its roster, depth chart, ratings, schedule, recruiting class, transfers and history, in any season on file.", go: ["Pick a team", "#/team-select"] },
+      { app: "season", question: "Who is best this season?", what: "The week's results, the rankings, the standings, the conferences, the playoff picture and the players leading the league.", go: ["Rankings", "#/rankings"] },
+      { app: "whatif", question: "What if a game had gone the other way?", what: "Change a score, an opponent or a whole schedule and see how the rankings and the playoff field would move. Nothing you change touches the real numbers.", go: ["Change a result", "#/whatif/start"] },
+      { app: "recruiting", question: "Who is arriving?", what: "The high school classes, the prospect board and the transfer portal.", go: ["Recruiting classes", "#/recruiting"] },
+    ],
+    connects: [
+      { from: "season", to: "dynasty", via: "A team in a ranking, a standing, the bracket or a score opens its page." },
+      { from: "dynasty", to: "season", via: "A team's page names its place in the rankings; the link opens Rankings with that team selected." },
+      { from: "dynasty", to: "whatif", via: "A team's page, and any played game on its schedule, has Change a result, which opens that team's games in What If." },
+      { from: "season", to: "whatif", via: "Rankings, and a team's panel in them, has Change a result: the same order, with a score of your choosing." },
+      { from: "whatif", to: "season", via: "Real Rankings goes back to the order the real results give." },
+      { from: "recruiting", to: "dynasty", via: "A recruit or a transfer opens his player card, and the card opens his team." },
+      { from: "season", to: "dynasty", via: "A team's page opened inside another app has Open in Dynasty, which moves it into Dynasty with the team's pages." },
+    ],
+    limits: `A link that leaves the app you are in is a box with the destination app's dot and name (or, in a page row, the app's
+      name after the page's). A team's page opened inside Season stays in Season until Open in Dynasty. The library (How It Works,
+      Methods, Research, the Build Log) opens inside whichever app you are in, so it is not counted as leaving.`,
   },
 
   // ── Reading a number ──────────────────────────────────────────────────────
@@ -147,7 +176,7 @@ const GUIDE = [
       site, so it looks exactly as it will on a real page. Hover any of them there for the full
       explanation.`,
     glossary: [
-      { term: "Rating pill",
+      { term: "Rating pill", brief: true,
         sample: () => `${ovrPill(92, { label: "Example" })} ${ovrPill(76, { label: "Example" })} ${ovrPill(58, { label: "Example" })}`,
         meaning: "An earned rating for a season that has been played. Colour is the tier." },
       { term: "Projected rating",
@@ -156,10 +185,10 @@ const GUIDE = [
       { term: "PROJ badge",
         sample: () => projBadge(),
         meaning: "Marks the odd one out where projected and earned numbers sit side by side — a career chart, a transfer table. On a wholly projected season the page says it once at the top instead of badging every number." },
-      { term: "To-date rating",
+      { term: "To-date rating", brief: true,
         sample: () => livePill({ live_rating: 88, live_games: 6, live_through_week: 8 }),
         meaning: "What a player has earned so far in a season being played, rescaled to full-season pace. The solid underline is what tells it from a plain earned pill and a hatched projection. It is provisional: on one game it moves only a little from a recruiting-based start, on two it is how he played pulled toward an average player, and it will move as the season does. Never averaged with the projection." },
-      { term: "The three ratings",
+      { term: "The three ratings", brief: true,
         sample: () => ratingTrioCells({ rating_prev: 80, overall_rating: 84, projection_low: 78, projection_high: 90, live_rating: 88, live_games: 6, live_through_week: 8, live_status: "rated", rating_prev_status: "rated", position_group: "WR" }, CONFIG.CURRENT_SEASON).join(" "),
         meaning: `On a ${CONFIG.CURRENT_SEASON} player: last season earned, the preseason projection, and earned so far. Three different questions with three different numbers. A missing one is a dash with the reason on hover: a player with 1 or 2 games shows "(2 gm)", an offensive lineman is not rated, a newcomer has no last season.` },
       { term: "Projected-season banner",
@@ -177,7 +206,7 @@ const GUIDE = [
       { term: "What a rating is built from",
         sample: () => `${basisChip("blended")} ${basisChip("recruiting")}`,
         meaning: "A player who barely played has too little production to trust alone. \"Part recruiting\" mixes his production with his recruiting grade; \"Recruiting only\" is his position's average moved by his stars — what was expected of him, not what he did. No chip means the rating is his production." },
-      { term: "Not rated",
+      { term: "Not rated", brief: true,
         sample: () => notRatedNote("OL"),
         meaning: "A deliberate refusal, not missing data: no individual production exists for this position in any source. Offensive linemen are rated as a unit on the team page instead." },
       { term: "Offensive line unit",
