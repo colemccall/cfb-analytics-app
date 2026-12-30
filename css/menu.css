@@ -997,6 +997,51 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-outlook-facts b { font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1; }
 .m-outlook-facts small:not(.m-kicker) { color: var(--m-muted); font-size: var(--fs-sm); }
 
+/* v4.57 Conferences › Teams: one strip per conference, every member at its national rank */
+.m-cspread { padding: 0.4rem 0; }
+.m-cspread-row { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr) repeat(4, 3.6rem); gap: 0.6rem; align-items: center; padding: 0.35rem 0.9rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--m-line) 45%, transparent); }
+.m-cspread-head { font-family: var(--font-display); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; color: var(--m-muted); }
+.m-cspread-row .m-pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-cspread-row .m-pname .m-rank { display: inline-block; min-width: 1.4rem; }
+.m-cstrip, .m-cstrip-axis { position: relative; height: 1.4rem; }
+.m-cstrip { height: 1.9rem; }
+.m-cdot.m-cdot--l1 { top: 22%; }
+.m-cdot.m-cdot--l2 { top: 78%; }
+.m-cstrip-axis span { position: absolute; transform: translateX(-50%); top: 0.2rem; }
+.m-cband { position: absolute; top: 0; bottom: 0; }
+.m-cband--0 { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.m-cband--1 { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.m-cband--2 { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.m-cdot { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--m-text);
+  box-shadow: 0 0 0 2px var(--m-panel-top); }
+.m-cdot.is-mine { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--voice); z-index: 1; }
+.m-cdot:hover { z-index: 2; box-shadow: 0 0 0 2px var(--m-panel-top), 0 0 0 4px var(--accent); }
+
+/* v4.57 Conferences › By year: the rank grid and one conference's strength over time */
+.m-cyears-wrap { overflow-x: auto; padding: 0.4rem 0.6rem; }
+.m-cyears { min-width: 46rem; }
+.m-cyears caption { text-align: left; padding: 0.2rem 0.3rem 0.5rem; }
+.m-cyears td, .m-cyears thead th { text-align: center; padding: 0.3rem 0.15rem; font-variant-numeric: tabular-nums; }
+.m-cyears th[scope="row"] { text-align: left; white-space: nowrap; font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
+.m-cyears td.is-none { color: var(--m-muted); }
+.m-cyears td.is-first { font-weight: 800; color: var(--voice); }
+.m-cyears tr.is-sel th, .m-cyears tr.is-sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.m-cyears-chart { margin-top: 0.9rem; padding: 0.6rem 0.9rem; }
+.m-cchart-wrap { overflow-x: auto; }
+.m-cchart { width: 100%; min-width: 34rem; height: auto; display: block; }
+.m-cgrid { stroke: color-mix(in srgb, var(--m-line) 45%, transparent); stroke-width: 1; }
+.m-cgrid.is-zero { stroke: var(--m-muted); }
+.m-caxis { fill: var(--m-muted); font-size: 14px; }
+.m-cline { fill: none; stroke: color-mix(in srgb, var(--m-line) 70%, transparent); stroke-width: 1; }
+.m-cline--sel { stroke: var(--accent); stroke-width: 2; }
+.m-cband-area { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.m-cmark { fill: var(--accent); stroke: var(--m-panel-top); stroke-width: 2; }
+.m-chit { fill: transparent; }
+
+.m-linkbtn { background: none; border: 0; padding: 0; color: var(--m-text); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.m-linkbtn:hover, .m-linkbtn[aria-current] { color: var(--accent); }
+
 @media (max-width: 900px) {
   /* v4.46: a phone keeps year, record, rating, AP and drafted on the history rows; the poll rows drop the points */
   .m-rowhead.m-row--hist, .m-row--hist { grid-template-columns: 3rem minmax(0, 1fr) 3.4rem 3rem 3rem; }
@@ -1069,6 +1114,9 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-rowhead.m-row--cmp > span:nth-child(4) { display: block; }
   .m-rowhead.m-row--rank, .m-row--rank { grid-template-columns: 3.4rem minmax(0, 1fr) 2.8rem 3.4rem; }   /* v4.27: the desktop columns left the team's name no width; the rating is on its panel */
   .m-rowhead.m-row--conf, .m-row--conf { grid-template-columns: 3.4rem minmax(0, 1fr) 3.8rem 3.4rem 3.4rem; }
+  .m-cspread-row { grid-template-columns: minmax(5.5rem, 7rem) minmax(0, 1fr) repeat(2, 2.6rem); gap: 0.4rem; padding: 0.35rem 0.6rem; }
+  .m-cspread-row > :nth-child(5), .m-cspread-row > :nth-child(6) { display: none; }   /* a phone keeps the top 10 and top 25 */
+  .m-cstrip-axis .m-ctick-minor { display: none; }
   .m-row--conf > :nth-child(4), .m-rowhead.m-row--conf > :nth-child(4), .m-row--conf > :nth-child(6), .m-rowhead.m-row--conf > :nth-child(6) { display: none; }   /* a phone keeps strength, vs P4 and bowls */
   .m-rowhead.m-row--rank > span:nth-child(3), .m-row--rank > :nth-child(5) { display: none; }
   .m-rowhead.m-row--rank > span:nth-child(4) { display: block; }

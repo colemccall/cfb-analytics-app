@@ -758,6 +758,33 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   return page;
 });
 
+check("menu: v4.57 Conferences: no Independents ranked, every member on the Teams strip, every season in By year", async ctx => {
+  const page = await openPage(ctx, "season.html#/conferences");
+  await waitCount(page, "button.m-row--conf", 8);
+  const cs = await dataFile(page, `conference_strength_${CURRENT}.json`);
+  const names = await page.locator("button.m-row--conf .m-pname").allInnerTexts();
+  assert(!names.some(n => /Independent/.test(n)), "an Independents row is ranked");
+  assert(names.length === cs.current.conferences.length, `${names.length} rows for ${cs.current.conferences.length} conferences`);
+  await page.evaluate(() => { location.hash = "#/conferences/teams"; });
+  await waitCount(page, ".m-cspread-row[aria-label]", 8);
+  const dots = await page.locator(".m-cdot").count();
+  const expect = await page.evaluate(async () => {
+    const d = await menuTeams(MENU.season);
+    return d.teams.filter(t => t.conference && t.conference !== "FBS Independents" && menuTeamRank(t, d) != null).length;
+  });
+  assert(dots === expect, `${dots} dots for ${expect} ranked conference members`);
+  await page.evaluate(() => { location.hash = "#/conferences/years"; });
+  await waitCount(page, ".m-cyears tbody tr", 8);
+  const h = await dataFile(page, "conference_history.json");
+  assert(h.seasons.length === (await page.locator(".m-cyears thead th").count()) - 1, "the grid does not show every season");
+  assert(h.seasons[0] === 2008 && h.seasons[h.seasons.length - 1] === CURRENT, `history runs ${h.seasons[0]}-${h.seasons[h.seasons.length - 1]}`);
+  await page.locator(".m-cyears tbody tr").nth(2).locator("button").click();
+  await page.waitForFunction(() => /#\/conferences\/years\/./.test(location.hash) && document.querySelector(".m-cyears tr.is-sel"), null, { timeout: 10000 });
+  assert(await page.locator(".m-cchart .m-cline--sel").count() >= 1, "no line for the selected conference");
+  assert(!page.problems.length, page.problems[0]);
+  return page;
+});
+
 check("menu: Start Here is drawn from the guide: four steps, the links between apps, the rating scale and the controls", async ctx => {
   const page = await openPage(ctx, "menu.html#/start");
   await waitCount(page, ".m-startstep", 4);

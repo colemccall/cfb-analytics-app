@@ -33,6 +33,46 @@
 
 const CHANGES = [
   {
+    id: "v4.57-conferences-every-season-teams-years",
+    version: "v4.57",
+    date: "2026-12-30",
+    title: "Conferences for every season, without Independents, with a Teams strip and a By year view",
+    summary: `Owner, 2026-12-30: "Independents aren't a conference"; "Is this done for every year? And if so, can we compare year by year"; "I'd love
+      to see each team plotted on this, as some conferences have lots of top 30, but no top 10. Others are extremely top and bottom heavy".
+      Independents still play in the solve (their games link conferences) but are not ranked, averaged or listed. Script 27 now runs for
+      every season 2008-2026 (about 4 s each); members are limited to that season's FBS teams, because a team that moved up later had
+      carried its FCS league back (Big South, CAA and MVFC showed in 2015). A past season's rating column reads team_ratings/{season}.json.
+      The Conferences page gains three tabs: Ranking (as before), Teams (every member as a dot at its national rank, the Rankings order,
+      with the top-10/25/50 bands shaded and the counts and median beside), and By year (the rank of every conference in every season,
+      and the selected conference's strength over time with its 80% band, every other conference in grey behind it). conference_history.json
+      (9 KB) holds each season's final order. The backtest is now written once, in the latest season's file.`,
+    motivation: `The owner's three requests.`,
+    did: [
+      { what: "Script 27: INDEPENDENTS excluded from members; fbs_in(season) from team_records.json; finished-season ratings; write_history(); backtest only for the latest season", why: "The requests, and a bug found running 2015 (FCS leagues in the order).", cost: "None: 2026's numbers are unchanged apart from the Independents row." },
+      { what: "conference_strength_{2008..2025}.json and conference_history.json (944 KB for all 19 season files)", why: "Every season.", cost: "18 more files." },
+      { what: "Conferences tabs: Ranking / Teams / By year (menuScreensLeague.js); CONFERENCE_SEASONS lists every season", why: "The requests.", cost: "One more row of controls on the page." },
+      { what: "Smoke check: no Independents row, one dot per ranked conference member, every season in the grid, a selection draws its line", why: "Guard the three views.", cost: "None." },
+    ],
+    tried: [
+      { what: "Plot each team at its strength (points a game) instead of its national rank", result: "The owner's question is about the top 10 and top 30, which are ranks; the rank also matches what Rankings shows", verdict: "rejected" },
+      { what: "One coloured line per conference on the By year chart", result: "Ten or eleven hues on one plot cannot be told apart; one conference in the accent over grey context, chosen from the grid", verdict: "rejected" },
+      { what: "Drop Independents from the solve as well", result: "Their games are what links several conferences (Notre Dame plays the ACC, Big Ten and others); dropping them would drop those links", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Conference ranked #1, 2008-2026", before: "-", after: "SEC 12, Big 12 4, Pac-12 2, Big Ten 1" },
+      { label: "Median 80% range width", before: "-", after: "2020 13.4 points; other seasons 4.9" },
+      { label: "2015 order", before: "13 rows incl. Big South, CAA, MVFC", after: "10 FBS conferences, 125 members" },
+    ],
+    gates: [
+      { check: "pytest", result: "791 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "100/100 (220 s), one new Conferences check" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 202/202; registry: no new warning)" },
+    ],
+    unfixed: `Strength across seasons is relative to each season's average FBS team, not an absolute scale. Week snapshots before 2024 have no rating column. The By year view is not tied to the season stepper. The Teams view uses the site's rank and the strength order uses the results solve, so a conference's dots and its rank can disagree. A team's dot does not open the team (the one-link-per-screen rule). The conference strength still does not predict bowls (50.6% over 393).`,
+    methods: ["conference-strength"],
+    files: ["js/menuScreensLeague.js", "js/config.js", "js/dataLoader.js", "css/menu.css", "js/methods.js", "tools/ui-smoke/smoke.mjs", "data/conference_strength_*.json", "data/conference_history.json", "pipeline: scripts/27_conference_strength.py, tests, docs"],
+  },
+  {
     id: "v4.56-depth-chart-2027",
     version: "v4.56",
     date: "2026-12-30",

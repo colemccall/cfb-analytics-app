@@ -280,6 +280,12 @@ async function fetchConferenceStrength(season = CONFIG.CURRENT_SEASON) {
   return _load(`conference_strength_${season}.json`);
 }
 
+// v4.57: every season's final conference order, for the year-by-year view (script 27 rebuilds it from the season files):
+// { seasons, fields, lineage, conferences: { row name: [[season, rank, strength, p10, p90, rating, teams, name that season], ...] } }.
+async function fetchConferenceHistory() {
+  return _load("conference_history.json");
+}
+
 // The offseason file for a cycle (script 28, v4.38): the transfer portal pool linked to the previous season's rosters, the high
 // school class, and per-team counts: { cycle, portal, return_rates, pool, class, teams }. null when the cycle has no file.
 async function fetchOffseason(cycle = CONFIG.CURRENT_SEASON + 1) {

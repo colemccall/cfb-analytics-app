@@ -1069,9 +1069,10 @@ scripts/25_game_probability.py; coefficients fitted on 5,208 games 2014-2020, sc
       shrinks the spread between conferences from 11.0 to 3.9 points a game, so the order is real. But across 393 bowls between two
       conferences (2016-2025), the stronger conference won 50.6%: strength describes a conference's members and does not pick a bowl.`,
     inputs: [
-      { name: "Games", source: "data/raw/games.json via fill_shutouts: every scored game of the season, FCS opponents pooled as one team", coverage: "2026; the backtest 2016-2025" },
-      { name: "Conferences", source: "utils/game_grades.conf_lookup (the season's membership, realignment overrides included)", coverage: "every FBS team" },
-      { name: "Team ratings", source: "weekly_teams_{season}.json (each week) and live_{season}.json (today)", coverage: "2026" },
+      { name: "Games", source: "data/raw/games.json via fill_shutouts: every scored game of the season, FCS opponents pooled as one team", coverage: "every season 2008-2026 (v4.57); the backtest 2016-2025, written in the latest season's file only" },
+      { name: "Conferences", source: "utils/game_grades.conf_lookup (the season's membership, realignment overrides included), limited since v4.57 to the teams team_records.json classes as FBS that season; Independents solved but not ranked", coverage: "every FBS team" },
+      { name: "Team ratings", source: "weekly_teams_{season}.json (each week) and live_{season}.json (today); a finished season's from team_ratings/{season}.json (v4.57)", coverage: "today: every season; weeks: 2024-2026" },
+      { name: "National rank (the Teams view)", source: "the app's menuTeamRank: the order Rankings shows", coverage: "every season" },
     ],
     formula: `strength(conference, through week w) = mean over its FBS members of (off + dfn) from utils/opponent_strength.solve
                                          on the season's regular-season games through week w (today: every game, bowls included)
@@ -1080,8 +1081,12 @@ rating     = mean of the members' team ratings at the same point
 vs P4      = record in games against SEC, Big Ten, Big 12, ACC teams and Notre Dame (utils/results_rating.power_teams), outside the conference
 vs G6      = record against every other FBS team outside the conference
 bowls      = record in postseason games against another conference
-A tie counts in no column. A league with one FBS team (Idaho, listed under the Big Sky) is left out.
-scripts/27_conference_strength.py -> data/conference_strength_{season}.json`,
+A tie counts in no column. A league with one FBS team (Idaho, listed under the Big Sky) is left out, and so are Independents (v4.57).
+Members are the season's FBS teams only (team_records.json classification == fbs, v4.57).
+scripts/27_conference_strength.py -> data/conference_strength_{season}.json, and conference_history.json: each season's "today" row
+(rank, strength, 80% range, rating, teams, that season's name), a renamed league continuing its predecessor's row (Pac-10 -> Pac-12,
+Big East -> American Athletic).
+Teams view (app): each member at menuTeamRank; counts in the top 10, 25 and 50 and the median rank per conference.`,
     reality: `As stated. The solve has a term for each conference, so strength is what the solve gives each member, conference term included,
       averaged. Week snapshots use regular-season games only; "today" is the only snapshot with postseason games.`,
     why: `A conference is as strong as its teams measure, so the conference number reuses the team solve rather than inventing a second
@@ -1092,6 +1097,9 @@ scripts/27_conference_strength.py -> data/conference_strength_{season}.json`,
       { label: "Backtest, 393 bowls between two conferences 2016-2025, leave one season out", value: "stronger conference won 50.6%; Brier: coin 0.250, conference gap alone 0.2508, team gap alone 0.2455, team + conference gap 0.2450" },
       { label: "2026 after week 15 → today (25 FBS bowl and playoff games)", value: "order unchanged. Mountain West −9.9 → −8.5 (bowls 4-0); Pac-12 −3.2 → −2.7 (2-3); Sun Belt −8.1 → −7.8 (5-1); C-USA −11.3 → −12.7 (0-5)" },
       { label: "Pac-12 against the Mountain West, 2026", value: "Pac-12 3-1: Colorado State 35-13 Wyoming, Fresno State 26-10 at San José State, Oregon State 33-7 at UTEP; UNLV 47-25 San Diego State (bowl)" },
+      { label: "Conference ranked #1, 2008-2026 (v4.57)", value: "SEC 12 of 19 seasons, Big 12 4, Pac-12 2, Big Ten 1" },
+      { label: "2020, when most leagues played conference games only", value: "median 80% range 13.4 points wide, against 4.9 in the other 18 seasons" },
+      { label: "2026 Teams view: the shape behind the order", value: "SEC 4 in the top 10, 9 in the top 25, median rank 25; Big Ten 1, 7, median 40; ACC 2 in the top 10 but 2 in the top 25, median 65" },
       { label: "Pac-12 / Mountain West today: strength and 80% range", value: "−2.7 (−6.5 to +0.4) / −8.5 (−10.7 to −5.5): the ranges nearly touch. Against power teams: 0-14 / 1-9" },
     ],
     limits: `**It does not predict bowls.** The conference gap scores 0.2508 against a coin's 0.250 over 393 bowls, and adds 0.0005 to the two
@@ -1099,7 +1107,11 @@ scripts/27_conference_strength.py -> data/conference_strength_{season}.json`,
       margin was a surprise given how good both teams were. Conferences are tied together only by the games between them: the Pac-12 has 30 and
       the Mountain West 35 this season, against 48 for the Big Ten, which is why their ranges are wide. Week snapshots carry no range: the
       resampling is run for today only. Strength is from results alone: margin and opponent, nothing about rosters (the rating column carries
-      that). Head-to-head records can turn on two or three games. One season only (2026); finished seasons have no file yet.`,
+      that). Head-to-head records can turn on two or three games. **Across seasons it is relative:** each season is measured against that
+      season's average FBS team, so the By year view compares a conference with its own era, not one year's quality with another's. 2020's
+      ranges are about three times as wide as the others. Before 2021 the games file holds fewer FCS games, so a conference's record against
+      FCS is thinner there. Week snapshots before 2024 have no rating column (no weekly replay). The Teams view uses the site's rank, not
+      the strength solve, so a team's dot and its conference's strength can disagree.`,
     alternatives: [
       { label: "Bowl record as the measure of a conference", basis: "postseason results", status: "rejected", note: "Bowls are matched to be close, so a record over 3-6 games is mostly noise: the stronger conference by the regular season won 50.6% of 393 bowls. It is shown as a column, not used as the score." },
       { label: "Mean team rating as the score", basis: "team ratings", status: "rejected", note: "The rating reads rosters and stats too, so a conference could rank high on talent it has not shown in games against outsiders. Shown beside the strength for comparison; this season it puts the conferences in the same order." },
@@ -1107,8 +1119,9 @@ scripts/27_conference_strength.py -> data/conference_strength_{season}.json`,
     ],
     changelog: [
       { version: "v4.37", change: "New: conference strength by week, records against power and Group of Six teams, bowls, head to head; the Conferences page." },
+      { version: "v4.57", change: "Every season 2008-2026; Independents no longer ranked; members limited to that season's FBS teams; the Teams and By year views." },
     ],
-    source: "scripts/27_conference_strength.py; data/conference_strength_2026.json; tests/test_conference_strength.py; scripts/research/conf_placebo.py",
+    source: "scripts/27_conference_strength.py; data/conference_strength_{season}.json; data/conference_history.json; tests/test_conference_strength.py; scripts/research/conf_placebo.py",
   },
 
   // ── Team ratings ──────────────────────────────────────────────────────────

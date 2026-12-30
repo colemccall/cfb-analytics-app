@@ -210,12 +210,143 @@ function menuConfPanel(r, now, cs, week, prevWeek) {
     <p class="m-note">Every FBS game between this conference and another, ${week != null ? `through week ${week}` : "bowls included"}. Strength comes from all of them at once, by margin and against how good each opponent was, so one result moves it only as far as the game was a surprise.</p>`;
 }
 
+// ── v4.57: Conferences › Teams and › By year ─────────────────────────────────────────────────────────────────────────────────
+// Owner, 2026-12-30: "some conferences have lots of top 30, but no top 10. Others are extremely top and bottom heavy", and "can we
+// compare year by year". Teams plots every member at its national rank (the Rankings order, menuTeamRank) on one strip per
+// conference, in the conference order; By year is the final order of every season 2008-2026 and one conference's strength over time.
+
+const MENU_CONF_VIEWS = [{ id: "ranking", label: "Ranking" }, { id: "teams", label: "Teams" }, { id: "years", label: "By year" }];
+const MENU_CONF_BANDS = [10, 25, 50];                        // the shaded bands of the Teams strip, and its count columns
+
+// The view a Conferences address asks for: #/conferences (ranking, with its week params), #/conferences/teams, #/conferences/years/{name}.
+function menuConfView(ctx) {
+  return ["teams", "years"].includes(ctx.params[0]) ? ctx.params[0] : "ranking";
+}
+
+// Teams: one strip per conference, its members as dots at their national rank, with the counts in the top 10, 25 and 50 and the
+// median rank beside it. Conferences in the season's strength order; Independents are not a conference and are not drawn.
+async function menuConfTeams(ctx, cs) {
+  const d = await menuTeams(MENU.season);
+  const ranked = d.teams.map(t => ({ t, rank: menuTeamRank(t, d) })).filter(x => x.rank != null);
+  const n = ranked.length;
+  const mine = menuMyTeam(d)?.id;
+  const byConf = new Map();
+  for (const x of ranked) {
+    if (!x.t.conference || x.t.conference === "FBS Independents") continue;
+    (byConf.get(x.t.conference) || byConf.set(x.t.conference, []).get(x.t.conference)).push(x);
+  }
+  const order = cs ? cs.current.conferences.map(r => r.conference).filter(c => byConf.has(c)) : [...byConf.keys()];
+  const strength = new Map((cs?.current.conferences || []).map(r => [r.conference, r]));
+  const pos = r => `${((r - 0.5) / n * 100).toFixed(2)}%`;
+  const bands = MENU_CONF_BANDS.map((b, i) => `<i class="m-cband m-cband--${i}" style="left:${i ? (MENU_CONF_BANDS[i - 1] / n * 100).toFixed(2) : 0}%;width:${((b - (i ? MENU_CONF_BANDS[i - 1] : 0)) / n * 100).toFixed(2)}%"></i>`).join("");
+  const rows = order.map(c => {
+    const xs = byConf.get(c).sort((a, b) => a.rank - b.rank);
+    const ranks = xs.map(x => x.rank);
+    const med = ranks.length % 2 ? ranks[(ranks.length - 1) / 2] : Math.round((ranks[ranks.length / 2 - 1] + ranks[ranks.length / 2]) / 2);
+    const cnt = b => ranks.filter(r => r <= b).length;
+    const sr = strength.get(c);
+    // Members ranked within 3 places of each other would sit on one another: each takes the next of three lanes instead.
+    let lane = 0;
+    const dots = xs.map((x, i) => {
+      lane = i && x.rank - xs[i - 1].rank < 4 ? (lane + 1) % 3 : 0;
+      return `<span class="m-cdot m-cdot--l${lane}${x.t.id === mine ? " is-mine" : ""}" style="left:${pos(x.rank)}" title="#${x.rank} ${_esc(x.t.school)}"></span>`;
+    }).join("");
+    return `<div class="m-cspread-row" role="row" aria-label="${_esc(c)}: ${cnt(10)} in the top 10, ${cnt(25)} in the top 25, ${cnt(50)} in the top 50, median rank ${med}">
+        <span class="m-pname" role="cell">${sr ? `<small class="m-rank">${sr.rank}</small> ` : ""}${_esc(c)}</span>
+        <span class="m-cstrip" role="cell" aria-hidden="true">${bands}${dots}</span>
+        ${MENU_CONF_BANDS.map(b => `<span class="m-num" role="cell">${cnt(b)}</span>`).join("")}<span class="m-num" role="cell">${med}</span></div>`;
+  }).join("");
+  const tick = r => `<span class="${[10, 50].includes(r) ? "m-ctick-minor" : ""}" style="left:${pos(r)}">${r}</span>`;   // a phone drops 10 and 50
+  return `<section class="m-panel m-cspread" role="table" aria-label="Every team's national rank, by conference">
+      <div class="m-cspread-row m-cspread-head" role="row"><span role="columnheader">CONFERENCE</span>
+        <span class="m-cstrip-axis" role="columnheader">${[1, 10, 25, 50, 100, n].map(tick).join("")}</span>
+        ${MENU_CONF_BANDS.map(b => `<span class="m-num" role="columnheader" title="Members ranked in the top ${b}">TOP ${b}</span>`).join("")}<span class="m-num" role="columnheader" title="The middle member's national rank">MEDIAN</span></div>
+      ${rows || '<p class="m-empty">No ranked teams in this season.</p>'}</section>
+    <p class="m-foot">Each dot is a team at its national rank in ${MENU.season}, the order Rankings shows (best on the left; point at a dot for the team). The shaded
+      bands are the top 10, 25 and 50 of ${n} ranked teams${mine ? "; your team is the larger dot" : ""}. Conferences are in their strength order. Independents
+      are not a conference and are not drawn.</p>`;
+}
+
+// By year: the rank grid (every conference, every season) and the selected conference's strength over time against the others.
+async function menuConfYears(ctx) {
+  const h = await fetchConferenceHistory();
+  if (!h) return '<section class="m-panel"><p class="m-empty">The conference history file did not load. Use Retry.</p></section>';
+  const S = h.seasons, F = Object.fromEntries(h.fields.map((f, i) => [f, i]));
+  const last = S[S.length - 1];
+  const at = (rows, s) => rows.find(r => r[F.season] === s);
+  const names = Object.keys(h.conferences).sort((a, b) => {
+    const ra = at(h.conferences[a], last), rb = at(h.conferences[b], last);
+    return (ra ? ra[F.rank] : 99) - (rb ? rb[F.rank] : 99) || a.localeCompare(b);
+  });
+  const d = await menuTeams(CONFIG.CURRENT_SEASON);
+  const myConf = menuMyTeam(d)?.conference;
+  const want = ctx.params[1] ? decodeURIComponent(ctx.params[1]) : null;
+  const sel = names.includes(want) ? want : names.includes(myConf) ? myConf : names[0];
+  const pts = v => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`);
+  const grid = names.map(c => {
+    const rows = h.conferences[c];
+    const cells = S.map(s => {
+      const r = at(rows, s);
+      if (!r) return '<td class="is-none" title="Not an FBS conference this season">·</td>';
+      const tip = `${s}${r[F.name] !== c ? ` (${r[F.name]})` : ""}: #${r[F.rank]}, ${pts(r[F.strength])} a game${r[F.p10] != null ? `, 80% range ${pts(r[F.p10])} to ${pts(r[F.p90])}` : ""}, ${r[F.teams]} teams`;
+      return `<td class="${r[F.rank] === 1 ? "is-first" : ""}" title="${_esc(tip)}">${r[F.rank]}</td>`;
+    }).join("");
+    return `<tr class="${c === sel ? "is-sel" : ""}"><th scope="row"><button class="m-linkbtn" type="button" data-nav data-to="#/conferences/years/${encodeURIComponent(c)}"${c === sel ? ' aria-current="true"' : ""}>${_esc(c)}</button></th>${cells}</tr>`;
+  }).join("");
+  return `<section class="m-panel m-cyears-wrap"><table class="m-ptable m-cyears"><caption class="m-viewlabel">Rank by season (point at a cell for strength and its range)</caption>
+      <thead><tr><th scope="col">CONFERENCE</th>${S.map(s => `<th scope="col">'${String(s).slice(2)}</th>`).join("")}</tr></thead>
+      <tbody>${grid}</tbody></table></section>
+    <section class="m-panel m-cyears-chart" aria-label="${_esc(sel)}: strength by season">
+      <h3 class="m-h3">${_esc(sel)} <small>points a game against an average FBS team, by season</small></h3>
+      ${menuConfLine(h, F, sel)}</section>
+    <p class="m-foot">Each season is its own final order, bowls included. Strength is measured against <b>that season's</b> average FBS team, so a +10 in
+      2010 and a +10 in 2026 both mean ten points better than the average team of the day, not the same team quality. The shaded band is the 80%
+      range, which is wide when few games link a conference to the rest (2020: most leagues played conference games only). A renamed league
+      continues its row (Pac-10 into Pac-12, Big East into American Athletic); a cell's tooltip gives that season's name. Independents are not ranked.</p>`;
+}
+
+// The strength-by-season chart: every conference as a thin grey line for context, the selected one in the accent with its 80% band
+// and a marker per season (point at one for the season, rank and range). A season the conference did not exist breaks its line.
+function menuConfLine(h, F, sel) {
+  const S = h.seasons, W = 720, H = 260, L = 40, R = 26, T = 12, B = 28;
+  const all = Object.values(h.conferences).flat();
+  const lo = Math.floor(Math.min(...all.map(r => r[F.p10] ?? r[F.strength])) / 5) * 5;
+  const hi = Math.ceil(Math.max(...all.map(r => r[F.p90] ?? r[F.strength])) / 5) * 5;
+  const x = s => L + (S.indexOf(s) / (S.length - 1)) * (W - L - R);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const runs = rows => {                                    // consecutive seasons, so a gap breaks the line
+    const out = []; let cur = [];
+    for (const s of S) { const r = rows.find(z => z[F.season] === s); if (r) cur.push(r); else if (cur.length) { out.push(cur); cur = []; } }
+    if (cur.length) out.push(cur);
+    return out;
+  };
+  const path = rs => rs.map((r, i) => `${i ? "L" : "M"}${x(r[F.season]).toFixed(1)},${y(r[F.strength]).toFixed(1)}`).join("");
+  const ctxLines = Object.entries(h.conferences).filter(([c]) => c !== sel)
+    .flatMap(([, rows]) => runs(rows).map(rs => `<path class="m-cline" d="${path(rs)}"/>`)).join("");
+  const mine = h.conferences[sel] || [];
+  const band = runs(mine).filter(rs => rs.every(r => r[F.p10] != null)).map(rs =>
+    `<path class="m-cband-area" d="${rs.map((r, i) => `${i ? "L" : "M"}${x(r[F.season]).toFixed(1)},${y(r[F.p90]).toFixed(1)}`).join("")}${rs.slice().reverse().map(r => `L${x(r[F.season]).toFixed(1)},${y(r[F.p10]).toFixed(1)}`).join("")}Z"/>`).join("");
+  const line = runs(mine).map(rs => `<path class="m-cline m-cline--sel" d="${path(rs)}"/>`).join("");
+  const pts = v => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
+  const marks = mine.map(r => `<g><circle class="m-cmark" cx="${x(r[F.season]).toFixed(1)}" cy="${y(r[F.strength]).toFixed(1)}" r="4"/><circle class="m-chit" cx="${x(r[F.season]).toFixed(1)}" cy="${y(r[F.strength]).toFixed(1)}" r="11"><title>${r[F.season]}${r[F.name] !== sel ? ` (${_esc(r[F.name])})` : ""}: #${r[F.rank]}, ${pts(r[F.strength])}${r[F.p10] != null ? `, 80% range ${pts(r[F.p10])} to ${pts(r[F.p90])}` : ""}</title></circle></g>`).join("");
+  const yt = []; for (let v = lo; v <= hi; v += 10) yt.push(v);
+  const yAxis = yt.map(v => `<line class="m-cgrid${v === 0 ? " is-zero" : ""}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="m-caxis" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v > 0 ? "+" : ""}${v}</text>`).join("");
+  const xAxis = S.filter((s, i) => i % 3 === 0 || i === S.length - 1).map(s => `<text class="m-caxis" x="${x(s).toFixed(1)}" y="${H - 8}" text-anchor="middle">${s}</text>`).join("");
+  return `<div class="m-cchart-wrap"><svg class="m-cchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${_esc(sel)} strength by season, with every other conference in grey">
+      ${yAxis}${ctxLines}${band}${line}${marks}${xAxis}</svg></div>`;
+}
+
 menuRouter.register("conferences", {
   title: "Conferences",
   crumb: () => "LEAGUE › CONFERENCES",
   prefer: () => "button.m-row--conf",
+  tabs: ctx => ({ items: MENU_CONF_VIEWS, active: menuConfView(ctx),
+                  go: id => menuRouter.go(id === "ranking" ? "#/conferences" : `#/conferences/${id}`) }),
   async render(ctx) {
+    const view = menuConfView(ctx);
+    if (view === "years") return menuConfYears(ctx);          // every season at once: not tied to the stepper's season
     const cs = await fetchConferenceStrength(MENU.season);
+    if (view === "teams") return menuConfTeams(ctx, cs);
     if (!cs) {
       return `<section class="m-panel"><p class="m-empty">${CONFIG.CONFERENCE_SEASONS.includes(MENU.season) ? "The conference file did not load. Use Retry."
         : `Conference strength is computed for ${CONFIG.CONFERENCE_SEASONS.join(", ")} (script 27). Change the season to see it.`}</p></section>`;
@@ -271,7 +402,8 @@ menuRouter.register("conferences", {
         <aside class="m-panel m-detail" id="m-detail" aria-live="polite"><p class="m-empty">Select a conference for its head-to-head record against each of the others.</p></aside>
       </div>
       <p class="m-foot"><b>Strength</b> is the average of its members' strengths in points per game against an average FBS team, solved from every game ${ctx.week != null ? `through week ${ctx.week}` : "played, bowls included"}, by margin and opponent: the same solve the results half of the team rating uses. Conferences are tied to each other only by the games between them, so it is least certain where those are few; today's list carries an 80% range for each.
-        Power means the SEC, Big Ten, Big 12, ACC and Notre Dame. A record counts games against teams outside the conference, both FBS.${btLine}</p>`;
+        Power means the SEC, Big Ten, Big 12, ACC and Notre Dame. A record counts games against teams outside the conference, both FBS.
+        Independents play in the solve but are not a conference, so they are not ranked.${btLine}</p>`;
   },
   mount(stage, ctx) {
     const detail = stage.querySelector("#m-detail");
