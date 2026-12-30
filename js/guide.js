@@ -545,15 +545,18 @@ const GUIDE = [
       by default). The list is the portal without that school's own players, best ${CONFIG.CURRENT_SEASON} rating first, with each player's
       earlier seasons and whether a move to this school is **up a level**, **down a level** or the same. **Add** puts a player on the
       **target list**; the table beside it counts the school by position: who is back, who left, who is coming in, who is on your list, and
-      the net. The list lives in the address, so **Copy link** shares it, and your browser keeps the last list for each school.`,
+      the net. **Demand** is the chance he lands at a Power school, read from where entrants like him landed in 2021-2026. **Most
+      wanted** sorts by it. The list lives in the address, so **Copy link** shares it, and your browser keeps the last list for each school.`,
     controls: [
       { name: "School", what: "The school you are building for. Each school keeps its own list." },
       { name: "Position tabs, Uncommitted / Everyone, search", what: "Narrow the portal. Uncommitted hides players who have already picked a school." },
+      { name: "Best rated / Most wanted", what: "Sort by his 2026 rating, or by demand (his chance of landing at a Power school)." },
       { name: "Add / Remove", what: "Puts a player on the list or takes him off. The portal list stays where you scrolled." },
       { name: "Copy link, Clear", what: "Copy link copies the address with the list in it. A link with another list says so and keeps yours until you choose." },
     ],
-    methods: ["offseason-2027"],
-    limits: `The Board computes counts and one flag, the level a player would move between; no rating, price, demand or projection is on it.
+    methods: ["offseason-2027", "portal-demand"],
+    limits: `Demand is not a price and not a rating: it says how likely Power schools are to take him, and it runs a few points low because
+      more entrants land each year. A player not linked to a ${CONFIG.CURRENT_SEASON} roster has no reading. No NIL figure or ${CONFIG.CURRENT_SEASON + 1} projection is on the page.
       Levels: Power is the SEC, Big Ten, Big 12, ACC and Notre Dame, the group the earned rating treats as power conferences; FCS is a
       school not in the FBS list. Back is the ${CONFIG.CURRENT_SEASON} roster minus portal entries: graduation and the draft are not
       known yet. The list is kept in this browser only.`,

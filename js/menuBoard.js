@@ -7,7 +7,8 @@
 
 const BOARD_STORE = "cfb-board";   // localStorage: { team_id: [key, ...] }, the last list per school
 const BOARD_MAX = 40;              // targets one list holds; a longer address is unwieldy to share
-let _boardPos = "ALL", _boardQuery = "", _boardStatus = "open";
+let _boardPos = "ALL", _boardQuery = "", _boardStatus = "open", _boardSort = "rating";
+const BOARD_DRIVER = { production: "his play", pedigree: "recruiting", unproven: "unproven" };
 
 // A portal entry's key on a list: his player id when he is linked, else his name and the school he left, folded to letters and digits.
 function boardKey(x) {
@@ -79,21 +80,34 @@ function boardNeeds(O, roster, teamId, targets) {
 
 // The needs table: one row per bucket in filter order, the net change beside it. A position the school has nobody at reads 0.
 function boardNeedsHtml(needs) {
+  // v4.52: positions across, counts down: five short rows instead of twelve tall ones, so the board's first screen shows the portal.
   const order = [...CONFIG.FILTER_POSITIONS, "ATH"].filter(p => needs.rows[p] || CONFIG.FILTER_POSITIONS.includes(p));
   const cell = v => (v ? v : '<span class="trio-na">0</span>');
-  const body = order.map(p => {
-    const r = needs.rows[p] || { back: 0, left: 0, arriving: 0, list: 0 };
-    const net = r.arriving + r.list - r.left;
-    return `<tr><td>${posBadge(p)}</td><td>${cell(r.back)}</td><td>${cell(r.left)}</td><td>${cell(r.arriving)}</td><td>${cell(r.list)}</td>
-      <td class="${net < 0 ? "is-down" : net > 0 ? "is-up" : ""}">${net > 0 ? "+" : ""}${net}</td></tr>`;
-  }).join("");
-  return `<div class="m-twrap"><table class="m-ptable m-board-needs"><thead><tr><th>POS</th><th title="On the ${CONFIG.CURRENT_SEASON} roster and not in the portal">BACK</th>
-    <th title="Entered the portal from here">LEFT</th><th title="Transfers committed here and the incoming class">IN</th><th title="On your target list">LIST</th>
-    <th title="In plus list minus left">NET</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  const at = p => needs.rows[p] || { back: 0, left: 0, arriving: 0, list: 0 };
+  const line = (label, title, f, cls = () => "") => `<tr><th scope="row" title="${title}">${label}</th>${order.map(p => `<td class="${cls(p)}">${f(at(p))}</td>`).join("")}</tr>`;
+  const net = r => r.arriving + r.list - r.left;
+  return `<div class="m-twrap"><table class="m-ptable m-board-needs"><thead><tr><th></th>${order.map(p => `<th>${posBadge(p)}</th>`).join("")}</tr></thead><tbody>
+    ${line("BACK", `On the ${CONFIG.CURRENT_SEASON} roster and not in the portal`, r => cell(r.back))}
+    ${line("LEFT", "Entered the portal from here", r => cell(r.left))}
+    ${line("IN", "Transfers committed here and the incoming class", r => cell(r.arriving))}
+    ${line("LIST", "On your target list", r => cell(r.list))}
+    ${line("NET", "In plus list minus left", r => `${net(r) > 0 ? "+" : ""}${net(r)}`, p => (net(at(p)) < 0 ? "is-down" : net(at(p)) > 0 ? "is-up" : ""))}
+  </tbody></table></div>`;
+}
+
+// v4.52: his demand cell: the chance he lands at a Power school (pipeline script 30), and what drives it. A dash when he has no
+// reading (not linked to a ${CONFIG.CURRENT_SEASON} roster).
+function boardDemand(ctx, x) {
+  const r = x.player_id ? ctx.demand[String(x.player_id)] : null;
+  if (!r) return '<span class="m-demand trio-na" title="No reading: not linked to a roster">—</span>';
+  const tip = `Where players like him landed, 2021-2026: a Power school ${Math.round(r[0] * 100)}%, Group of Five ${Math.round(r[1] * 100)}%, no FBS school ${Math.round(r[2] * 100)}%. Driven by ${BOARD_DRIVER[r[3]]}.`;
+  // What drives it is said only when it is not his own play, the usual case (1,018 of 1,928), so the column is not a repeated label.
+  return `<span class="m-demand" title="${_esc(tip)}"><b>${Math.round(r[0] * 100)}%</b>${r[3] !== "production" ? `<small>${_esc(BOARD_DRIVER[r[3]])}</small>` : ""}</span>`;
 }
 
 // One portal row on the board: his card (or the school he left) behind the name, the move, his ratings, and the add or remove button.
-function boardRow(d, x, teamId, on) {
+function boardRow(ctx, x, on) {
+  const d = ctx.d, teamId = ctx.team.id;
   const from = x.from_team_id != null ? menuTeamById(d, x.from_team_id) : null;
   const dest = x.player_id ? menuPlayerPath(x.player_id, x.from_team_id) : from ? menuTeamPath(from.id) : null;
   const move = boardMove(d, x, teamId);
@@ -102,11 +116,17 @@ function boardRow(d, x, teamId, on) {
       <button class="m-board-who" type="button" data-nav${dest ? ` data-to="${dest}"` : ""}><b>${_esc(x.name)}</b>
         <small>${from ? `${teamMark(from, "m-row-mark")} ${_esc(from.school)}` : _esc(x.from_school || "?")}${x.to_school ? ` → ${_esc(x.to_school)}` : ""}${x.stars ? ` · ${"★".repeat(x.stars)}` : ""}${move ? ` · <span class="m-board-move">${_esc(move.toLowerCase())}</span>` : ""}</small></button>
       <span class="m-pool-career">${menuPoolCareer(x)}</span>
+      ${boardDemand(ctx, x)}
       <span class="m-rating">${menuPoolPill(x)}</span>
       <button class="m-chip m-board-add" type="button" data-nav data-board="${_esc(boardKey(x))}" aria-pressed="${on}">${on ? "Remove" : "Add"}</button></div>`;
 }
 
-// The portal list for the board's filters: position, status, search; best 2026 rating first; the first 200.
+// His P(Power), -1 when he has no reading, for the Demand sort.
+function boardP4(ctx, x) {
+  return (x.player_id && ctx.demand[String(x.player_id)]?.[0]) ?? -1;
+}
+
+// The portal list for the board's filters: position, status, search; best 2026 rating first (or, v4.52, most wanted); the first 200.
 function boardPoolHtml(ctx) {
   const q = _boardQuery.trim().toLowerCase();
   const shown = ctx.O.pool
@@ -114,9 +134,10 @@ function boardPoolHtml(ctx) {
     .filter(x => _boardPos === "ALL" || boardBucket(x.position_group || x.position) === _boardPos)
     .filter(x => _boardStatus === "all" || !(x.to_team_id != null || x.to_school))
     .filter(x => !q || [x.name, x.from_school].some(s => String(s || "").toLowerCase().includes(q)))
-    .sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
+    .sort((a, b) => (_boardSort === "demand" ? boardP4(ctx, b) - boardP4(ctx, a) : 0)
+      || (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
   return {
-    rows: shown.slice(0, 200).map(x => boardRow(ctx.d, x, ctx.team.id, ctx.keys.has(boardKey(x)))).join("") || '<p class="m-empty">Nobody matches.</p>',
+    rows: shown.slice(0, 200).map(x => boardRow(ctx, x, ctx.keys.has(boardKey(x)))).join("") || '<p class="m-empty">Nobody matches.</p>',
     count: `${shown.length.toLocaleString()} players`,
   };
 }
@@ -126,15 +147,19 @@ function boardPoolHtml(ctx) {
 function boardSideHtml(ctx) {
   const targets = [...ctx.keys].map(k => ctx.byKey.get(k)).filter(Boolean);
   const needs = boardNeeds(ctx.O, ctx.roster, ctx.team.id, targets);
-  const list = targets.map(x => `<div class="m-row m-row--mini m-row--target">
-      <span class="m-pos">${posBadge(x.position_group || x.position)}</span>
-      <span class="m-pname">${_esc(x.name)} <small>${_esc(x.from_school || "?")}${boardMove(ctx.d, x, ctx.team.id) ? ` · ${boardMove(ctx.d, x, ctx.team.id).toLowerCase()}` : ""}</small></span>
-      <span class="m-rating">${menuPoolPill(x)}</span>
-      <button class="m-chip m-board-add" type="button" data-nav data-board="${_esc(boardKey(x))}" aria-pressed="true" aria-label="Remove ${_esc(x.name)}">✕</button></div>`).join("");
-  return { needs, n: targets.length, html: `<section class="m-panel m-hp"><h3 class="m-h3">Target list</h3>
-      ${list || '<p class="m-empty">Nobody yet. Add players from the portal.</p>'}
-      ${targets.length ? `<div class="m-linkrow"><button class="m-chip" type="button" data-nav data-board-copy>Copy link</button>
-        <button class="m-chip" type="button" data-nav data-board-clear>Clear</button></div>` : ""}</section>
+  // v4.52: each target a chip (position, name, rating, remove), wrapping, so a short list takes one line.
+  const list = targets.map(x => {
+    const r = x.player_id ? ctx.demand[String(x.player_id)] : null;
+    const tip = `${x.from_school || "?"}${boardMove(ctx.d, x, ctx.team.id) ? `, ${boardMove(ctx.d, x, ctx.team.id).toLowerCase()}` : ""}${r ? `, Power ${Math.round(r[0] * 100)}%` : ""}`;
+    return `<span class="m-target" title="${_esc(tip)}">${posBadge(x.position_group || x.position)}<b>${_esc(x.name)}</b>${menuPoolPill(x)}
+      <button class="m-board-x" type="button" data-nav data-board="${_esc(boardKey(x))}" aria-pressed="true" aria-label="Remove ${_esc(x.name)}">✕</button></span>`;
+  }).join("");
+  // The strip sits above the portal list, so its height must not change as players are added (the list would jump): Copy link and
+  // Clear are always drawn, disabled when the list is empty, and the chips scroll inside two lines.
+  const off = targets.length ? "" : " disabled";
+  return { needs, n: targets.length, html: `<section class="m-panel m-hp m-board-targets"><div class="m-board-head"><h3 class="m-h3">Target list</h3>
+        <button class="m-chip" type="button" data-nav data-board-copy${off}>Copy link</button><button class="m-chip" type="button" data-nav data-board-clear${off}>Clear</button></div>
+      <div class="m-targets">${list || '<p class="m-empty">Nobody yet. Add players from the portal below.</p>'}</div></section>
     <section class="m-panel m-hp"><h3 class="m-h3">${_esc(ctx.team.school)} by position</h3>${boardNeedsHtml(needs)}</section>` };
 }
 
@@ -145,8 +170,8 @@ menuRouter.register("board", {
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })), active: _boardPos,
                   go: id => { _boardPos = id; menuRouter.render(); } }),
   async render(ctx) {
-    const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
-    ctx.d = d; ctx.O = O; _menuPoolWeek = d.live?.through_week ?? null;
+    const [O, d, demand] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null)]);
+    ctx.d = d; ctx.O = O; ctx.demand = demand?.players || {}; _menuPoolWeek = d.live?.through_week ?? null;
     if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
     const id = Number(ctx.params[0]) || MENU.teamId || null;
     const team = ctx.team = id ? menuTeamById(d, id) : null;
@@ -171,6 +196,7 @@ menuRouter.register("board", {
     const view = boardPoolHtml(ctx);
     const level = boardLevel(d, team.id);
     const chip = (id2, label) => `<button class="m-chip${_boardStatus === id2 ? " is-view" : ""}" type="button" data-nav data-board-status="${id2}"${_boardStatus === id2 ? ' aria-current="true"' : ""}>${label}</button>`;
+    const sort = (id2, label) => `<button class="m-chip${_boardSort === id2 ? " is-view" : ""}" type="button" data-nav data-board-sort="${id2}"${_boardSort === id2 ? ' aria-current="true"' : ""}>${label}</button>`;
     return `<div class="m-facts m-viewbar">${picker}
         <span><b>${side.needs.back}</b> back</span><span><b>${side.needs.left}</b> left</span><span><b id="m-board-n">${side.n}</b> on the list</span>
         ${level ? `<span class="m-note">${_esc(level)}</span>` : ""}</div>
@@ -178,10 +204,10 @@ menuRouter.register("board", {
         <button class="m-chip" type="button" data-nav data-board-keep>Keep this one</button><button class="m-chip" type="button" data-nav data-board-mine>Back to mine</button></div>` : ""}
       <div class="m-board">
         <section class="m-panel m-list" aria-label="The ${MENU_NEXT} portal for ${_esc(team.school)}">
-          <div class="m-filterbar">${chip("open", "Uncommitted")}${chip("all", "Everyone")}
+          <div class="m-filterbar">${chip("open", "Uncommitted")}${chip("all", "Everyone")}<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Best rated")}${demand ? sort("demand", "Most wanted") : ""}
             <input class="m-input" id="m-board-q" type="search" placeholder="Search a player or a school" aria-label="Search the portal" autocomplete="off" value="${_esc(_boardQuery)}" data-nav>
             <span class="m-count" id="m-board-count" aria-live="polite">${view.count}</span></div>
-          <div class="m-rowhead m-row--board"><span>POS</span><span>PLAYER</span><span>EARLIER</span><span>${CONFIG.CURRENT_SEASON}</span><span></span></div>
+          <div class="m-rowhead m-row--board"><span>POS</span><span>PLAYER</span><span>EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span><span></span></div>
           <div id="m-board-rows">${view.rows}</div>
         </section>
         <aside class="m-board-side" id="m-board-side">${side.html}
@@ -189,7 +215,12 @@ menuRouter.register("board", {
       </div>
       <p class="m-foot">Ratings are ${CONFIG.CURRENT_SEASON} to date, at the school he is leaving; Earlier is his last five seasons. Move compares
         levels: Power is the group the earned rating treats as power conferences. Back is the ${CONFIG.CURRENT_SEASON} roster minus portal entries:
-        graduation and the draft are not known yet. No ${MENU_NEXT} projection, price or demand estimate is on this page.</p>`;
+        graduation and the draft are not known yet. ${demand ? `Demand is the chance he lands at a Power school, read from where 2021-2026
+        entrants with his production, recruiting, position and origin landed. Tested on 2025 and 2026 before use; read one cycle early it ran
+        ${Math.abs(Math.round((demand.meta?.validation?.rehearsal?.bias_predicted_minus_actual?.P4 ?? 0) * 100))} points low on average, because
+        more entrants land each year.` : `No demand reading: pipeline script 30 has not written one, or its model failed its test.`} It is not a price:
+        no NIL figure, and no ${MENU_NEXT} projection, is on this page.</p>
+      <div class="m-linkrow">${menuGo("library", "How demand is read", "#/methods/portal-demand", { compact: true })}</div>`;
   },
   mount(stage, ctx) {
     if (!ctx.team) {
@@ -224,6 +255,8 @@ menuRouter.register("board", {
       }
       const st = e.target.closest("[data-board-status]");
       if (st) { _boardStatus = st.dataset.boardStatus; menuRouter.render(); return; }
+      const so = e.target.closest("[data-board-sort]");
+      if (so) { _boardSort = so.dataset.boardSort; menuRouter.render(); return; }
       if (e.target.closest("[data-board-clear]")) { write([]); return; }
       if (e.target.closest("[data-board-keep]")) { write(keysNow()); return; }
       if (e.target.closest("[data-board-mine]")) { write(ctx.shared || []); return; }

@@ -33,6 +33,57 @@
 
 const CHANGES = [
   {
+    id: "v4.52-portal-demand",
+    version: "v4.52",
+    date: "2026-12-30",
+    title: "Portal demand on the Board: each 2027 entrant's chance of landing at a Power school, tested on 2025 and 2026 first; the Board's side becomes a strip",
+    summary: `Owner, 2026-12-30: "lets proceed with the portla market plan and the hub overhaul together", then "push to main so i can see the board,
+      then keep going". The plan's next step after the Board was the demand score (docs/PLAN_2027_PORTAL_MARKET.md §2a): what a player is
+      seeking has no ground truth, where he landed does.
+      Demand. Pipeline script 30 fits a multinomial logistic regression on where 9,870 entrants from FBS schools landed, 2021-2026 (a Power
+      school, a Group of Five school, or no FBS school), from his production, recruiting, position and origin level, each with a missing
+      flag. Before anything shipped it was fitted on 2021-2024 and scored on 2025 and 2026: log loss 0.891 and 0.911 against 0.947 and 0.971
+      for the strongest baseline (rating and origin level), 0.995 / 0.994 for rating alone, 1.059 / 1.059 for "same level as he left".
+      Shuffling his production across players (whole block, missing flags included) took it to 1.035 / 1.025, worse than the baseline;
+      shuffling his recruiting to 0.903 / 0.924. Production does the work; pedigree adds a little, and it is real.
+      Two corrections came from the misses. "No FBS destination" mixed three things: 508 players back on their own roster the next
+      season (withdrew; now left out) and 271 who turned up on another FBS roster (now that level). And more entrants land every cycle
+      (no FBS school: 38% in 2021, 17% in 2026), so the model is re-weighted to the latest finished cycle's shares. Both were tested
+      the same way; the gate passes with or without the re-weighting. What is left: read one cycle early, P(Power) ran 6.7 points low.
+      The Board shows his P(Power) in a Demand column, says what drives it when it is not his own play (recruiting, or unproven), and
+      sorts by it (Most wanted). 1,928 of 2,939 entries have a reading; the 1,010 not linked to a 2026 roster have none.
+      Board layout: the side panel took the whole first screen at 1024 px. The target list is now a line of chips and the by-position
+      table runs positions across (five rows, not twelve), both in a strip above the list; the strip's height is fixed, so adding a
+      player does not move the list (measured: the list's top stayed at 613 px through three adds).`,
+    motivation: `The owner's portal-market vision: "certain players will have much higher expectations", from recruitment, previous school, moving
+      up or down and playing time, not ratings alone. Measured as where the market put players like him.`,
+    did: [
+      { what: "scripts/30_portal_demand.py: history, the model, three baselines, two placebos, calibration, the one-cycle-early rehearsal, the misses; writes data/portal_demand_2027.json (81 KB) only when the gate holds", why: "A demand number that can show its evidence.", cost: "One more script after 28 in the daily portal run." },
+      { what: "Board: Demand column, Most wanted sort, the method link; footnote reads the measured bias from the file", why: "Show it where the list is built.", cost: "The name column is 4.8rem narrower; no name truncates at 1024 px (0 of 200)." },
+      { what: "Board side as a strip: chip target list, transposed by-position table, fixed height", why: "The portal started below the first screen.", cost: "On a phone the position table scrolls sideways inside its box." },
+      { what: "METHODS portal-demand; FORMULAS.md and ALTERNATIVES.md mirrors; guide page-board; PIPELINE_INVARIANTS run order; tests/test_portal_demand.py (7 tests); the Board smoke check reads the new layout", why: "The site explains the number.", cost: "None." },
+    ],
+    tried: [
+      { what: "Missing destination taken as recorded", result: "Log loss 0.943 / 0.979; withdrawals and unrecorded landings mislabelled", verdict: "rejected" },
+      { what: "No label shift", result: "0.899 / 0.927 and a 9.6-point P(Power) bias in 2026", verdict: "rejected" },
+      { what: "Training on the last two or three cycles", result: "0.002 to 0.010 better, picked on the test cycles themselves", verdict: "rejected" },
+      { what: "The driver label on every row", result: "'His play' on 1,018 of 1,928 rows said nothing; now shown only when it is not his play", verdict: "rejected" },
+      { what: "Moving the season stepper into the app bar (hub plan §7)", result: "Not built: the stepper already sits in the title row, so moving it removes no row", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Out-of-sample log loss, 2025 / 2026", before: "best baseline 0.947 / 0.971", after: "0.891 / 0.911" },
+      { label: "Board: portal list's first row at 1024x768", before: "below the first screen: the side panels filled it (screenshot, not measured)", after: "613 px, constant as players are added" },
+    ],
+    gates: [
+      { check: "pytest", result: "777 passed, 0 failed (7 new in tests/test_portal_demand.py)" },
+      { check: "UI smoke (full)", result: "99/99 (218 s)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 194/194; registry: no new warning)" },
+    ],
+    unfixed: `Demand runs low by more each cycle; the re-weighting takes out about a third, and the remaining 6.7 points are stated on the page. It is not a price: no NIL figure is used or estimated, and none is until the owner approves a source. Landing is not fit: whether he plays where he lands is Portal Results' question. The Portal page itself does not show demand yet (the Board does). The 2027 projection waits for 2026 to finish. Withdrawals are left out of the test, so a reading assumes he stays in the portal.`,
+    methods: ["portal-demand", "offseason-2027"],
+    files: ["pipeline: scripts/30_portal_demand.py, tests/test_portal_demand.py, docs/FORMULAS.md, docs/ALTERNATIVES.md, docs/PIPELINE_INVARIANTS.md", "data/portal_demand_2027.json", "js/menuBoard.js", "js/dataLoader.js", "js/methods.js", "js/guide.js", "js/config.js", "css/menu.css", "menu.html", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.51-board-badges-declutter",
     version: "v4.51",
     date: "2026-12-30",

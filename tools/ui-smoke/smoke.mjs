@@ -582,18 +582,18 @@ check("menu: v4.51 the Board: offseason only, add and remove keep the scroll, th
   for (const k of keys) await page.evaluate(key => document.querySelector(`#m-board-rows [data-board="${key}"]`).click(), k);
   assert(Math.abs(await stage.evaluate(el => el.scrollTop) - 900) < 40, "adding a player moved the list");
   assert((await page.locator("#m-board-n").innerText()).trim() === "2", "the count is not 2");
-  assert(await page.locator("#m-board-side .m-row--target").count() === 2, "the target list does not have the two players");
+  assert(await page.locator("#m-board-side .m-target").count() === 2, "the target list does not have the two players");
   assert(page.url().endsWith(`/68/${keys.join("~")}`), `the address does not carry the list: ${page.url()}`);
-  const listed = await page.evaluate(() => [...document.querySelectorAll(".m-board-needs tbody td:nth-child(5)")].reduce((n, td) => n + (Number(td.textContent) || 0), 0));
+  const listed = await page.evaluate(() => [...[...document.querySelectorAll(".m-board-needs tbody tr")].find(tr => tr.querySelector("th")?.textContent === "LIST").querySelectorAll("td")].reduce((n, td) => n + (Number(td.textContent) || 0), 0));
   assert(listed === 2, `the by-position LIST column adds to ${listed}`);
   await page.reload();
-  await waitCount(page, "#m-board-side .m-row--target", 2);
+  await waitCount(page, "#m-board-side .m-target", 2);
   // A link carrying another list shows it, says so, and leaves the kept list alone until asked.
   await page.evaluate(k => { location.hash = `#/board/68/${k}`; }, keys[0]);
   await page.waitForSelector("#m-board-note", { timeout: 10000 });
   assert((await page.evaluate(() => JSON.parse(localStorage.getItem("cfb-board"))["68"].length)) === 2, "a shared link overwrote the kept list");
   await page.locator("[data-board-mine]").click();
-  assert(await page.locator("#m-board-side .m-row--target").count() === 2, "Back to mine did not restore the list");
+  assert(await page.locator("#m-board-side .m-target").count() === 2, "Back to mine did not restore the list");
   // No arrow and no "uncommitted" for a player still in the portal (owner, 2026-12-30).
   assert(!(await page.locator("#m-board-rows").innerText()).match(/uncommitted/i), "the Board says uncommitted");
   // The Board is not a page in a played season.

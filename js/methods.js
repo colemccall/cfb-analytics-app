@@ -2181,6 +2181,64 @@ scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.js
     source: "scripts/29_export_extras.py; data/team_extras/, data/player_extras/, data/maps/, data/draft.json",
   },
   {
+    id: "portal-demand",
+    group: "research",
+    title: "Portal demand: the chance a portal entrant lands at a Power school, tested on two cycles it never saw",
+    summary: `Recruiting › Board shows, for each ${CONFIG.CURRENT_SEASON + 1} entrant linked to a ${CONFIG.CURRENT_SEASON} roster, the chance he lands at a Power school. It is read
+      from where every 2021-2026 entrant like him landed: a multinomial logistic regression on his production, his recruiting, his
+      position and the level he left. It is a reading of the market, not a price and not a rating: it says how likely the Power
+      schools are to take him, which is the expectation a school builds against. Before use it was trained on 2021-2024 and scored on
+      2025 and 2026; it beat every baseline on both.`,
+    inputs: [
+      { name: "Transfers", source: "data/raw/transfers.json (CFBD /player/portal), 2021-2026", coverage: "9,870 entrants from FBS schools with a roster row the season before" },
+      { name: "Ratings, games, rating basis, class year", source: "the app's slim season files (players_slim_{season}.json)", coverage: "the season before he entered; earlier seasons for his peak" },
+      { name: "Recruiting", source: "data/raw/recruiting.json (247Sports via CFBD), 2005-2026", coverage: "stars, composite and class year by player id; a missing row is its own flag" },
+      { name: "2027 entrants", source: "data/offseason_2027.json (script 28): live 2026 rating and games, career", coverage: "1,928 of 2,939 entries; 1,010 not linked to a 2026 roster get no reading" },
+    ],
+    formula: `landed  = P4 | G5 | none          (his FBS destination's level the season he arrived; none = no FBS destination)
+          none, but back on his own roster the next season -> withdrew, left out (22 to 238 a cycle)
+          none, but on another FBS roster the next season  -> that school's level (18 to 87 a cycle)
+inputs  = origin P4, rating, rating built from his own games, games, best earlier rating, stars, composite,
+          years since his class, class year, rating x origin P4, stars x origin P4, position group
+          each numeric input has a missing flag; missing is 0 with the flag set, never a fabricated value
+P       = softmax(standardized inputs . W)   multinomial logistic regression, C = 1
+P'(k)   = P(k) . share_latest(k) / share_train(k), renormalized   (label shift to the latest finished cycle)
+test    : fit 2021-2024, shift to 2024's shares, score 2025 and 2026; gate = lower log loss than every baseline on both
+shipped : fit 2021-2026, shift to 2026's shares, read the 2027 entrants
+driver  = production if setting his production inputs to unknown moves P(Power) more than setting his pedigree inputs to
+          unknown, else pedigree; unproven when he has neither a rating nor games
+scripts/30_portal_demand.py -> data/portal_demand_2027.json`,
+    reality: `As stated. A 2027 entrant's rating is his live 2026 rating to date, and "built from his own games" is 3 or more games, the rule the
+      history's rating basis follows (v4.20: 1 or 2 games is blended); the slim 2026 file holds the preseason projection and is not used
+      for him. The Board shows P(Power) only; the full distribution and the driver are in the cell's tooltip.`,
+    why: `Owner, 2026-12-29: estimate what every player in the portal is seeking, "remembering that certain players will have much higher
+      expectations", from more than ratings: recruitment, previous school, moving up or down, playing time. Asking price has no ground truth
+      and no NIL source is approved; where entrants landed is on disk for six cycles, so demand is measured as that (plan §2a).`,
+    evidence: [
+      { label: "Out of sample, 2025 (2,246 entrants)", value: "log loss 0.891 against 0.947 for rating and origin, 0.995 for rating alone, 1.059 for same level as he left; accuracy 58.2% against 54.6%" },
+      { label: "Out of sample, 2026 (2,336 entrants)", value: "log loss 0.911 against 0.971, 0.994 and 1.059; accuracy 56.7% against 53.4%" },
+      { label: "Placebo: production shuffled across players (whole block, missing flags included), 20 draws", value: "log loss 1.035 (2025) and 1.025 (2026): worse than the rating-and-origin baseline. Production does the work" },
+      { label: "Placebo: pedigree (stars, composite, class year) shuffled, 20 draws", value: "log loss 0.903 and 0.924, against 0.891 and 0.911 real: pedigree adds a little, and it is real" },
+      { label: "The refit one cycle early (2021-2025, shifted to 2025, read 2026)", value: "log loss 0.886, accuracy 57.6%; P(Power) 6.7 points low on average, no FBS school 6.0 points high" },
+      { label: "Calibration of P(Power), 2026 rehearsal, five equal bins", value: "0.12 / 0.28 / 0.44 / 0.61 / 0.82 predicted against 0.21 / 0.37 / 0.49 / 0.65 / 0.89 landed: ordered correctly, low throughout" },
+      { label: "Largest inputs toward Power (standardized coefficients)", value: "rating 0.48, games 0.43, games missing −0.32, origin Power 0.30, composite 0.24, stars × origin Power 0.20" },
+    ],
+    limits: `**Low, and by more each cycle.** More entrants land somewhere every year (no FBS school: 38% of 2021's entrants, 17% of 2026's);
+      the label shift takes out about a third of that, and the 2026 rehearsal still ran 6.7 points low on P(Power). Read it as an order
+      of who is wanted, with the level slightly understated. **Not a price**: two players at 80% may command very different money; no NIL
+      figure is used or estimated. **Landing is not fit**: a Power school taking him says nothing of whether he plays there; Portal
+      Results covers that. **Unproven entrants** (765 of 1,928, no rating and no games in 2026) are read from recruiting, origin and
+      position only. **Not linked, no reading**: 1,010 entries, mostly FCS players. **Withdrawals are left out** of the test, so a
+      reading assumes he stays in the portal. Offensive linemen have no rating; their reading leans on games, recruiting and position.`,
+    alternatives: [
+      { label: "Train only on the last two or three cycles", basis: "rehearsals 2025 and 2026", status: "rejected", note: "0.002 to 0.010 lower log loss, but chosen by looking at the test cycles themselves; all cycles kept" },
+      { label: "No label shift", basis: "the same tests", status: "rejected", note: "log loss 0.899 / 0.927 against 0.891 / 0.911, and a larger bias; the gate passes either way, so the shift does not move it" },
+      { label: "Take a missing destination as 'none' as recorded", basis: "9,870 entrants", status: "rejected", note: "508 withdrawals (back on their own roster) and 271 unrecorded FBS landings were mislabelled; fixing them took log loss from 0.943 / 0.979 to 0.899 / 0.927 before the shift" },
+    ],
+    changelog: [{ version: "v4.52", change: "New: demand for the 2027 entrants on Recruiting › Board, its out-of-sample test, two placebos and the published misses (in the file's meta)." }],
+    source: "scripts/30_portal_demand.py; data/portal_demand_2027.json; tests/test_portal_demand.py",
+  },
+  {
     id: "portal-results",
     group: "research",
     title: "Portal Results: each portal class judged one season later, against players who stayed",

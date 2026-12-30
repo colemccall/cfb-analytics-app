@@ -279,6 +279,12 @@ async function fetchOffseason(cycle = CONFIG.CURRENT_SEASON + 1) {
   return _load(`offseason_${cycle}.json`);
 }
 
+// v4.52: pipeline script 30's reading of each linked entrant: { meta (the model, its out-of-sample test, its misses),
+// players: { player_id: [P(Power), P(Group of Five), P(no FBS school), driver] } }. null when the file is absent (the model failed its gate).
+async function fetchPortalDemand(cycle = CONFIG.CURRENT_SEASON + 1) {
+  return _load(`portal_demand_${cycle}.json`);
+}
+
 // v4.47: the same file's counts without the pool and the class lists (script 28 writes it beside): { cycle, generated_at, portal,
 // class: { committed_fbs }, teams }. 18 KB, for the landing page, which read the 1.2 MB file for two counts and a team's line.
 async function fetchOffseasonHead(cycle = CONFIG.CURRENT_SEASON + 1) {
