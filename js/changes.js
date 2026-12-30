@@ -33,6 +33,49 @@
 
 const CHANGES = [
   {
+    id: "v4.55-projection-sort-demand-on-finished",
+    version: "v4.55",
+    date: "2026-12-30",
+    title: "A Projection sort on the Portal and the Board; demand reads the finished 2026 ratings; shorter sort labels",
+    summary: `Owner, 2026-12-30: "keep going", after v4.54's list of what it did not fix: no sort by the 2027 projection, and demand still
+      reading live 2026 ratings (runbook step 6: "decide in a written case").
+      Sort. The Portal and the Board gain a Projection order, best 2027 projection first (#/portal/{pos}/{status}/proj on the Portal, kept
+      across position tabs). A player with no projection sorts after every one with one. The three orders are now named for the columns
+      they sort: Rating, Projection, Demand (they were Best rated and Most wanted). With a third chip the Board's filter bar wrapped at
+      1024 px (86 px tall against 57); the search box's base width drops from 15rem to its 10rem minimum, and the shorter labels keep the
+      Portal's count on the line.
+      Demand. The case: script 30 trains on finished-season ratings and its gate was measured on them, while a 2027 entrant was read on his
+      live rating to date, which runs 3.48 higher for the 1,164 entrants rated both ways. Reading him on his finished 2026 and its basis
+      puts him on the scale the model knows. Measured: rank correlation of P(Power) 0.966 between the two; mean P(Power) 52.4% live,
+      49.7% finished; 21.0% of readings move more than 5 points; 38 entrants gain a rating. The gate is unchanged (its cycles already used
+      finished ratings). The cost, stated: demand already ran 6.7 points low on P(Power) in the 2026 rehearsal, and it now reads 2.7 lower
+      again; the live inputs had been offsetting part of that bias by accident.`,
+    motivation: `The two open items v4.54 named.`,
+    did: [
+      { what: "Projection sort (menuOffseason.js, menuBoard.js); sort chips renamed Rating / Projection / Demand; guide row updated", why: "Build a target list by who the model expects to be good next season.", cost: "Two chip labels changed; anyone used to Most wanted finds Demand." },
+      { what: ".m-input flex basis 15rem -> 10rem (min-width unchanged)", why: "The Board's bar wrapped at 1024 px with a third chip.", cost: "Search boxes on crowded bars are narrower before they wrap; on roomy bars they still grow to fill." },
+      { what: "Script 30: finished_ratings(); pool_features reads the finished 2026 rating and basis when the store has it; meta.inputs_2027 counts both", why: "The written case above.", cost: "P(Power) 2.7 points lower on average." },
+    ],
+    tried: [
+      { what: "Keep live inputs because they read closer to where players land", result: "They do, by offsetting a bias with a scale mismatch the model never saw; consistent inputs are the measured ones", verdict: "rejected" },
+      { what: "A fourth sort by projection gain (2027 minus 2026)", result: "Not built: the two numbers sit on different scales until the site's 2026 switches to finished", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Mean P(Power), 2027 entrants", before: "52.4% (live inputs)", after: "49.7% (finished)" },
+      { label: "Rank agreement of P(Power), live vs finished", before: "-", after: "Spearman 0.966" },
+      { label: "Board filter bar at 1024 px", before: "86 px (wrapped) with the third chip", after: "57 px" },
+    ],
+    gates: [
+      { check: "pytest", result: "786 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "99/99 (224 s)" },
+      { check: "script 30 out-of-sample gate", result: "holds, unchanged (best baseline 0.947 / 0.971)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 196/196; registry: no new warning)" },
+    ],
+    unfixed: `Demand still runs low on P(Power) (6.7 points in the 2026 rehearsal, 2.7 more now); a recalibration has to be measured on a held-out cycle, not tuned to this one. The Portal and the Board still show the live 2026 rating beside demand read on the finished one. No sort by projected gain. Everything from v4.54's list that is not named here is still open.`,
+    methods: ["portal-demand", "projection"],
+    files: ["js/menuOffseason.js", "js/menuBoard.js", "js/guide.js", "css/menu.css", "js/methods.js", "js/config.js", "menu.html", "data/portal_demand_2027.json", "pipeline: scripts/30_portal_demand.py, docs"],
+  },
+  {
     id: "v4.54-finished-2026-projection-2027-pay-reference",
     version: "v4.54",
     date: "2026-12-30",

@@ -129,7 +129,7 @@ function boardPoolHtml(ctx) {
     .filter(x => _boardPos === "ALL" || boardBucket(x.position_group || x.position) === _boardPos)
     .filter(x => _boardStatus === "all" || !(x.to_team_id != null || x.to_school))
     .filter(x => !q || [x.name, x.from_school].some(s => String(s || "").toLowerCase().includes(q)))
-    .sort((a, b) => (_boardSort === "demand" ? boardP4(ctx, b) - boardP4(ctx, a) : 0)
+    .sort((a, b) => (_boardSort === "demand" ? boardP4(ctx, b) - boardP4(ctx, a) : _boardSort === "proj" ? (b.proj?.[0] ?? -1) - (a.proj?.[0] ?? -1) : 0)
       || (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
   return {
     rows: shown.slice(0, 200).map(x => boardRow(ctx, x, ctx.keys.has(boardKey(x)))).join("") || '<p class="m-empty">Nobody matches.</p>',
@@ -200,7 +200,7 @@ menuRouter.register("board", {
         <button class="m-chip" type="button" data-nav data-board-keep>Keep this one</button><button class="m-chip" type="button" data-nav data-board-mine>Back to mine</button></div>` : ""}
       <div class="m-board">
         <section class="m-panel m-list" aria-label="The ${MENU_NEXT} portal for ${_esc(team.school)}">
-          <div class="m-filterbar">${chip("open", "Uncommitted")}${chip("all", "Everyone")}<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Best rated")}${demand ? sort("demand", "Most wanted") : ""}
+          <div class="m-filterbar">${chip("open", "Uncommitted")}${chip("all", "Everyone")}<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Rating")}${sort("proj", "Projection")}${demand ? sort("demand", "Demand") : ""}
             <input class="m-input" id="m-board-q" type="search" placeholder="Search a player or a school" aria-label="Search the portal" autocomplete="off" value="${_esc(_boardQuery)}" data-nav>
             <span class="m-count" id="m-board-count" aria-live="polite">${view.count}</span></div>
           <div class="m-rowhead m-row--board"><span>POS</span><span>PLAYER</span><span>EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span><span title="His projected rating for ${MENU_NEXT}, from his career so far">${MENU_NEXT} PROJ</span><span></span></div>

@@ -2243,7 +2243,7 @@ scripts/31_nil_reference.py -> data/nil_reference.json (9.6 KB)`,
       { name: "Transfers", source: "data/raw/transfers.json (CFBD /player/portal), 2021-2026", coverage: "9,870 entrants from FBS schools with a roster row the season before" },
       { name: "Ratings, games, rating basis, class year", source: "the app's slim season files (players_slim_{season}.json)", coverage: "the season before he entered; earlier seasons for his peak" },
       { name: "Recruiting", source: "data/raw/recruiting.json (247Sports via CFBD), 2005-2026", coverage: "stars, composite and class year by player id; a missing row is its own flag" },
-      { name: "2027 entrants", source: "data/offseason_2027.json (script 28): live 2026 rating and games, career", coverage: "1,928 of 2,939 entries; 1,010 not linked to a 2026 roster get no reading" },
+      { name: "2027 entrants", source: "data/offseason_2027.json (script 28): 2026 games and career; since v4.55 his 2026 rating and basis from the finished ratings store (engine edge), else his live rating to date", coverage: "1,928 of 2,939 entries; 1,201 read on the finished 2026 rating, 727 with none; 1,010 not linked to a 2026 roster get no reading" },
     ],
     formula: `landed  = P4 | G5 | none          (his FBS destination's level the season he arrived; none = no FBS destination)
           none, but back on his own roster the next season -> withdrew, left out (22 to 238 a cycle)
@@ -2258,13 +2258,15 @@ shipped : fit 2021-2026, shift to 2026's shares, read the 2027 entrants
 driver  = production if setting his production inputs to unknown moves P(Power) more than setting his pedigree inputs to
           unknown, else pedigree; unproven when he has neither a rating nor games
 scripts/30_portal_demand.py -> data/portal_demand_2027.json`,
-    reality: `As stated. A 2027 entrant's rating is his live 2026 rating to date, and "built from his own games" is 3 or more games, the rule the
-      history's rating basis follows (v4.20: 1 or 2 games is blended); the slim 2026 file holds the preseason projection and is not used
-      for him. The Board shows P(Power) only; the full distribution and the driver are in the cell's tooltip.`,
+    reality: `As stated. A 2027 entrant's rating is his 2026 rated as a finished season and "built from his own games" is that rating's basis,
+      the same as the history's inputs (v4.55). Before v4.55 it was his live 2026 rating to date, with 3 or more games standing in for the
+      basis; the live rating runs 3.48 higher for the 1,164 entrants rated both ways, and the history never saw a live rating. A player the
+      finished run does not rate falls back to the live reading. The slim 2026 file holds the preseason projection and is not used for him. The Board shows P(Power) only; the full distribution and the driver are in the cell's tooltip.`,
     why: `Owner, 2026-12-29: estimate what every player in the portal is seeking, "remembering that certain players will have much higher
       expectations", from more than ratings: recruitment, previous school, moving up or down, playing time. Asking price has no ground truth
       and no NIL source is approved; where entrants landed is on disk for six cycles, so demand is measured as that (plan §2a).`,
     evidence: [
+      { label: "Finished against live 2026 inputs for the 2027 entrants (v4.55; the out-of-sample gate does not change, its cycles use finished ratings already)", value: "rank correlation of P(Power) 0.966; mean P(Power) 52.4% live, 49.7% finished (-2.7 points); 21.0% of readings move more than 5 points; 38 entrants with no live rating gain one" },
       { label: "Out of sample, 2025 (2,246 entrants)", value: "log loss 0.891 against 0.947 for rating and origin, 0.995 for rating alone, 1.059 for same level as he left; accuracy 58.2% against 54.6%" },
       { label: "Out of sample, 2026 (2,336 entrants)", value: "log loss 0.911 against 0.971, 0.994 and 1.059; accuracy 56.7% against 53.4%" },
       { label: "Placebo: production shuffled across players (whole block, missing flags included), 20 draws", value: "log loss 1.035 (2025) and 1.025 (2026): worse than the rating-and-origin baseline. Production does the work" },
@@ -2299,6 +2301,7 @@ scripts/30_portal_demand.py -> data/portal_demand_2027.json`,
     inputs: [
       { name: "Earned ratings", source: "the edge engine, seasons through 2025, projected rows excluded", coverage: "the season before the move and the season of it" },
       { name: "Transfers", source: "data/raw/transfers.json (CFBD /player/portal)", coverage: "2021-2025: 3,354 scored, 479 with no rating after" },
+      { version: "v4.55", change: "2027 entrants read on their finished 2026 rating and its basis, the scale the model was trained and tested on. The cost: P(Power) reads 2.7 points lower on average, on top of the 6.7-point low bias the 2026 rehearsal measured on finished inputs." },
     ],
     formula: `expected = before + mean(change of players who stayed: same season, level (power or not), position group, 5-point band of before)
            cell needs 5 or more stayers, else the mover is not judged

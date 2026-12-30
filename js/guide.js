@@ -550,7 +550,7 @@ const GUIDE = [
     controls: [
       { name: "School", what: "The school you are building for. Each school keeps its own list." },
       { name: "Position tabs, Uncommitted / Everyone, search", what: "Narrow the portal. Uncommitted hides players who have already picked a school." },
-      { name: "Best rated / Most wanted", what: "Sort by his 2026 rating, or by demand (his chance of landing at a Power school)." },
+      { name: "Rating / Projection / Demand", what: "Sort by his 2026 rating, his 2027 projection, or demand (his chance of landing at a Power school)." },
       { name: "Add / Remove", what: "Puts a player on the list or takes him off. The portal list stays where you scrolled." },
       { name: "Copy link, Clear", what: "Copy link copies the address with the list in it. A link with another list says so and keeps yours until you choose." },
     ],

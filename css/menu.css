@@ -749,7 +749,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 /* ── Brought over from the classic site (v4.25): filters, the projection's reasoning, a team's Ratings, the scatter, storylines ── */
 .m-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.6rem 1rem; background: var(--m-bg-0); border-bottom: 1px solid var(--m-line); }
 .m-input {
-  flex: 1 1 15rem; min-width: 10rem; min-height: 2.2rem; padding: 0.3rem 0.7rem; font: inherit; font-size: var(--fs-md);
+  flex: 1 1 10rem; min-width: 10rem; min-height: 2.2rem; padding: 0.3rem 0.7rem; font: inherit; font-size: var(--fs-md);
   color: var(--m-text); background: var(--m-bg-1); border: 1px solid var(--m-line); border-radius: 3px;
 }
 .m-input::placeholder { color: var(--m-muted); }

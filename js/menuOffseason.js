@@ -135,12 +135,14 @@ menuRouter.register("portal27", {
   crumb: () => "RECRUITING › PORTAL",
   offseasonOf: r => `#/portal${r.params.length ? `/${r.params.join("/")}` : ""}`,
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })),
-                  active: ctx.pos || "ALL", go: id => menuRouter.go(`#/portal/${id}/${ctx.status || "all"}${ctx.sort === "demand" ? "/demand" : ""}`) }),
+                  active: ctx.pos || "ALL", go: id => menuRouter.go(`#/portal/${id}/${ctx.status || "all"}${ctx.sort !== "rating" ? `/${ctx.sort}` : ""}`) }),
   async render(ctx) {
     const [O, d, demand, nil] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null), fetchNilReference().catch(() => null)]);
     ctx.d = d; ctx.team = menuMyTeam(d); _menuPoolWeek = d.live?.through_week ?? null; _menuNil = nil;
     ctx.demand = demand?.players || null;
-    const sortBy = ctx.sort = ctx.params[2] === "demand" && ctx.demand ? "demand" : "rating";
+    // v4.54: a third order, best 2027 projection first (#/portal/{pos}/{status}/proj); a player with no projection sorts after those with one.
+    const sortBy = ctx.sort = ctx.params[2] === "demand" && ctx.demand ? "demand" : ctx.params[2] === "proj" ? "proj" : "rating";
+    const pj = x => x.proj?.[0] ?? -1;
     const p4 = x => (x.player_id && ctx.demand?.[String(x.player_id)]?.[0]) ?? -1;
     if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
     const pos = ctx.pos = CONFIG.FILTER_POSITIONS.includes(ctx.params[0]) ? ctx.params[0] : "ALL";      // the past portal's tabs share the address
@@ -148,15 +150,15 @@ menuRouter.register("portal27", {
     ctx.pool = O.pool
       .filter(x => pos === "ALL" || (x.position_group && matchesPosition(x.position_group, pos)))
       .filter(x => ctx.status === "all" || (ctx.status === "committed") === (x.to_team_id != null || !!x.to_school))
-      .sort((a, b) => (sortBy === "demand" ? p4(b) - p4(a) : 0) || (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
+      .sort((a, b) => (sortBy === "demand" ? p4(b) - p4(a) : sortBy === "proj" ? pj(b) - pj(a) : 0) || (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
     const P = O.portal, view = menuPoolView(ctx);
-    const tail = sortBy === "demand" ? "/demand" : "";
+    const tail = sortBy !== "rating" ? `/${sortBy}` : "";
     const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${id}${tail}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
-    const sort = (id, label) => `<button class="m-chip${sortBy === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${ctx.status}${id === "demand" ? "/demand" : ""}"${sortBy === id ? ' aria-current="true"' : ""}>${label}</button>`;
+    const sort = (id, label) => `<button class="m-chip${sortBy === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${ctx.status}${id !== "rating" ? `/${id}` : ""}"${sortBy === id ? ' aria-current="true"' : ""}>${label}</button>`;
     return `<div class="m-facts m-viewbar"><span><b>${P.entries.toLocaleString()}</b> entries</span><span>${P.from_fbs.toLocaleString()} from FBS</span>
         <span>${P.rated_2026.toLocaleString()} rated in ${CONFIG.CURRENT_SEASON}</span><span>${P.committed_to_fbs.toLocaleString()} committed to an FBS team</span><span class="m-note">through ${menuPoolDate(P.latest_entry)}</span></div>
       <section class="m-panel m-list" aria-label="${MENU_NEXT} transfer portal">
-        <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}${ctx.demand ? `<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Best rated")}${sort("demand", "Most wanted")}` : ""}
+        <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}${ctx.demand ? `<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Rating")}${sort("proj", "Projection")}${sort("demand", "Demand")}` : ""}
           <input class="m-input" id="m-oq" type="search" placeholder="Search a player or a school" aria-label="Search the ${MENU_NEXT} portal" autocomplete="off" value="${_esc(_menuPoolQuery)}" data-nav>
           <span class="m-count" id="m-ocount" aria-live="polite">${view.count}</span></div>
         <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span title="The school he is leaving, and where he has committed once he has">FROM → TO</span><span title="His ratings in earlier seasons, the five most recent">EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span><span title="His projected rating for ${MENU_NEXT}, from his career so far">${MENU_NEXT} PROJ</span></div>
