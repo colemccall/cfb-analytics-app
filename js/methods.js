@@ -2080,7 +2080,9 @@ return_rate(class year y) = share of players in year y on one roster who are on 
 scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped)`,
     reality: `As stated. A name is looked for on the origin school's roster only, so a player listed under a school he never played for is not
       linked rather than linked to someone else. The 2027 class is not matched to player records (none exist before a player's first season),
-      so its rank uses every committed recruit, where the 2026 class rank uses matched recruits only.`,
+      so its rank uses every committed recruit, where the 2026 class rank uses matched recruits only. Where it shows (v4.42): Recruiting ›
+      2027 Portal (every entry, best 2026 rating first) and 2027 Class, a team's 2027 Outlook in Dynasty, and the landing page. Each screen
+      lists and counts the file's rows; none computes a number of its own.`,
     why: `The portal window opens in early January 2027 and many players have announced already (owner, 2026-12-29). The first thing a reader can use is who has left and what he
       was rated, which needs only a correct link, not a model. Linking to the origin roster alone trades a few misses for no false links: a
       false link would put another player's rating on an entrant.`,

@@ -110,7 +110,7 @@ menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
 // a game, the reader pages), and a shared screen opens inside whichever app you are in. Each app has its own address
 // (season.html#/rankings), a stub that opens this page with ?app=season; the router keeps the address and the app in step.
 // A row of a page list is [label, route, ids, test(route)?, app?]: ids are the screens that are that page, the test narrows it.
-const MENU_TEAM_PAGES = [["Overview", "", ["team"]], ["Roster", "roster", ["roster"]], ["Depth Chart", "depth", ["depth"]], ["Ratings", "ratings", ["team-ratings"]],
+const MENU_TEAM_PAGES = [["Overview", "", ["team"]], [`${CONFIG.CURRENT_SEASON + 1} Outlook`, "outlook", ["team-outlook"]], ["Roster", "roster", ["roster"]], ["Depth Chart", "depth", ["depth"]], ["Ratings", "ratings", ["team-ratings"]],
   ["Schedule", "schedule", ["schedule", "game"]], ["Recruiting", "recruiting", ["team-recruiting"]], ["Transfers", "transfers", ["team-portal"]],
   ["History", "history", ["team-history"]]];
 const MENU_TEAM_ROUTES = new Set(MENU_TEAM_PAGES.flatMap(p => p[2]));
@@ -127,9 +127,9 @@ const MENU_APPS = {
     subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] } },
   whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
     pages: [["What If", "#/whatif/start", ["whatif"]], ["Real rankings", "#/rankings", [], null, "season"]] },
-  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/recruiting", screens: ["recruiting", "portal"],
-    pages: [["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
-            ["Transfer Portal", "#/portal", ["portal"]]] },
+  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal27", screens: ["recruiting", "portal", "portal27", "class27"],
+    pages: [[`${CONFIG.CURRENT_SEASON + 1} Portal`, "#/portal27", ["portal27"]], [`${CONFIG.CURRENT_SEASON + 1} Class`, "#/class27", ["class27"]],["Past classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Past prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
+            ["Past portals", "#/portal", ["portal"]]] },
 };
 const MENU_APP_ORDER = ["dynasty", "season", "whatif", "recruiting"];
 
@@ -304,7 +304,7 @@ menuChrome.openMenu = function () {
   const item = (route, label, app) => `<button class="m-item" type="button" data-nav data-nav-group="ovl" data-go="${route}"${app ? ` data-app="${app}"` : ""}><span class="m-item-label">${_esc(label)}</span></button>`;
   const dyn = (sub, label) => item(menuTeamPath(teamId, sub), label, "dynasty");
   const teamCol = teamId
-    ? `<h3 class="m-ovl-h">DYNASTY · ${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${dyn("", "Team Page")}${dyn("roster", "Roster")}${dyn("depth", "Depth Chart")}${dyn("ratings", "Ratings")}${dyn("schedule", "Schedule")}${dyn("recruiting", "Recruiting Class")}${dyn("transfers", "Transfers")}${dyn("history", "Team History")}${item("#/team-select", "All Teams", "dynasty")}`
+    ? `<h3 class="m-ovl-h">DYNASTY · ${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${dyn("", "Team Page")}${dyn("outlook", `${CONFIG.CURRENT_SEASON + 1} Outlook`)}${dyn("roster", "Roster")}${dyn("depth", "Depth Chart")}${dyn("ratings", "Ratings")}${dyn("schedule", "Schedule")}${dyn("recruiting", "Recruiting Class")}${dyn("transfers", "Transfers")}${dyn("history", "Team History")}${item("#/team-select", "All Teams", "dynasty")}`
     : `<h3 class="m-ovl-h">DYNASTY</h3>${item("#/team-select", "Pick a Team", "dynasty")}`;
   const el = document.createElement("div");
   el.className = "m-overlay";
@@ -313,7 +313,7 @@ menuChrome.openMenu = function () {
       <div class="m-ovl-cols">
         <div>${teamCol}</div>
         <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "This Week")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/conferences", "Conferences")}${item("#/playoff", "Playoff Picture")}${item("#/season", "The Season")}${item("#/compare", "Compare ratings")}${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}</div>
-        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING</h3>${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
+        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING</h3>${item("#/portal27", `${CONFIG.CURRENT_SEASON + 1} Transfer Portal`)}${item("#/class27", `${CONFIG.CURRENT_SEASON + 1} Class`)}${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
         <div><h3 class="m-ovl-h">LIBRARY</h3>${item("#/start", "Start Here")}${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">HOME</h3>${item("#/apps", "Home", "front")}</div>
       </div>
       <div class="m-ovl-opts">

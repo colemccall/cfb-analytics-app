@@ -36,6 +36,7 @@ const CONFIG_SRC = fs.readFileSync(path.join(APP_ROOT, "js", "config.js"), "utf8
 const constant = name => Number(CONFIG_SRC.match(new RegExp(`${name}:\\s*(\\d{4})`))[1]);
 const PLAYED = constant("LAST_PLAYED_SEASON");
 const CURRENT = constant("CURRENT_SEASON");
+const NEXT_SEASON = CURRENT + 1;          // the offseason screens (v4.42) are about the season after the current one
 
 // ── Static server ───────────────────────────────────────────────────────────
 // GitHub Pages is a plain static host, so the test server is one too: no
@@ -447,12 +448,12 @@ check("menu: the landing page reaches every app in one click, and the team you f
   assert(await page.locator(".m-appbtn.is-here").count() === 0 && await page.locator(".m-nav .m-navbtn").count() === 0, "the landing marks an app or draws a page row");
   // v4.40 (phase 2's test): every app is one click away, by its card's own button, each opening that app's start.
   const heads = await page.locator(".m-appcard .m-apphead").evaluateAll(els => els.map(e => `${e.dataset.app} ${e.dataset.to}`));
-  assert(heads.join("|") === "dynasty #/team|season #/home|whatif #/whatif/start|recruiting #/recruiting", `the cards open ${heads.join(", ")}`);
+  assert(heads.join("|") === "dynasty #/team|season #/home|whatif #/whatif/start|recruiting #/portal27", `the cards open ${heads.join(", ")}`);
   assert(await page.locator('.m-lead-cta [data-to="#/start"]').count() === 1, "no Start Here button in the hero");
   assert(await page.locator(".m-lead-top .m-row").count() === 5, "the hero has no top five");
   assert(await page.locator(".m-libline [data-to]").count() === 4, "the library line is not the four reader pages");
   assert(await page.locator(".m-mine").count() === 0, "a first visit shows a followed team");
-  await page.waitForFunction(() => /#1 class/.test(document.querySelector('[data-now="recruiting"]')?.textContent || ""), null, { timeout: 15000 });
+  await page.waitForFunction(n => new RegExp(`in the ${n} portal`).test(document.querySelector('[data-now="recruiting"]')?.textContent || ""), NEXT_SEASON, { timeout: 15000 });
   for (const [w, cols] of [[1400, 4], [1000, 2]]) {
     await page.setViewportSize({ width: w, height: 900 });
     const n = await page.evaluate(() => getComputedStyle(document.querySelector(".m-apps")).gridTemplateColumns.split(" ").length);
@@ -462,18 +463,20 @@ check("menu: the landing page reaches every app in one click, and the team you f
   const phone = await openPage(ctx, "menu.html", { width: 375, height: 740 });
   await waitCount(phone, ".m-appcard", 4);
   assert(await noHorizontalScroll(phone), "the landing scrolls sideways on a phone");
-  await page.locator('.m-appcard [data-app="recruiting"][data-to="#/portal"]').click();
-  await page.waitForFunction(() => location.pathname.endsWith("recruiting.html") && location.hash === "#/portal", null, { timeout: 15000 });
-  await waitCount(page, ".m-row--portal", 3);
+  await page.locator('.m-appcard .m-applist [data-app="recruiting"][data-to="#/portal27"]').click();
+  await page.waitForFunction(() => location.pathname.endsWith("recruiting.html") && location.hash === "#/portal27", null, { timeout: 15000 });
+  await waitCount(page, "button.m-row--pool", 3);
   await page.evaluate(() => history.back());
   await page.waitForFunction(() => location.pathname.endsWith("menu.html") && document.querySelectorAll(".m-appcard").length === 4, null, { timeout: 15000 });
   // Following a team adds its strip: one box per app, each naming the app it opens.
   await page.evaluate(() => { localStorage.setItem("cfb-menu-team", "68"); location.reload(); });
-  await waitCount(page, ".m-mine .m-go", 4);
+  await waitCount(page, ".m-mine .m-go", 5);
   const go = await page.locator(".m-mine .m-go").evaluateAll(els => els.map(e => e.dataset.app));
-  assert(go.join("|") === "dynasty|season|whatif|recruiting", `the followed team's links open ${go.join(", ")}`);
+  assert(go.join("|") === "dynasty|season|whatif|recruiting|dynasty", `the followed team's links open ${go.join(", ")}`);
   const named = await page.locator(".m-mine .m-go .m-go-app").allInnerTexts();
-  assert(named.map(t => t.trim().toUpperCase()).join("|") === "DYNASTY|SEASON|WHAT IF|RECRUITING", `a link does not name its app: ${named}`);
+  assert(named.map(t => t.trim().toUpperCase()).join("|") === "DYNASTY|SEASON|WHAT IF|RECRUITING|DYNASTY", `a link does not name its app: ${named}`);
+  // v4.42: the fifth box is the next season's outlook, and its counts fill in from the offseason file.
+  await page.waitForFunction(() => /\d+ out · \d+ in/.test(document.querySelector('.m-mine [data-to$="/outlook"] small')?.textContent || ""), null, { timeout: 15000 });
   assert(/NEVADA/i.test(await page.locator(".m-lead-cta .m-btn--primary").innerText()), "the hero does not open the followed team");
   await page.evaluate(() => localStorage.removeItem("cfb-menu-team"));
   return page;
@@ -485,7 +488,7 @@ check("menu: every team logo on a screen is a link, and every link that leaves a
   const routes = [["season", "#/home"], ["season", "#/rankings"], ["season", "#/standings"], ["season", "#/conferences"], ["season", "#/playoff/12"],
     ["season", "#/season"], ["season", "#/compare"], ["season", "#/team/13/roster"], ["dynasty", "#/team/13"], ["dynasty", "#/team/13/schedule"],
     ["dynasty", "#/team/13/recruiting"], ["dynasty", "#/team/13/transfers"], ["dynasty", "#/team/13/history"], ["recruiting", "#/recruiting"],
-    ["recruiting", "#/portal"], ["whatif", "#/whatif/start"]];
+    ["recruiting", "#/portal"], ["whatif", "#/whatif/start"], ["recruiting", "#/portal27"], ["recruiting", "#/class27"], ["dynasty", "#/team/13/outlook"]];
   const bad = [];
   for (const [app, hash] of routes) {
     await page.evaluate(([a, h]) => menuRouter.open(a, h), [app, hash]);
@@ -513,6 +516,43 @@ check("menu: every team logo on a screen is a link, and every link that leaves a
   await page.locator(".m-viewbar .m-go--season").click();
   await page.waitForFunction(() => location.pathname.endsWith("season.html") && document.querySelector("button.m-row--rank.is-selected"), null, { timeout: 20000 });
   assert(await page.evaluate(() => document.querySelector("button.m-row--rank.is-selected").dataset.team) === "13", "the rankings did not select the team the link named");
+  assert(!page.problems.length, page.problems[0]);
+  return page;
+});
+
+check("menu: the next offseason is in the app: the portal, the class and a team's outlook, each matching the offseason file (hub phase 5)", async ctx => {
+  const page = await openMenu(ctx, "#/portal27");
+  await waitCount(page, "button.m-row--pool", 50);
+  const O = await dataFile(page, `offseason_${NEXT_SEASON}.json`);
+  assert(/recruiting\.html$/.test(new URL(page.url()).pathname), "the portal is not in Recruiting");
+  assert(await page.locator("#m-season").isHidden(), "the season stepper shows on a next-season screen");
+  assert(await page.locator("button.m-row--pool").count() === Math.min(300, O.pool.length), "the portal list is not the file's entries (first 300)");
+  assert((await page.locator("#m-ocount").innerText()).includes(O.pool.length.toLocaleString()), "the count does not match the file");
+  // Best rating first, and a missing rating is a dash, never a zero.
+  const top = [...O.pool].filter(x => x.rating_2026 != null).sort((a, b) => b.rating_2026 - a.rating_2026)[0];
+  assert((await page.locator("button.m-row--pool .m-pname").first().innerText()).startsWith(top.name), "the list does not start with the best-rated entrant");
+  await page.locator("#m-oq").fill(top.name);
+  await page.waitForFunction(n => document.querySelectorAll("button.m-row--pool").length >= 1 && [...document.querySelectorAll("button.m-row--pool .m-pname")].every(e => e.textContent.includes(n)), top.name, { timeout: 5000 });
+  await page.locator("#m-oq").fill("");
+  await page.waitForTimeout(400);            // the search box keeps its text across filters: let the cleared search land first
+  const committed = O.pool.filter(x => x.to_team_id != null || x.to_school).length;
+  await page.evaluate(() => { location.hash = "#/portal27/ALL/committed"; });
+  await page.waitForFunction(n => document.querySelectorAll("button.m-row--pool").length === n || (n === 0 && document.querySelector("#m-orows .m-empty")), Math.min(300, committed), { timeout: 15000 });
+  // The class: rankings 1..n by the file, and a row opens that team's outlook.
+  await page.evaluate(() => { location.hash = "#/class27"; });
+  await waitCount(page, "button.m-row--class", 25);
+  const ranks = await page.locator("button.m-row--class .m-rank").allInnerTexts();
+  assert(ranks.slice(0, 5).join(",") === "1,2,3,4,5", `class ranks start ${ranks.slice(0, 5)}`);
+  const first = O.class.teams.find(c => c.class_rank === 1);
+  assert(await page.locator("button.m-row--class").first().getAttribute("data-to") === `#/team/${first.team_id}/outlook`, "the #1 class does not open its team's outlook");
+  // A team's outlook: the counts are the file's, and the page row has the outlook after Overview.
+  await page.evaluate(() => menuRouter.open("dynasty", "#/team/13/outlook"));
+  await waitCount(page, ".m-outlook .m-hp", 3);
+  const tm = O.teams["13"];
+  const facts = await page.locator(".m-outlook-facts").innerText();
+  assert(facts.includes(String(tm.roster_2026)) && facts.includes(String(tm.class_commits)), `the outlook facts do not match the file: ${facts}`);
+  assert(await page.locator(".m-outlook .m-hp").first().locator(".m-row").count() === O.pool.filter(x => x.from_team_id === 13).length, "Left for the portal is not every entrant from the team");
+  assert(/OUTLOOK/i.test(await page.locator(".m-nav .m-navbtn.is-here").innerText()), "the outlook is not marked in the team's page row");
   assert(!page.problems.length, page.problems[0]);
   return page;
 });
@@ -730,15 +770,16 @@ check("menu: each app's bar lists its own pages, a shared screen keeps the bar i
     pages: (await page.locator(".m-subnav:not([hidden]) .m-subbtn").allInnerTexts()).join("|"),
     page: (await page.locator(".m-subbtn.is-here").allInnerTexts()).join(",") });
   const go = async (hash, ready) => { await page.evaluate(h => { location.hash = h; }, hash); await waitCount(page, ready, 1); await page.waitForTimeout(150); };
-  const TEAM = "OVERVIEW|ROSTER|DEPTH CHART|RATINGS|SCHEDULE|RECRUITING|TRANSFERS|HISTORY";
+  const TEAM = `OVERVIEW|${NEXT_SEASON} OUTLOOK|ROSTER|DEPTH CHART|RATINGS|SCHEDULE|RECRUITING|TRANSFERS|HISTORY`;
   const cases = [
     // [route, ready selector, app, place marked in the app bar, file, marked on the page row, second bar, marked on the second bar]
     ["#/home", ".m-hp", "season", "season", "season.html", "THIS WEEK", "", ""],
     ["#/standings", ".m-row--stand", "season", "season", "season.html", "STANDINGS", "", ""],
     ["#/scatter", ".m-scatter", "season", "season", "season.html", "PLAYERS", "LEADERS|TALENT VS PRODUCTION", "TALENT VS PRODUCTION"],
     ["#/team/70/depth", ".m-drow", "season", "season", "season.html", "", `${TEAM}|OPEN IN DYNASTY`, "DEPTH CHART"],
-    ["#/recruiting/prospects", ".m-row--prospect", "recruiting", "recruiting", "recruiting.html", "PROSPECTS", "", ""],
-    ["#/portal", ".m-row--portal", "recruiting", "recruiting", "recruiting.html", "TRANSFER PORTAL", "", ""],
+    ["#/recruiting/prospects", ".m-row--prospect", "recruiting", "recruiting", "recruiting.html", "PAST PROSPECTS", "", ""],
+    ["#/portal", ".m-row--portal", "recruiting", "recruiting", "recruiting.html", "PAST PORTALS", "", ""],
+    ["#/class27", ".m-row--class", "recruiting", "recruiting", "recruiting.html", `${NEXT_SEASON} CLASS`, "", ""],
     // A reader page stays in the app it was opened from, and the app bar marks Library.
     ["#/methods", ".m-readlist", "recruiting", "library", "recruiting.html", "", "START HERE|HOW IT WORKS|METHODS|RESEARCH|BUILD LOG", "METHODS"],
     ["#/team-select", ".m-tile", "dynasty", "dynasty", "dynasty.html", "ALL TEAMS", "", ""],
@@ -755,7 +796,7 @@ check("menu: each app's bar lists its own pages, a shared screen keeps the bar i
   // Dynasty's row on a team: All Teams first, the team's pages, and My Team when that is another team.
   await go("#/team/70", "[data-follow]");
   const top = (await page.locator(".m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
-  assert(top[0] === "ALL TEAMS" && top.slice(1, 9).join("|") === TEAM && top[9] === "MY TEAM", `Dynasty's row on another team: ${top}`);
+  assert(top[0] === "ALL TEAMS" && top.slice(1, 10).join("|") === TEAM && top[10] === "MY TEAM", `Dynasty's row on another team: ${top}`);
   return page;
 });
 

@@ -930,8 +930,24 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-mark p { margin: 0.15rem 0 0; color: var(--m-muted); line-height: 1.5; }
 .m-start .tier-rows { margin: 0.5rem 0 0.8rem; }
 
+/* ── The next offseason (v4.42, hub plan phase 5): the portal list, the class, a team's outlook. ── */
+.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(0, 1fr) 3.6rem minmax(0, 1.5fr) 4.2rem 3.6rem; }
+.m-pool-move { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: var(--fs-sm); }
+.m-pool-move > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-pool-move i { font-style: normal; color: var(--m-muted); }
+.m-outlook { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.m-row--out { grid-template-columns: 3.2rem minmax(0, 1fr) auto; }
+.m-row--out .m-pname { grid-column: auto; }
+.m-outlook-facts { gap: 0.6rem 2rem; }
+.m-outlook-facts > span { display: flex; flex-direction: column; gap: 0.1rem; }
+.m-outlook-facts b { font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1; }
+.m-outlook-facts small:not(.m-kicker) { color: var(--m-muted); font-size: var(--fs-sm); }
+
 @media (max-width: 900px) {
   .m-lead, .m-start-grid { grid-template-columns: minmax(0, 1fr); }
+  .m-outlook { grid-template-columns: minmax(0, 1fr); }
+  .m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 1.6rem minmax(0, 1fr) 3.2rem 3.4rem; }
+  .m-row--pool > :nth-child(4), .m-row--pool > :nth-child(5), .m-rowhead.m-row--pool > :nth-child(4), .m-rowhead.m-row--pool > :nth-child(5) { display: none; }
   .m-apps, .m-steps { grid-template-columns: minmax(0, 1fr); }
   .m-appcard, .m-startstep { padding: 0.75rem 0.8rem 0.7rem; gap: 0.4rem; }
   .m-mine-go { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }

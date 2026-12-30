@@ -120,7 +120,7 @@ const GUIDE = [
       { app: "dynasty", question: "How is one team built?", what: "One team at a time: its roster, depth chart, ratings, schedule, recruiting class, transfers and history, in any season on file.", go: ["Pick a team", "#/team-select"] },
       { app: "season", question: "Who is best this season?", what: "The week's results, the rankings, the standings, the conferences, the playoff picture and the players leading the league.", go: ["Rankings", "#/rankings"] },
       { app: "whatif", question: "What if a game had gone the other way?", what: "Change a score, an opponent or a whole schedule and see how the rankings and the playoff field would move. Nothing you change touches the real numbers.", go: ["Change a result", "#/whatif/start"] },
-      { app: "recruiting", question: "Who is arriving?", what: "The high school classes, the prospect board and the transfer portal.", go: ["Recruiting classes", "#/recruiting"] },
+      { app: "recruiting", question: "Who is arriving, and who is leaving?", what: `The ${CONFIG.CURRENT_SEASON + 1} transfer portal and high school class as they happen, then the past classes, prospect boards and portals by season.`, go: [`The ${CONFIG.CURRENT_SEASON + 1} portal`, "#/portal27"] },
     ],
     connects: [
       { from: "season", to: "dynasty", via: "A team in a ranking, a standing, the bracket or a score opens its page." },
@@ -128,7 +128,7 @@ const GUIDE = [
       { from: "dynasty", to: "whatif", via: "A team's page, and any played game on its schedule, has Change a result, which opens that team's games in What If." },
       { from: "season", to: "whatif", via: "Rankings, and a team's panel in them, has Change a result: the same order, with a score of your choosing." },
       { from: "whatif", to: "season", via: "Real Rankings goes back to the order the real results give." },
-      { from: "recruiting", to: "dynasty", via: "A recruit or a transfer opens his player card, and the card opens his team." },
+      { from: "recruiting", to: "dynasty", via: "A recruit or a transfer opens his player card, and the card opens his team; a 2027 class opens that team's 2027 Outlook." },
       { from: "season", to: "dynasty", via: "A team's page opened inside another app has Open in Dynasty, which moves it into Dynasty with the team's pages." },
     ],
     limits: `A link that leaves the app you are in is a box with the destination app's dot and name (or, in a page row, the app's
@@ -317,6 +317,35 @@ const GUIDE = [
       our own summary: see the recruiting entry in Methods.`,
   },
 
+  {
+    id: "page-offseason",
+    group: "pages",
+    title: `The ${CONFIG.CURRENT_SEASON + 1} offseason: the portal, the class and a team's outlook`,
+    summary: `Three screens follow the season after this one as it forms. Recruiting › **${CONFIG.CURRENT_SEASON + 1} Portal** lists every
+      player who has entered the transfer portal, best ${CONFIG.CURRENT_SEASON} rating first, with where he is leaving and (once he commits)
+      where he is going. Recruiting › **${CONFIG.CURRENT_SEASON + 1} Class** ranks the incoming high school classes and lists the top
+      prospects. A team's **${CONFIG.CURRENT_SEASON + 1} Outlook** (in Dynasty, after Overview) puts its departures, its incoming transfers and its
+      class side by side.
+
+      Every rating on them is what the player earned in ${CONFIG.CURRENT_SEASON}, to date, drawn as a to-date pill. Nothing for
+      ${CONFIG.CURRENT_SEASON + 1} has been earned or projected yet. The season stepper does not apply to these screens.`,
+    page: "menu.html#/portal27",
+    controls: [
+      { name: "Position tabs", what: "Narrow the portal to one position group. An FCS or unlinked entrant has no position group from our data and shows only under All." },
+      { name: "All / Uncommitted / Committed", what: "Whether he has named a destination yet. Before the window opens, nearly everyone is uncommitted." },
+      { name: "Search", what: "A player's name or either school. The text is kept while you change position or status." },
+    ],
+    live: async () => {
+      const O = await _load(`offseason_${CONFIG.CURRENT_SEASON + 1}.json`);
+      if (!O) return "";
+      return `On file: <strong>${O.portal.entries.toLocaleString()}</strong> portal entries through ${_esc(O.portal.latest_entry)},
+        ${O.portal.committed.toLocaleString()} committed; ${O.class.committed.toLocaleString()} class commits.`;
+    },
+    methods: ["offseason-2027"],
+    limits: `The portal lists entrants only: it cannot say who will turn pro, graduate or quit, and class year cannot stand in for that.
+      Entries arrive on the data provider's schedule, so the counts move daily. A player who moves will play a new role on a new team, so his
+      ${CONFIG.CURRENT_SEASON} rating is where he starts from, not what he will be.`,
+  },
   {
     id: "page-rankings",
     group: "pages",

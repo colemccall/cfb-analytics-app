@@ -33,6 +33,44 @@
 
 const CHANGES = [
   {
+    id: "v4.42-hub-phase-5-offseason",
+    version: "v4.42",
+    date: "2026-12-29",
+    title: "Hub overhaul phase 5: the 2027 offseason in the app: the portal, the class and every team's 2027 Outlook",
+    summary: `Phase 5 of docs/PLAN_2026-12_HUB_OVERHAUL.md, moved ahead of phase 4 because the owner asked to see 2027 in the app soon (the portal window opens in early January). Three screens read data/offseason_2027.json (script 28, v4.38).
+      - Recruiting › 2027 Portal lists all 2,814 entries so far, best 2026 rating first. It has position tabs, an All / Uncommitted / Committed filter and a search box, and shows from → to with both logos. A row opens the player's card.
+      - Recruiting › 2027 Class has the class rankings and the top 200 prospects. A class opens that team's outlook.
+      - A team's 2027 Outlook (Dynasty, after Overview) has four counts (2026 roster, in the portal, committed in, the class), then three panels: left for the portal, committed in, and the 2027 class.
+      Recruiting now opens on the 2027 Portal, and the older pages are renamed Past classes, Past prospects and Past portals so they cannot be mistaken for the new ones. The landing's Recruiting card counts the 2027 portal and class, and the followed team's strip gains a 2027 outlook box with its out/in counts. Every rating on these screens is a 2026 rating to date, drawn as a to-date pill; a player with none is a dash. The season stepper is hidden there. No number is computed: the screens list and count the file's rows.`,
+    motivation: `Owner, 2026-12-29: "i also want to start adding a 2027 season, as the transfer portal opens in a week and many players have announced they are leaving already", then "where is the 2027 buildout and addition. i want to see that in the app soon". The plan's phase 5 test: a contract test on offseason_2027.json (tests/test_offseason_2027.py, 18 tests, v4.38) and the daily snapshot test.`,
+    did: [
+      { what: "js/menuOffseason.js: the screens portal27, class27 and team-outlook; one shared fetch of the offseason file; menuPoolPill draws a 2026 rating to date or a dash with the reason", why: "The prototype had these screens; the site did not.", cost: "One more script (about 14 KB) loaded on every visit." },
+      { what: "Routes: #/portal27/{position}/{status}, #/class27/{teams|prospects}, #/team/{id}/outlook (MENU_TEAM_SUBS). Dynasty's team row and All pages gain the 2027 Outlook; Recruiting's row starts with 2027 Portal and 2027 Class, and Recruiting opens on the portal", why: "The new thing goes where you look first.", cost: "Dynasty's team row is one page longer (11 buttons with All Teams and My Team) and scrolls sideways below about 1,250 px." },
+      { what: "Recruiting's older pages renamed Past classes, Past prospects, Past portals", why: "\"2027 Portal\" beside \"Transfer Portal\" read as two names for one thing.", cost: "The older pages still follow the season stepper; the word Past is only accurate while the stepper is on a finished season." },
+      { what: "The landing: Recruiting's card line is the 2027 portal and class counts, its pages are 2027 Portal, 2027 Class, Past classes; the followed team's strip gains a 2027 outlook box whose counts fill in from the file", why: "The offseason is the current news.", cost: "The strip has five boxes (Dynasty twice)." },
+      { what: "GUIDE page-offseason (with a live line from the file) and the-apps' Recruiting row and links; METHODS offseason-2027 reality names where the file shows, mirrored in FORMULAS.md", why: "The site explains every screen it has.", cost: "None." },
+      { what: "Smoke check 'the next offseason is in the app': the list is the file's entries (first 300), best rated first, the search and committed filter work, class ranks run 1..n and open the outlook, and the outlook's counts and departures equal the file's. The phase 3 sweep adds the three screens; the landing and page-row checks follow the new pages", why: "The screens have to agree with the file they read.", cost: "None." },
+    ],
+    tried: [
+      { what: "A 2027 projection beside the 2026 rating", result: "Not built: docs/PLAN_2027_OFFSEASON.md puts the transfer term and its backtest first; a number without that would break the first rule.", verdict: "rejected" },
+      { what: "Showing all 2,814 portal rows at once", result: "A list that long draws slowly on a phone and no one scrolls it; 300 rows and a search that reaches all of them.", verdict: "rejected" },
+      { what: "Counting the row header in the list (the first draft of the check)", result: "The header carries the row's class, so the count was 301; the check counts buttons.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "2027 portal entries on the screen vs the file", before: "0 (prototype only)", after: "2,814 of 2,814 (300 drawn, all searchable)" },
+      { label: "Committed filter on 2026-12-29", before: "—", after: "4 rows, the file's 4" },
+      { label: "Boise State's outlook (team 13)", before: "—", after: "114 on the 2026 roster, 19 in the portal (6 rated, mean 72.4), 0 in, 16 class commits (rank #69), as the file says" },
+      { label: "Clicks from the landing to your team's 2027 outlook", before: "—", after: "1" },
+    ],
+    gates: [
+      { check: "pytest", result: "741 passed, 1 failed: the known recruiting-basis test (open since v4.20)" },
+      { check: "UI smoke (full)", result: "83/94 on a loaded machine (438 s). Re-run one by one: the phase 5, landing, phase 3, roster-retry, playoff, readers, Compare, player-card and team-Ratings checks pass. Still failing: the two long-standing weekly-panel checks, the What If scenario check and Players. The Players failure was traced: a DualSense controller plugged into this machine reports stick drift, and the controller layer (menuInput.js) turns it into Up presses that pull focus out of the search box. Phase 6 removes that layer; the What If check is to be re-measured after it." },
+    ],
+    unfixed: `No 2027 rating or projection exists, and none is shown. Commitments are 4 of 2,814 until the window opens, so Committed in is empty almost everywhere. On a phone the portal list hides the from → to and date columns (the row opens the card, which has them). The 2027 Class does not link a prospect to a player record (none exists before his first season). The file moves only when script 28 is re-run; nothing schedules it. The Past pages are named for a finished season, not for whatever the stepper shows.`,
+    methods: ["offseason-2027"],
+    files: ["js/menuOffseason.js", "js/menuChrome.js", "js/menuRouter.js", "js/menuApps.js", "js/guide.js", "js/methods.js", "css/menu.css", "js/config.js", "menu.html", "tools/ui-smoke/smoke.mjs", "pipeline docs/FORMULAS.md"],
+  },
+  {
     id: "v4.41-hub-phase-3",
     version: "v4.41",
     date: "2026-12-29",

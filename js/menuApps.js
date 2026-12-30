@@ -15,7 +15,7 @@
 const MENU_APP_CARDS = {
   season: [["This Week", "#/home"], ["Rankings", "#/rankings"], ["Playoff", "#/playoff"]],
   whatif: [["Start", "#/whatif/start"], ["By week", "#/whatif/week"]],
-  recruiting: [["Classes", "#/recruiting"], ["Prospects", "#/recruiting/prospects"], ["Transfer Portal", "#/portal"]],
+  recruiting: [[`${CONFIG.CURRENT_SEASON + 1} Portal`, "#/portal27"], [`${CONFIG.CURRENT_SEASON + 1} Class`, "#/class27"], ["Past classes", "#/recruiting"]],
 };
 
 // The GUIDE entry with this id, or an empty one, so a renamed entry blanks a block instead of the screen.
@@ -46,29 +46,32 @@ function menuAppsNow(d, ranked) {
     dynasty: mine ? `Following <b>${_esc(mine.school)}</b>` : `${d.teams.length} FBS teams`,
     season: `<b>${ranked.length} teams ranked</b>${d.live && d.live.through_week ? ` · through week ${d.live.through_week}` : ""}`,
     whatif: `Any FBS result, ${WHATIF.first}–${CONFIG.CURRENT_SEASON}`,
-    recruiting: `${MENU.season} classes`,
+    recruiting: `${CONFIG.CURRENT_SEASON + 1} offseason`,
   };
 }
 
-// Fills Recruiting's live line with the top class of the season, once the classes file is in. A failed file leaves the placeholder,
-// which is still true.
-async function menuAppsFillNow(stage, season) {
+// Fills Recruiting's live line from the next offseason's file (v4.42): how many are in the portal and how many commits the class has.
+// The followed team's strip gains its outlook box from the same file. A failed file leaves the placeholders, which are still true.
+async function menuAppsFillNow(stage) {
   try {
-    const r = await fetchRecruiting(season);
-    const top = r && r.teams ? r.teams.filter(t => t.class_rank != null).sort((a, b) => a.class_rank - b.class_rank)[0] : null;
+    const O = await menuOffseason();
     const el = stage.querySelector('[data-now="recruiting"]');
-    if (top && el && season === MENU.season) el.innerHTML = `<b>#1 class: ${_esc(top.team)}</b>`;
-  } catch (e) { /* the placeholder stays */ }
+    if (O && el) el.innerHTML = `<b>${O.portal.entries.toLocaleString()} in the ${MENU_NEXT} portal</b> · ${O.class.committed_fbs.toLocaleString()} class commits`;
+    const box = stage.querySelector("[data-outlook]");
+    const tm = O && box ? O.teams[box.dataset.outlook] : null;
+    if (tm && box.querySelector(".m-go-label small")) box.querySelector(".m-go-label small").textContent = `${tm.out} out · ${tm.in} in`;
+  } catch (e) { /* the placeholders stay */ }
 }
 
-// The team you follow, with one link into each app: its page, its place in the rankings, its games in What If, its class.
+// The team you follow, with one link into each app: its page, its place in the rankings, its games in What If, its class, and (v4.42)
+// its next-season outlook, whose counts fill in from the offseason file.
 function menuFrontMine(d, mine) {
   const st = d.standings[mine.id], rank = menuTeamRank(mine, d);
   const whatif = MENU.season >= WHATIF.first ? menuGo("whatif", "Change a result", `#/whatif/${mine.id}/${MENU.season}`) : "";
   return `<section class="m-panel m-mine" style="--m-team:${_esc(mine.color || "")}" aria-label="Your team">
       <div class="m-mine-id">${teamMark(mine, "m-banner-mark")}<div><small class="m-kicker">Your team</small><b>${_esc(mine.school)}</b>
         <span>${st ? _esc(recordText(st)) : "No results yet"}${rank != null ? ` · #${rank}` : ""}</span></div></div>
-      <div class="m-mine-go">${menuGo("dynasty", "Team page", menuTeamPath(mine.id))}${rank != null ? menuGo("season", `#${rank} in the rankings`, "#/rankings", { focus: mine.id }) : ""}${whatif}${menuGo("recruiting", `${MENU.season} class`, menuTeamPath(mine.id, "recruiting"))}</div></section>`;
+      <div class="m-mine-go" data-outlook="${mine.id}">${menuGo("dynasty", "Team page", menuTeamPath(mine.id))}${rank != null ? menuGo("season", `#${rank} in the rankings`, "#/rankings", { focus: mine.id }) : ""}${whatif}${menuGo("recruiting", `${MENU.season} class`, menuTeamPath(mine.id, "recruiting"))}${menuGo("dynasty", `${MENU_NEXT} outlook`, menuTeamPath(mine.id, "outlook"), { sub: "portal and class" })}</div></section>`;
 }
 
 menuRouter.register("apps", {
@@ -105,7 +108,7 @@ menuRouter.register("apps", {
     </div>`;
   },
   mount(stage) {
-    menuAppsFillNow(stage, MENU.season);       // not awaited: the cards are already useful without it
+    menuAppsFillNow(stage);       // not awaited: the cards are already useful without it
   },
   prefer: () => ".m-lead-cta .m-btn--primary",
 });

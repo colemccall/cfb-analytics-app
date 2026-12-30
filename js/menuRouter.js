@@ -59,8 +59,8 @@ menuRouter.register = function (id, def) {
 // The screens about one team, and how a team route names them: #/team/52 is the team's page,
 // #/team/52/roster/QB its roster, and so on. Any team has a page; "My Team" is only the one the
 // old short routes (#/roster) and the home page default to.
-const MENU_TEAM_SUBS = { ratings: "team-ratings", roster: "roster", depth: "depth", schedule: "schedule", recruiting: "team-recruiting", transfers: "team-portal", history: "team-history" };
-const MENU_TEAM_SCREENS = new Set(["team", "team-ratings", "roster", "depth", "schedule", "team-recruiting", "team-portal", "team-history"]);
+const MENU_TEAM_SUBS = { ratings: "team-ratings", roster: "roster", depth: "depth", schedule: "schedule", recruiting: "team-recruiting", transfers: "team-portal", history: "team-history", outlook: "team-outlook" };
+const MENU_TEAM_SCREENS = new Set(["team", "team-ratings", "roster", "depth", "schedule", "team-recruiting", "team-portal", "team-history", "team-outlook"]);
 
 // Splits "#/team/52/roster/QB" into { id: "roster", params: ["QB"], teamId: 52 }, and a short route
 // like "#/roster/QB" into the same with teamId taken from My Team. An empty route is the start of the app
