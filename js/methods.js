@@ -2083,6 +2083,8 @@ link      = the origin team's 2026 roster only, by folded name (lower case, acce
               link the row with the most 2026 games, then the only one with stars or rating_prev ("duplicate"); the other rows' ids
               go in also_ids; still tied, or different groups -> "ambiguous", not linked; none -> "none"
 rating_2026 = live_rating when live_status == "rated", else null   (never a projection, never a recruiting-basis number)
+career      = (v4.50) every season 2020-2025 with a row for his player_id in players_slim_{season}.json, oldest first:
+              [season, overall_rating, team_abbr, games_played, rating_basis]; seasons before 2020 are dropped (no 2026 player has one)
 class rank  = mean composite of the school's best 15 committed recruits; under 15 commits -> unranked
 return_rate(class year y) = share of players in year y on one roster who are on any FBS roster the next season, 2023-24 to 2025-26
 scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped)`,
@@ -2116,7 +2118,8 @@ scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped
       { label: "Link a portal name against every 2026 roster", basis: "the 2027 pool", status: "rejected", note: "Common names appear on several rosters, and a wrong link puts another player's rating on an entrant. The origin school's roster alone links 97.1% with no false link found in the hand check." },
     ],
     changelog: [{ version: "v4.38", change: "New: the 2027 portal pool, the 2027 class and per-team offseason counts." },
-                { version: "v4.46", change: "A name held twice on one roster is linked when both rows share a position group (6 of 7); also_ids lists the other copies; --offline rebuilds from the newest frozen day." }],
+                { version: "v4.46", change: "A name held twice on one roster is linked when both rows share a position group (6 of 7); also_ids lists the other copies; --offline rebuilds from the newest frozen day." },
+                { version: "v4.50", change: "Each linked entry carries career, its earlier seasons 2020-2025 (1,119 of 1,824 have one; 1.74 seasons each); the Portal's Earlier column shows the last three. One pre-2020 clash dropped: an FAU player id with 2016-2019 and 2024-2025 rows." }],
     source: "scripts/28_offseason_2027.py; data/offseason_2027.json; data/raw/portal_2027/; tests/test_offseason_2027.py",
   },
   {

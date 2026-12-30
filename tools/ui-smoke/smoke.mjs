@@ -647,6 +647,13 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   // Best rating first, and a missing rating is a dash, never a zero.
   const top = [...O.pool].filter(x => x.rating_2026 != null).sort((a, b) => b.rating_2026 - a.rating_2026)[0];
   assert((await page.locator("button.m-row--pool .m-pname").first().innerText()).startsWith(top.name), "the list does not start with the best-rated entrant");
+  // v4.50: the Earlier column is his last three seasons in the file, rounded, labelled by year.
+  const sorted = [...O.pool].sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
+  const at = sorted.slice(0, 300).findIndex(x => (x.career || []).some(r => r[1] != null));
+  assert(at >= 0, "no listed entrant has an earlier rated season");
+  const want = sorted[at].career.slice(-3).map(r => `’${String(r[0]).slice(2)} ${r[1] == null ? "—" : Math.round(r[1])}`).join(" ");
+  const got = (await page.locator("button.m-row--pool .m-pool-career").nth(at).innerText()).replace(/\s+/g, " ").trim();
+  assert(got === want, `the Earlier column shows "${got}", the file says "${want}"`);
   await page.locator("#m-oq").fill(top.name);
   await page.waitForFunction(n => document.querySelectorAll("button.m-row--pool").length >= 1 && [...document.querySelectorAll("button.m-row--pool .m-pname")].every(e => e.textContent.includes(n)), top.name, { timeout: 5000 });
   await page.locator("#m-oq").fill("");

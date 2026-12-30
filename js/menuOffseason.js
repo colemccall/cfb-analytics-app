@@ -38,6 +38,18 @@ function menuPoolDate(iso) {
   return y ? new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
 }
 
+// v4.50: his earlier seasons, the three most recent before the current one (script 28's career: [season, rating, team_abbr, games, basis],
+// 2020 on). A season he was on a roster without a rating says so (a withheld lineman, or no game); the full list is on his card.
+function menuPoolCareer(x) {
+  if (!x.player_id) return '<span class="trio-na" title="Not linked to a player in the ratings">—</span>';
+  const rows = (x.career || []).slice(-3);
+  if (!rows.length) return `<span class="trio-na" title="No season before ${CONFIG.CURRENT_SEASON} in the ratings">—</span>`;
+  return rows.map(([season, rating, team, games, basis]) => {
+    const what = rating == null ? (basis === "withheld" ? "not rated (offensive line)" : "no rating") : `rating ${Math.round(rating)}${basis && basis !== "production" ? `, ${basis}` : ""}`;
+    return `<span title="${season}: ${_esc(what)} at ${_esc(team || "?")}, ${games ?? 0} games"><i>’${String(season).slice(2)}</i> ${rating == null ? "—" : Math.round(rating)}</span>`;
+  }).join("");
+}
+
 // One portal entrant: rank in the list, name and class year, position, from → to (logos are links only through the row, which opens
 // his card when he has one, else the team he left), the day he entered, his rating to date.
 function menuPoolRow(d, x, i) {
@@ -52,6 +64,7 @@ function menuPoolRow(d, x, i) {
       <span class="m-pos">${posBadge(x.position_group || x.position)}</span>
       <span class="m-pool-move">${side(from, x.from_school, "?")}<i>→</i>${side(to, x.to_school, "uncommitted")}</span>
       <span class="m-num">${menuPoolDate(x.portal_date)}</span>
+      <span class="m-pool-career">${menuPoolCareer(x)}</span>
       <span class="m-rating">${menuPoolPill(x)}</span></button>`;
 }
 
@@ -90,12 +103,13 @@ menuRouter.register("portal27", {
         <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}
           <input class="m-input" id="m-oq" type="search" placeholder="Search a player or a school" aria-label="Search the ${MENU_NEXT} portal" autocomplete="off" value="${_esc(_menuPoolQuery)}" data-nav>
           <span class="m-count" id="m-ocount" aria-live="polite">${view.count}</span></div>
-        <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span>FROM → TO</span><span>ENTERED</span><span>${CONFIG.CURRENT_SEASON}</span></div>
+        <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span>FROM → TO</span><span>ENTERED</span><span title="His ratings in earlier seasons, most recent three">EARLIER</span><span>${CONFIG.CURRENT_SEASON}</span></div>
         <div id="m-orows">${view.rows}</div>
       </section>
       <p class="m-foot">Every entry in the ${MENU_NEXT} portal so far, best ${CONFIG.CURRENT_SEASON} rating first (the first 300 shown; search to find the rest).
         The rating is what he earned in ${CONFIG.CURRENT_SEASON} to date, at the school he is leaving; a dash is a player with no ${CONFIG.CURRENT_SEASON} rating
-        (FCS, unlinked or barely played), not a zero. No ${MENU_NEXT} rating or projection exists yet. A row opens his card.</p>
+        (FCS, unlinked or barely played), not a zero. Earlier shows his last three seasons before ${CONFIG.CURRENT_SEASON} in the ratings, wherever he played
+        (point at one for the school and games). No ${MENU_NEXT} rating or projection exists yet. A row opens his card.</p>
       <div class="m-linkrow">${menuGo("library", "How this file is built", "#/methods/offseason-2027", { compact: true })}</div>`;
   },
   mount(stage, ctx) {

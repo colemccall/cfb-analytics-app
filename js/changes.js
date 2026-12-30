@@ -33,6 +33,43 @@
 
 const CHANGES = [
   {
+    id: "v4.50-portal-earlier-seasons",
+    version: "v4.50",
+    date: "2026-12-30",
+    title: "The 2027 portal shows each player's earlier seasons beside his 2026 rating; a 2027 projection is planned, not shipped",
+    summary: `Owner, 2026-12-30: "id also love for a transfer portal offseason to have their 2026 rating, but also all previous years if they exist, and a
+      2027 projection". Script 28 now gives every linked portal entry a career: each season 2020-2025 with a row for his player id in the slim season
+      files, [season, rating, team, games, basis]. 1,119 of the 1,824 linked entries have one (553 one season, 333 two, 211 three, 22 four). Recruiting ›
+      Portal at 2027 has an Earlier column with the last three, labelled by year; pointing at one gives the school, games and basis, and his card holds
+      the whole career. The 2027 projection is not here: the projection engine (script 15) predicts 2026 from 2025, and a 2027 run needs 2026 as a
+      completed season, so after the bowls; it ships only if it passes both projection gates.`,
+    motivation: `A 2026 rating to date says what a player did this season; a portal decision rests on more seasons than one, and the card was a click away
+      from each row.`,
+    did: [
+      { what: "scripts/28_offseason_2027.py: careers() from players_slim_{season}.json, CAREER_FIRST_SEASON = 2020; a career on every linked entry", why: "The seasons were on disk, one file per season.", cost: "offseason_2027.json 1.24 to 1.33 MB; the landing page reads the head file, unchanged." },
+      { what: "Recruiting › Portal at 2027: an Earlier column (hidden on phones, like From → To and Entered)", why: "Visible in the list, not only on the card.", cost: "The From → To column is narrower at 1024 px; no row overflows (0 of 300)." },
+      { what: "test_careers_are_the_slim_season_rows; the offseason smoke check compares the column with the file; offseason-2027 METHODS formula and changelog, mirrored in FORMULAS.md", why: "The new field equals its source.", cost: "None." },
+      { what: "docs/PLAN_2027_PORTAL_MARKET.md (portfolio root): the owner's portal-market idea as a plan, a demand score tested against where past portal players went, a school workbench with a target list, the 2027 projection, and what each NIL option would need", why: "Asked for 2026-12-30; nothing in it is built.", cost: "None." },
+    ],
+    tried: [
+      { what: "Every season for each player id, back to 2008", result: "One FAU id carried 2016-2019 rows and 2024-2025 rows: two people. No 2026 player can have played before 2020 (five seasons plus the COVID year), so earlier rows are dropped; that removed exactly that one.", verdict: "rejected" },
+      { what: "Reading each player's card for the list", result: "Up to 300 card shards to draw one list.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Linked portal entries with an earlier season", before: "0 shown in the list", after: "1,119 of 1,824 (61.3%)" },
+      { label: "Seasons per player who has one", before: "n/a", after: "1.74 (2020-2025)" },
+      { label: "Pool rows apart from career, and every other section of the file", before: "the v4.49 file", after: "identical after the offline rebuild" },
+    ],
+    gates: [
+      { check: "pytest", result: "770 passed, 0 failed (+1: test_careers_are_the_slim_season_rows)" },
+      { check: "UI smoke (full)", result: "97/97 (218 s)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 183/183; registry: no new warning)" },
+    ],
+    unfixed: `No 2027 projection: it waits for 2026 to be complete (after the bowls) and for both projection gates. FCS entrants (941) and the 49 FBS entrants not linked have no history. A season at an FCS school before an FBS one is not in the ratings, so a career can have a gap. The 2026 Portal (a past cycle) does not show earlier seasons. Nothing of the portal-market plan is built.`,
+    methods: ["offseason-2027"],
+    files: ["js/config.js", "js/menuOffseason.js", "js/methods.js", "css/menu.css", "menu.html", "tools/ui-smoke/smoke.mjs", "data/offseason_2027.json", "data/offseason_2027_head.json", "pipeline: scripts/28_offseason_2027.py, tests/test_offseason_2027.py, docs/FORMULAS.md", "docs/PLAN_2027_PORTAL_MARKET.md (portfolio root)"],
+  },
+  {
     id: "v4.49-team-page-under-target-recruiting-test",
     version: "v4.49",
     date: "2026-12-30",
