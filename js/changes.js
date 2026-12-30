@@ -33,6 +33,43 @@
 
 const CHANGES = [
   {
+    id: "v4.56-depth-chart-2027",
+    version: "v4.56",
+    date: "2026-12-30",
+    title: "A 2027 depth chart: the roster as it stands, fifth-years out, fourth-years flagged, the incoming class added",
+    summary: `Owner, 2026-12-30: "a 2027 depth chart ... acknowledging the roster will be thin, but adding the incoming recruits with no rating,
+      and removing the 5th year + players and the transfer portal guys", then: "flag 4th and 5th year players ... if they finished a 5th
+      year or more, we can assume they are departing". Built as a season step, not a page: a team's Depth Chart at 2027. From the 2026
+      roster it removes portal entrants and anyone who has finished a fifth year or more; fourth-years stay, marked "may not be back"
+      (63.9% returned); committed transfers and the incoming class are added, recruits with a dash. Groups are ordered by the 2027
+      projection, else the 2026 rating to date, then by recruiting grade. Class years shown are 2027's. Script 28 now writes each team's
+      projections to data/projections_2027/{team_id}.json (138 files, 616 KB in all, Boise State 1.9 KB) so the chart does not load the
+      2.8 MB trajectory file. The roster screen's portal match moved into one helper both screens use.`,
+    motivation: `The owner's request.`,
+    did: [
+      { what: "depth27 screen (menuOffseason.js); Depth Chart declares it as its offseason view (menuScreensTeam.js)", why: "2027 is a season step (owner, v4.45).", cost: "One more screen to keep in step with the offseason file." },
+      { what: "menuNotInPortal() shared by the 2027 Roster and Depth Chart", why: "One rule for who has left, including the duplicate-id and by-name cases.", cost: "None." },
+      { what: "Script 28: write_team_projections() -> projections_2027/{team_id}.json; fetchTeamProjections() in dataLoader.js", why: "A team's projections in 2 KB instead of 2.8 MB.", cost: "138 more files, rewritten each time script 28 runs." },
+      { what: "Smoke check: no portal entrant or fifth-year+ on the 2027 chart, recruits present, fourth-years flagged", why: "Guard the three rules.", cost: "None." },
+    ],
+    tried: [
+      { what: "Remove fourth-years as well", result: "63.9% of them were on a roster the next season", verdict: "rejected" },
+      { what: "Show 2026 class years", result: "Read as wrong on a 2027 chart (a returning SR is a 2027 GR); 2027's shown, 2026's in the tooltip", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Boise State 2027 chart", before: "-", after: "81 back of 114 (20 portal, 14 fifth-year+), 16 recruits, 0 transfers" },
+      { label: "Data read for a team's 2027 chart", before: "-", after: "roster 2026 + offseason file + 1.9 KB of projections" },
+    ],
+    gates: [
+      { check: "pytest", result: "787 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "99/99 (217 s), the offseason check extended for the 2027 chart" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 199/199; registry: no new warning)" },
+    ],
+    unfixed: `The fifth-year rule is an assumption (42.8% of fifth-years were back). Graduation, the draft and players who quit are still not known. Recruits and linemen are ordered by recruiting grade only, after every rated player. Athletes and long snappers in the class are not placed. Special teams uses the 2026 roster only (recruit kickers and punters are placed, long snappers are not). The 2027 Roster page still lists fifth-years as back: it shows who is not in the portal, by design, and says so.`,
+    methods: ["depth-chart-2027", "offseason-2027"],
+    files: ["js/menuOffseason.js", "js/menuScreensTeam.js", "js/dataLoader.js", "css/menu.css", "js/methods.js", "tools/ui-smoke/smoke.mjs", "data/projections_2027/", "pipeline: scripts/28_offseason_2027.py, tests, docs"],
+  },
+  {
     id: "v4.55-projection-sort-demand-on-finished",
     version: "v4.55",
     date: "2026-12-30",

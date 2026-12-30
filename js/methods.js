@@ -2067,6 +2067,52 @@ prospects    = matched recruits sorted by national_rank, first 400`,
     source: "scripts/18_export_recruiting.py · tests/test_export_contract.py (TestRecruitingBoard)",
   },
   {
+    id: "depth-chart-2027",
+    group: "data",
+    title: "The 2027 depth chart: the 2026 roster as it stands, without portal entrants and fifth-years, with the incoming class",
+    summary: `A team's Depth Chart stepped to 2027 (v4.56, owner 2026-12-30). It starts from the 2026 roster and removes everyone in the 2027
+      portal and everyone who has finished a fifth year or more, who are assumed to be leaving. Fourth-years stay and are marked "may not
+      be back". Transfers committed to the school and its incoming 2027 class are added; a recruit has no rating. Each group is ordered by
+      the 2027 projection where there is one, else the 2026 rating to date, then everyone without a number by recruiting grade. It is
+      meant to look thin: it is the roster before graduation, the draft and the rest of the portal are known.`,
+    inputs: [
+      { name: "2026 roster", source: "data/rosters/2026/{team_id}.json: class year, live rating, recruiting grade", coverage: "every FBS team" },
+      { name: "Portal entries and commits", source: "data/offseason_2027.json pool (script 28): from_team_id, to_team_id, also_ids", coverage: "2,939 entries on 2026-12-30; 4 committed" },
+      { name: "Incoming class", source: "data/offseason_2027.json class.teams (script 28)", coverage: "2,775 recruits listed under 138 schools" },
+      { name: "Projections", source: "data/projections_2027/{team_id}.json (script 28, from script 15's trajectory.json)", coverage: "players script 15 projects: no linemen, kickers or punters" },
+    ],
+    formula: `back      = roster - portal entrants (by id, also_ids, else name) - {class_year >= 5}
+flagged   = back with class_year == 4                              ("may not be back")
+arriving  = portal entries with to_team_id == team  +  class.teams[team].players
+group     = DEPTH_SLOTS_MENU unit; recruit position OT/IOL -> OL, others as listed; ATH and LS: no group
+order     = projection 2027 if any, else live 2026 rating, best first; then the rest by composite grade, then stars
+class shown = 2027's (2026 class year + 1; FR for a recruit)`,
+    reality: `As stated. The fifth-year rule is the owner's, not a measurement: the pipeline's return rates (2016-2025 rosters, script 28) say
+      42.8% of fifth-years and 23.1% of sixth-years were on some roster the next season, and 63.9% of fourth-years, so the rule removes some
+      players who will be back and keeps some who will not. Class year itself is a floor when it comes from a player's first FBS season
+      (too young 23.9% of the time it can be checked). A transfer's number is his 2027 projection, else his 2026 rating at his old school.`,
+    why: `The owner asked for a 2027 chart that is honest about being thin. Removing only portal entrants (the 2027 Roster's rule) leaves every
+      senior on it; removing every fourth-year as well would drop 64% who return. The fifth-year line is where the return rate falls below
+      a half, and the flag says the rest.`,
+    alternatives: [
+      { label: "Remove fourth-years too", status: "rejected", note: "63.9% of fourth-years were back the next season" },
+      { label: "Keep everyone not in the portal (the 2027 Roster's rule)", status: "rejected", note: "a chart full of players who have used their eligibility; the owner asked for them removed" },
+      { label: "Order recruits among the rated players by a grade-to-rating map", status: "rejected", note: "no measured map from a recruiting grade to a first-season rating ships; recruits are listed after every rated player" },
+    ],
+    evidence: [
+      { label: "Boise State, 2026-12-30", value: "114 on the 2026 roster: 20 in the portal, 14 fifth-year or more removed, 81 back (with 4th-years flagged), 16 recruits arriving" },
+      { label: "Return rate by class year, 2016-2025 rosters", value: "FR 77.5%, SO 77.0%, JR 75.3%, SR 63.9%, 5th 42.8%, 6th 23.1%" },
+    ],
+    limits: `**Not an official depth chart and not a 2027 roster.** No source holds depth data; the order is the ratings'. Graduation, the
+      draft, players who quit and the rest of the portal window are not known, so the chart is thinner than the team will be in places
+      and fuller in others. The fifth-year rule is an assumption. Recruits and offensive linemen have no number and are ordered by
+      recruiting grade only. A recruit listed as an athlete or long snapper is not placed in a group (the page counts them). Portal
+      commitments are only those CFBD records (4 on 2026-12-30).`,
+    changelog: [
+      { version: "v4.56", change: "Added: the Depth Chart steps to 2027." },
+    ],
+  },
+  {
     id: "offseason-2027",
     group: "data",
     title: "The 2027 offseason file: the transfer portal linked to 2026 rosters, and the 2027 high school class",

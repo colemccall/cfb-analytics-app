@@ -736,6 +736,17 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   const linked = new Set(left.filter(x => x.player_id).map(x => String(x.player_id)));
   const back = await page.locator("button.m-row--r27").count();
   assert(back <= roster.length - linked.size && back >= roster.length - left.length, `${back} back of ${roster.length} with ${left.length} in the portal`);
+  // v4.56: its depth chart: no portal entrant and nobody past a fifth year on it, fourth-years flagged, the incoming class added.
+  await page.evaluate(() => { location.hash = "#/team/13/depth"; });
+  await waitCount(page, ".m-group .m-drow", 5);
+  const off = await page.locator(".m-group .m-drow .m-pname b").allInnerTexts();
+  const leftNames = new Set(left.map(x => x.name));
+  const oldNames = new Set(roster.filter(p => p.class_year >= 5).map(p => p.name));
+  assert(!off.some(n => leftNames.has(n.trim()) || oldNames.has(n.trim())), "a portal entrant or a fifth-year+ is on the 2027 depth chart");
+  const cls = O.class.teams.find(c => c.team_id === 13);
+  const recruitsOff = await page.locator(".m-group .m-drow small", { hasText: "freshman" }).count();
+  assert(!cls || recruitsOff > 0, "no incoming recruit on the 2027 offense");
+  assert(await page.locator(".m-depth-flag").count() > 0 === roster.some(p => p.class_year === 4 && !leftNames.has(p.name)), "fourth-years are not flagged");
   // A screen with no offseason view (Rankings) shows the current season; the old outlook address lands on the Overview.
   await page.evaluate(() => menuRouter.open("season", "#/rankings"));
   await waitCount(page, "button.m-row--rank", 10);

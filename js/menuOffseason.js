@@ -275,6 +275,17 @@ menuRouter.register("team-outlook", {
 });
 
 
+// The players of a roster who are not among `left` (the team's portal entries). A roster can hold one player twice, a returning id
+// and a new freshman id (7 portal names on 2026-12-29). Since v4.46 script 28 links such an entry to the copy with the 2026 games and
+// lists the other copies in also_ids, so both drop off. An entry it still cannot link (one left: both copies empty) is matched by name
+// within this roster, so a leaver is never also listed as back. Shared by the 2027 Roster and Depth Chart (v4.56).
+function menuNotInPortal(roster, left) {
+  const nm = v => String(v || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z]/g, "");
+  const gone = new Set(left.flatMap(x => (x.player_id ? [x.player_id, ...(x.also_ids || [])] : [])).map(String));
+  const goneNames = new Set(left.filter(x => !x.player_id).map(x => nm(x.name)));
+  return roster.filter(p => !gone.has(String(p.player_id)) && !goneNames.has(nm(p.name)));
+}
+
 // v4.45: a team's Roster in the offseason season. The current season's roster split three ways: who is back (everyone not in the
 // portal: graduation, the draft and quitting are not known until they happen), who has left for the portal, and who is arriving
 // (transfers committed here and the incoming class). Every rating is the current season's to date; none is a projection.
@@ -292,11 +303,8 @@ menuRouter.register("roster27", {
     // A roster can hold one player twice, a returning id and a new freshman id (7 portal names on 2026-12-29). Since v4.46 script 28
     // links such an entry to the copy with the 2026 games and lists the other copies in also_ids, so both drop off "back". An entry it
     // still cannot link (one left: both copies empty) is matched by name within this roster, so a leaver is never also listed as back.
-    const nm = v => String(v || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z]/g, "");
-    const gone = new Set(left.flatMap(x => (x.player_id ? [x.player_id, ...(x.also_ids || [])] : [])).map(String));
-    const goneNames = new Set(left.filter(x => !x.player_id).map(x => nm(x.name)));
     const lead = p => p.live_rating ?? p.overall_rating ?? -1;
-    const back = roster.filter(p => !gone.has(String(p.player_id)) && !goneNames.has(nm(p.name))).sort((a, b) => lead(b) - lead(a));
+    const back = menuNotInPortal(roster, left).sort((a, b) => lead(b) - lead(a));
     const inn = O.pool.filter(x => x.to_team_id === team.id);
     const cls = O.class.teams.find(c => c.team_id === team.id);
     const row = p => `<button class="m-row m-row--r27" type="button" data-nav data-to="${menuPlayerPath(p.player_id, team.id)}">
@@ -364,4 +372,100 @@ menuRouter.register("home27", {
     </div>`;
   },
   prefer: () => ".m-hp .m-row",
+});
+
+
+// ── v4.56: the next season's depth chart, as the roster stands ───────────────────────────────────────────────────────────────
+// Owner, 2026-12-30: a 2027 depth chart, "acknowledging the roster will be thin": the current roster without its portal entries and
+// without anyone who has finished a fifth year or more (assumed gone; 42.8% of fifth-years and 23.1% of sixth-years were on some
+// roster the next season, so some of them are not), fourth-years kept and flagged (63.9% were back), transfers committed here added,
+// and the incoming class added with no rating. Each group is ordered by the 2027 projection where there is one, else the current
+// season's rating to date; everyone without a number (offensive linemen, recruits) follows, by recruiting grade.
+
+const MENU_DEPTH27_POS = { OT: "OL", IOL: "OL", OL: "OL", EDGE: "EDGE", DL: "DL", LB: "LB", CB: "CB", S: "S", DB: "DB",
+                           QB: "QB", RB: "RB", WR: "WR", TE: "TE", K: "K", P: "P" };   // recruit position -> depth group; ATH, LS: none
+const MENU_GONE_YEAR = 5;          // finished this class year or more: assumed to be leaving (owner, 2026-12-30)
+
+// The rows of one team's 2027 roster: { kind: back | transfer | recruit, name, position_group, num (the ordering number or null),
+// grade (recruiting, for the unrated), and what the row shows }. Also the counts the page states.
+function menuDepth27Rows(roster, O, team, proj) {
+  const left = O.pool.filter(x => x.from_team_id === team.id);
+  const kept = menuNotInPortal(roster, left);
+  const back = kept.filter(p => !(p.class_year >= MENU_GONE_YEAR)).map(p => {
+    const r = proj[String(p.player_id)] || null;
+    return { kind: "back", p, name: p.name, position_group: p.position_group, proj: r, flag: p.class_year === MENU_GONE_YEAR - 1,
+             num: r ? r[0] : (p.live_rating ?? null), grade: p.composite_score ?? null, stars: p.stars };
+  });
+  const arriving = O.pool.filter(x => x.to_team_id === team.id).map(x => ({ kind: "transfer", x, name: x.name, position_group: x.position_group,
+    proj: x.proj || null, num: x.proj ? x.proj[0] : x.rating_2026, grade: null, stars: x.stars }));
+  const cls = O.class.teams.find(c => c.team_id === team.id);
+  const recruits = (cls?.players || []).map(r => ({ kind: "recruit", r, name: r.name, position_group: MENU_DEPTH27_POS[r.position] || null,
+    num: null, grade: r.composite ?? null, stars: r.stars }));
+  return { rows: [...back, ...arriving, ...recruits], gone: kept.length - back.length, left: left.length,
+           unplaced: recruits.filter(x => !x.position_group).length + arriving.filter(x => !x.position_group).length };
+}
+
+// Depth order for the 2027 rows: a number first (projection, else rating to date), best first; then recruiting grade.
+function menuDepth27Order(a, b) {
+  if (a.num != null || b.num != null) return (b.num ?? -1) - (a.num ?? -1);
+  return (b.grade ?? 0) - (a.grade ?? 0) || (b.stars ?? 0) - (a.stars ?? 0);
+}
+
+// One 2027 depth row: slot, name with what he is (returning and his class year, a transfer from where, a recruit's stars), and his
+// number: the 2027 projection hatched, else the current season's rating to date, else a dash that says why.
+function menuDepth27Row(t, i, team, hs) {
+  const cy = t.p?.class_year;
+  const what = t.kind === "recruit" ? `freshman · ${t.stars ? "★".repeat(t.stars) : "unrated recruit"}${t.r.position && MENU_DEPTH27_POS[t.r.position] !== t.r.position ? ` · ${_esc(t.r.position)}` : ""}`
+    : t.kind === "transfer" ? `transfer · from ${_esc(t.x.from_school || "?")}`
+    : `${cy ? `<span title="${classYearLabel(cy)} in ${CONFIG.CURRENT_SEASON}">${classYearLabel(cy + 1)}</span>` : "class year unknown"}${t.flag ? ' · <span class="m-depth-flag" title="63.9% of fourth-years were on a roster the next season; he may leave">may not be back</span>' : ""}`;
+  const num = t.proj ? menuProjCell({ proj: t.proj, position_group: t.position_group, rating_2026: 1 })
+    : t.kind === "transfer" ? `<span class="m-rating">${menuPoolPill(t.x)}</span>`
+    : t.kind === "back" && t.p.live_rating != null ? `<span class="m-rating">${menuLeadPill(t.p, CONFIG.CURRENT_SEASON)}</span>`
+    : `<span class="m-rating"><span class="trio-na" title="${t.kind === "recruit" ? "An incoming recruit: no rating until he plays" : t.position_group === "OL" ? "Offensive linemen are not rated" : `No ${CONFIG.CURRENT_SEASON} rating and no projection`}">—</span></span>`;
+  const pid = t.p?.player_id ?? t.x?.player_id;
+  const to = pid ? ` data-to="${menuPlayerPath(pid, t.p ? team.id : t.x.from_team_id)}"` : "";
+  return `<button class="m-drow" type="button" data-nav${to}${pid ? ` data-pid="${pid}"` : ""}>
+      <span class="m-slot">${i + 1}</span><span class="m-pname m-pname--two"><b>${t.p ? menuAvatar(t.p.player_id, t.p.name, hs) : ""}${_esc(t.name || "—")}</b><small>${what}</small></span>
+      ${num}</button>`;
+}
+
+menuRouter.register("depth27", {
+  title: ctx => (ctx.team ? ctx.team.school : "Depth Chart"),
+  crumb: () => "TEAM › DEPTH CHART",
+  tabs: ctx => ({ items: Object.keys(DEPTH_SLOTS_MENU).map(u => ({ id: u, label: u })),
+                  active: ctx.params[0] || "Offense", go: id => menuRouter.go(menuTeamPath(ctx.route.teamId, "depth", id)) }),
+  async render(ctx) {
+    const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
+    const team = menuViewTeam(ctx, d);
+    ctx.team = team; ctx.d = d; _menuPoolWeek = d.live?.through_week ?? null;
+    if (!team) return menuErrorPanel(`That team is not in the ${CONFIG.CURRENT_SEASON} list.`, true);
+    if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
+    const [roster, proj] = await Promise.all([fetchTeamRoster(team.id, CONFIG.CURRENT_SEASON), fetchTeamProjections(team.id, MENU_NEXT)]);
+    ctx.hs = await fetchHeadshots(team.id, CONFIG.CURRENT_SEASON);
+    const unit = decodeURIComponent(ctx.params[0] || "Offense");
+    const D = menuDepth27Rows(roster, O, team, proj);
+    const cards = (DEPTH_SLOTS_MENU[unit] || []).map(slot => {
+      const [g, n, members] = slot;
+      const set = new Set(members || [g]);
+      const rows = D.rows.filter(t => set.has(t.position_group)).sort(menuDepth27Order);
+      if (!rows.length) return "";
+      const k = kind => rows.filter(t => t.kind === kind).length;
+      const flagged = rows.filter(t => t.flag).length;
+      return `<section class="m-panel m-group"><div class="m-group-head">${posBadge(g)}<span>${k("back")} back${k("transfer") ? ` · ${k("transfer")} transfer${k("transfer") > 1 ? "s" : ""}` : ""}${k("recruit") ? ` · ${k("recruit")} freshm${k("recruit") > 1 ? "en" : "an"}` : ""}${flagged ? ` · ${flagged} may not be back` : ""}${rows.length > n ? ` · top ${n}` : ""}</span></div>
+        ${rows.slice(0, n).map((t, i) => menuDepth27Row(t, i, team, ctx.hs)).join("")}</section>`;
+    }).join("");
+    return `<div class="m-facts m-viewbar m-outlook-facts">
+        <span><small class="m-kicker">Back</small><b>${D.rows.filter(t => t.kind === "back").length}</b><small>of ${roster.length} on the ${CONFIG.CURRENT_SEASON} roster</small></span>
+        <span><small class="m-kicker">Left for the portal</small><b>${D.left}</b></span>
+        <span><small class="m-kicker">Fifth year or more</small><b>${D.gone}</b><small>assumed to be leaving</small></span>
+        <span><small class="m-kicker">Arriving</small><b>${D.rows.filter(t => t.kind !== "back").length}</b><small>${D.rows.filter(t => t.kind === "transfer").length} transfers, ${D.rows.filter(t => t.kind === "recruit").length} recruits</small></span></div>
+      <div class="m-groups">${cards || '<p class="m-empty">Nobody in this unit yet.</p>'}</div>
+      <p class="m-foot"><b>The ${MENU_NEXT} roster as it stands, not an official depth chart.</b> It is the ${CONFIG.CURRENT_SEASON} roster without its portal
+        entries and without anyone who has finished a fifth year or more, who are assumed to be leaving (42.8% of fifth-years and 23.1% of
+        sixth-years were on some roster the next season, so a few will be back). Fourth-years stay and are marked: 63.9% were back. The draft
+        and players who quit are not known yet. Transfers committed here and the incoming class are added; a recruit has no rating until he
+        plays${D.unplaced ? `, and ${D.unplaced} listed as an athlete or long snapper ha${D.unplaced > 1 ? "ve" : "s"} no group here` : ""}.
+        Class years are ${MENU_NEXT}'s. Order: the ${MENU_NEXT} projection where there is one, else the ${CONFIG.CURRENT_SEASON} rating to date, then everyone without a number by recruiting grade.</p>`;
+  },
+  mount(stage) { menuWirePhoto(stage); },
 });

@@ -199,6 +199,13 @@ async function fetchTeamRoster(teamId, season = CONFIG.CURRENT_SEASON) {
   return (await _load(rosterFile(teamId, season))) || [];
 }
 
+// v4.56: one team's next-season projections (pipeline script 28, from script 15): { player_id: [predicted, low, high, from_rating,
+// label, confidence] } for the players on its current roster that are projected. {} when the file is absent.
+async function fetchTeamProjections(teamId, cycle = CONFIG.CURRENT_SEASON + 1) {
+  if (teamId == null) return {};
+  return (await _load(`projections_${cycle}/${teamId}.json`)) || {};
+}
+
 // ---------------------------------------------------------------------------
 // Team schedule
 // ---------------------------------------------------------------------------

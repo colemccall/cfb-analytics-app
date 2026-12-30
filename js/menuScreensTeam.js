@@ -176,6 +176,7 @@ menuRouter.register("roster", {
 // ── Depth chart ──────────────────────────────────────────────────────────
 
 menuRouter.register("depth", {
+  offseason: "depth27",             // v4.56: in the offseason season, the next season's depth chart as the roster stands
   title: ctx => (ctx.team ? ctx.team.school : "Depth Chart"),
   crumb: () => "TEAM › DEPTH CHART",
   tabs: ctx => ({ items: Object.keys(DEPTH_SLOTS_MENU).map(u => ({ id: u, label: u })),
