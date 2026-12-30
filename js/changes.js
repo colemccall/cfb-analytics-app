@@ -33,6 +33,47 @@
 
 const CHANGES = [
   {
+    id: "v4.47-small-files-beside-whole-ones",
+    version: "v4.47",
+    date: "2026-12-29",
+    title: "This Week 10.8 MB to 3.4, the landing 2.8 to 0.9: five small files written beside the whole files that screens fetched for a few rows",
+    summary: `The speed targets v4.46 left open, taken further (claude-initiative: the owner said "keep working" after v4.46, with performance named earlier as a priority over results issues). Measured first with tools/ui-smoke/measure_loads.mjs, cold, season 2026: This Week fetched trajectory.json (2.8 MB), recruiting_roi.json (1.8 MB), team_performance.json (0.9 MB) and a season's player file to pick one row each for four storylines; every screen fetched team_history.json (0.42 MB) for each team's conference that season and power_games_{season}.json (0.35 MB) for two flags per game; the landing page fetched the whole 2027 offseason file (1.24 MB) for two counts and a team's line.
+      Each is now a small file written beside the whole one by the same call (the pattern players_slim began in v4.46), and each is re-derived in the contract suite so a stale one fails it:
+      - story_sources.json (script 29, 176 KB): the rows the storylines choose from;
+      - conferences.json (script 12, 42 KB) and game_marks_{season}.json (script 12, 17 KB for 2026);
+      - offseason_2027_head.json (script 28, 18 KB).
+      Nothing a reader sees changed: the storylines' text is identical in 2025, 2026 and 2027, and every game's league and title flags, the standings and the conference labels are identical in 2012, 2016, 2020, 2024, 2025 and 2026.`,
+    motivation: `The plan's targets were This Week 2 MB and a team page 1 MB; v4.46 ended at 10.8 and 2.7.`,
+    did: [
+      { what: "Script 29 build_story_sources(): breakout calls the story counts (rated 60+, with a cohort comparison), the best graded class, each season's best team performance, and each season's hidden-gem count and best gem; menuStorylines reads fetchStorySources()", why: "Four stories read 5.5 MB or more to choose one row each.", cost: "A fifth file to keep in step; the contract test re-derives it." },
+      { what: "utils.store.write_app_conferences and write_app_game_marks, called by script 12 beside team_history.json and power_games_{season}.json; fetchTeams reads conferences.json; menuTeams reads fetchGameMarks(); markScheduleGames takes the marks", why: "Every screen paid 0.77 MB for a conference name and two flags a game.", cost: "A team with power games but no flagged game is listed with [] so it stays marked, as the full file made it." },
+      { what: "Script 28 writes offseason_2027_head.json; the landing page reads fetchOffseasonHead()", why: "Two counts and a team's line cost 1.24 MB.", cost: "None." },
+      { what: "Contract TestV447DerivedFiles (each small file equals its re-derivation from the whole one); smoke check: the landing, This Week, Standings and a roster never request the whole files (team_history allowed on This Week only)", why: "A screen asking for the whole file again, or a small file left behind, is the regression.", cost: "None." },
+      { what: "PIPELINE_INVARIANTS.md: a table of the small files, their sources and writers, and the players_[0-9]* glob rule", why: "Five pairs of files that must move together.", cost: "None." },
+    ],
+    tried: [
+      { what: "Keeping every graded class and every season's hidden gems in story_sources", result: "496 KB, then 617 KB with the gems; the stories need one class and, per season, a count and one player: 176 KB.", verdict: "rejected" },
+      { what: "Writing the marks only for teams with a flagged game", result: "An independent with power games but no conference game would have fallen back to the derived conference rule.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "This Week (#/home), cold, 2026", before: "10.8 MB", after: "3.4 MB" },
+      { label: "Landing (#/apps)", before: "2.8 MB", after: "0.9 MB" },
+      { label: "A team's page (#/team/13)", before: "2.7 MB", after: "2.0 MB" },
+      { label: "Roster / player card", before: "1.9 / 1.8 MB", after: "1.2 / 1.1 MB" },
+      { label: "Standings / Rankings / Players", before: "1.6 / 2.3 / 5.5 MB", after: "0.9 / 1.9 / 4.8 MB" },
+      { label: "Storylines text, seasons compared (2025, 2026, 2027)", before: "3 seasons drawn from the whole files", after: "3 of 3 identical" },
+      { label: "Game flags, standings, conference labels (2012, 2016, 2020, 2024, 2025, 2026; 139 teams each)", before: "6 seasons from the whole files", after: "6 of 6 identical, 0 conference mismatches" },
+    ],
+    gates: [
+      { check: "pytest", result: "761 passed, 1 failed: the known recruiting-basis test (open since v4.20)" },
+      { check: "UI smoke (full)", result: "93/96 (569 s). Failing, all three since before v4.38: the team weekly chart's grade markers, the player weekly table rows, the whatif.html tour" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 180/180; registry: no warning on this entry)" },
+    ],
+    unfixed: `This Week is 3.4 MB against the plan's 2 MB: live_players_2026.json (1.66 MB) is read whole for the top-players panel, and team_history.json (0.42 MB) for the year-over-year story. A team page is 2.0 MB against 1 MB: weekly_teams_2026.json (0.73 MB, every team's weekly ratings) is read for one team's chart. Players is 4.8 MB, mostly the slim 2026 player file (2.95 MB), which a list of every player needs. Rankings still reads power_games for its panel's game list. Nothing was pushed: the public site is still v4.37.`,
+    methods: [],
+    files: ["js/config.js", "js/dataLoader.js", "js/menuStorylines.js", "js/leagueData.js", "js/menuScreens.js", "js/menuApps.js", "menu.html", "tools/ui-smoke/smoke.mjs", "data/story_sources.json", "data/conferences.json", "data/game_marks_*.json", "data/offseason_2027_head.json", "pipeline: scripts/12, 28, 29, utils/store.py, tests/test_export_contract.py, docs/PIPELINE_INVARIANTS.md"],
+  },
+  {
     id: "v4.46-deep-data-records-maps-portal-results",
     version: "v4.46",
     date: "2026-12-29",

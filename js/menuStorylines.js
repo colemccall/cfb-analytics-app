@@ -2,8 +2,8 @@
 // file the site ships, each with its evidence beside it and a button to the research entry that holds the rest. A claim whose file is
 // absent is left out; the panel says nothing rather than something it cannot back.
 //
-// The panel is drawn after the page (menuFillStorylines, from the home screen's mount): the player file behind the hidden-gem claim
-// is large, and Home should not wait for it.
+// The panel is drawn after the page (menuFillStorylines, from the home screen's mount), so Home does not wait for it. Since v4.47
+// three claims read story_sources.json, the rows they choose from cut out of three files they used to read whole (5.5 MB to 173 KB).
 //
 // Must never contain: fetch calls (dataLoader.js owns those) or routing logic (links are data-to routes).
 //
@@ -33,7 +33,8 @@ const MENU_STORIES = [
   // The best performance against what recruiting talent predicts (script 13).
   async (d, season) => {
     const played = menuPlayedSeason(season);
-    const rows = (await fetchTeamPerformance()).filter(r => r.season === played && r.performance_residual != null);
+    const pick = (await fetchStorySources()).team_performance[String(played)];
+    const rows = pick ? [pick].filter(r => r.season === played && r.performance_residual != null) : [];
     if (!rows.length) return [];
     const best = rows.reduce((a, b) => (b.performance_residual > a.performance_residual ? b : a));
     const team = d.teams.find(t => t.id === best.team_id);
@@ -43,7 +44,7 @@ const MENU_STORIES = [
   },
   // The model's boldest projection against his cohort (Engine D), for the season it projects.
   async (d, season) => {
-    const traj = await fetchTrajectory();
+    const traj = (await fetchStorySources()).trajectory;
     if (!traj.rows.length || Number(traj.meta.predicts_season ?? CONFIG.CURRENT_SEASON) !== season) return [];
     const calls = traj.rows.filter(r => r.trajectory_label === "breakout" && (r.current_ovr || 0) >= 60 && r.vs_cohort != null).sort((a, b) => b.vs_cohort - a.vs_cohort);
     const top = calls[0];
@@ -56,16 +57,16 @@ const MENU_STORIES = [
   // The best player who was recruited at one or two stars.
   async (d, season) => {
     const played = menuPlayedSeason(season);
-    const gems = (await fetchSeasonPlayersSlim(played)).filter(p => p.stars >= 1 && p.stars <= 2 && (p.overall_rating || 0) >= 75).sort((a, b) => b.overall_rating - a.overall_rating);
-    const g = gems[0];
+    const found = (await fetchStorySources()).gems?.[String(played)];   // { n, best }: 1-2 star recruits rated 75+, and the best of them
+    const g = found?.best;
     if (!g) return [];
     return [{ tag: "HIDDEN GEM", head: `<b>${_esc(g.name)}</b> was a ${g.stars}-star recruit. The tape didn't care.`,
       evidence: `${ovrPill(g.overall_rating, { label: `Rating, ${g.season}`, season: g.season })} <span class="m-note">${_esc(g.position_group || "")} · ${_esc(g.team || "")} · ${"★".repeat(g.stars)} recruit · ${g.season}</span>`,
-      to: menuPlayerPath(g.id, g.team_id), more: [`All ${gems.length} hidden gems`, "#/research/hidden-gems"], gems: gems.length }];
+      to: menuPlayerPath(g.id, g.team_id), more: [`All ${found.n} hidden gems`, "#/research/hidden-gems"], gems: found.n }];
   },
   // The recruiting class that did best on what its players became (script 14), ranked on the shrunk rate so a small class cannot top it by luck.
   async d => {
-    const mature = (await fetchRecruitingRoi()).filter(r => !r.maturing && (r.n_recruits || 0) >= 15 && r.hit_rate_pct != null);
+    const mature = (await fetchStorySources()).roi.filter(r => !r.maturing && (r.n_recruits || 0) >= 15 && r.hit_rate_pct != null);
     if (!mature.length) return [];
     const rate = r => r.hit_rate_shrunk_pct ?? r.hit_rate_pct;
     const best = mature.reduce((a, b) => (rate(b) > rate(a) ? b : a));

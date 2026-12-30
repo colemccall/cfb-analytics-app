@@ -548,6 +548,24 @@ check("menu: every team logo on a screen is a link, every link that leaves an ap
   return page;
 });
 
+check("menu: v4.47 light screens: the landing, This Week, Standings and a roster never fetch the whole files they used to", async ctx => {
+  // Each was cut down to a small file written beside the whole one (PIPELINE_INVARIANTS.md); a screen asking for the whole one again
+  // is the regression this guards. The files are the ones that made up most of each screen's download before v4.46 and v4.47.
+  const heavy = /\/data\/(trajectory|recruiting_roi|team_performance|team_history|offseason_\d+|players_\d+|power_games_\d+)\.json/;
+  for (const [hash, ready] of [["#/apps", "[data-now=\"recruiting\"] b"], ["#/home", "#m-stories .m-story"], ["#/standings", ".m-row--stand"], ["#/team/68/roster", "button.m-row--roster"]]) {
+    const asked = [];
+    const page = await openMenuIn(ctx, hash, CURRENT);
+    page.on("request", r => { if (heavy.test(r.url())) asked.push(r.url().split("/data/")[1]); });
+    await page.reload();
+    await waitCount(page, ready, 1);
+    await page.waitForTimeout(1500);
+    // This Week's year-over-year story reads every season's team record: team_history is allowed there and only there.
+    const bad = asked.filter(f => !(hash === "#/home" && f === "team_history.json"));
+    assert(!bad.length, `${hash} fetched ${bad.join(", ")}`);
+  }
+  return null;
+});
+
 check("menu: v4.46 deep data: the stepper stops at its ends, Polls, a game's line, the draft file's player links, the map and Portal Results each match their file", async ctx => {
   // The stepper does not wrap: Rankings at the current season has no offseason view, so ▶ is an end, dimmed, and pressing it stays put.
   const page = await openMenuIn(ctx, "#/rankings", CURRENT);

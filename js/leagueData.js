@@ -11,16 +11,17 @@
 // Load order: config.js → dataLoader.js → ui.js, then this file, before leaguePage.js,
 // teamsPage.js or the menu.
 
-// Copies the marks power_games_{season}.json carries (script 12, v4.30.1) onto each schedule game:
-// is_league (the game counts in the league standings) and is_title (a conference championship).
-// Power games carry no game id, so a game is matched on opponent, week and postseason. A team
-// with no power games (non-FBS, or a season before 2016) is left unmarked and keeps the derived rule.
-function markScheduleGames(schedules, powerGames) {
+// Copies the league and title marks (script 12, v4.30.1) onto each schedule game: is_league (the game counts in the league
+// standings) and is_title (a conference championship). Since v4.47 they come from game_marks_{season}.json, { team: [[opp_id,
+// week, post, league, title]] }, the flagged rows of power_games_{season}.json written beside it, instead of the whole file.
+// Power games carry no game id, so a game is matched on opponent, week and postseason. A team absent from the marks (no power
+// games: non-FBS, or a season before 2016) is left unmarked and keeps the derived rule; a team listed with [] is marked, all false.
+function markScheduleGames(schedules, marks) {
   for (const [tid, games] of Object.entries(schedules || {})) {
-    const pg = (powerGames || {})[tid];
-    if (!pg || !pg.length) continue;
+    const pg = (marks || {})[tid];
+    if (!pg) continue;
     const key = (opp, week, post) => `${opp}|${week}|${post ? 1 : 0}`;
-    const byKey = new Map(pg.map(x => [key(x.opp_id, x.week, x.post), x]));
+    const byKey = new Map(pg.map(([opp, week, post, conf, title]) => [key(opp, week, post), { conf, title }]));
     for (const g of games) {
       const oppId = String(g.home_team_id) === String(tid) ? g.away_team_id : g.home_team_id;
       const m = byKey.get(key(oppId, g.week, g.season_type === "postseason"));

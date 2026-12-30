@@ -55,7 +55,7 @@ function menuAppsNow(d, ranked) {
 // The followed team's strip gains its outlook box from the same file. A failed file leaves the placeholders, which are still true.
 async function menuAppsFillNow(stage) {
   try {
-    const O = await menuOffseason();
+    const O = await fetchOffseasonHead(MENU_NEXT);     // v4.47: the counts only, 18 KB, not the whole offseason file
     const el = stage.querySelector('[data-now="recruiting"]');
     if (O && el) el.innerHTML = `<b>${O.portal.entries.toLocaleString()} in the ${MENU_NEXT} portal</b> · ${O.class.committed_fbs.toLocaleString()} class commits`;
     const box = stage.querySelector("[data-outlook]");

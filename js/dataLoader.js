@@ -73,6 +73,13 @@ async function fetchTrajectory() {
   return { meta: d._meta || {}, rows: d.predictions || [] };
 }
 
+// v4.47: the rows This Week's storylines choose from (pipeline script 29): { trajectory: { meta, rows }, roi: [row],
+// team_performance: { season: row } }, cut from trajectory.json, recruiting_roi.json and team_performance.json, which the page used
+// to read whole (5.5 MB) for one row each. 173 KB. Same shapes as the full files' rows, so a story's own filter still applies.
+async function fetchStorySources() {
+  return (await _load("story_sources.json")) || { trajectory: { meta: {}, rows: [] }, roi: [], team_performance: {} };
+}
+
 // { [player_season_id]: {explanation, drivers, comparables, edge_pct_path} }
 async function fetchTrajectoryDetail(playerSeasonId) {
   const d = await _load("trajectory_detail.json");
@@ -120,23 +127,17 @@ async function fetchRecruitingRoi() {
 // v4.44 (hub plan phase 4): the team ratings are one file per season, team_ratings/{season}.json (0.1-0.2 MB), where every
 // screen used to fetch every season's rows (team_ratings.json, 3.5 MB) to use one season's.
 async function fetchTeams(season = CONFIG.CURRENT_SEASON) {
-  const [teams, teamRatings, history] = await Promise.all([
+  const [teams, teamRatings, conferences] = await Promise.all([
     _load("teams.json"),
     _load(`team_ratings/${season}.json`),
-    _load("team_history.json"),
+    _load("conferences.json"),     // v4.47: { season: { team_id: conference } }, 42 KB, where team_history.json is 0.42 MB
   ]);
   if (!teams) return [];
 
   // teams.json carries only the CURRENT conference, so viewing an older season
   // would label every team with its 2025 home — Texas in the SEC in 2013, a
-  // 12-team Pac-12 that no longer exists. team_history has the per-season value.
-  const confBySeason = {};
-  if (history) {
-    for (const [teamId, seasons] of Object.entries(history)) {
-      const row = (seasons || []).find(s => s.season == season);
-      if (row?.conference) confBySeason[teamId] = row.conference;
-    }
-  }
+  // 12-team Pac-12 that no longer exists. conferences.json (written beside team_history.json) has the per-season value.
+  const confBySeason = (conferences && conferences[String(season)]) || {};
 
   const teamRatingsMap = {};
   if (teamRatings) {
@@ -207,6 +208,13 @@ async function fetchTeamSchedule(teamId, season = CONFIG.CURRENT_SEASON) {
   return schedules[String(teamId)] || [];
 }
 
+// v4.47: the league and title marks for a season's games (script 12, beside power_games_{season}.json): { team_id: [[opp_id,
+// week, post, league, title]] }, 17 KB where the power games are 0.35 MB. {} for a season with no power games, without a request.
+async function fetchGameMarks(season) {
+  if (!CONFIG.POWER_GAME_SEASONS.includes(Number(season))) return {};
+  return (await _load(`game_marks_${season}.json`)) || {};
+}
+
 // The games behind every team's power rating for a season: { team_id: [{ week, opp, home, score,
 // opp_score, margin, value, expected, over }] }, or {} for a season with no file, without a request.
 async function fetchPowerGames(season) {
@@ -262,6 +270,12 @@ async function fetchConferenceStrength(season = CONFIG.CURRENT_SEASON) {
 // school class, and per-team counts: { cycle, portal, return_rates, pool, class, teams }. null when the cycle has no file.
 async function fetchOffseason(cycle = CONFIG.CURRENT_SEASON + 1) {
   return _load(`offseason_${cycle}.json`);
+}
+
+// v4.47: the same file's counts without the pool and the class lists (script 28 writes it beside): { cycle, generated_at, portal,
+// class: { committed_fbs }, teams }. 18 KB, for the landing page, which read the 1.2 MB file for two counts and a team's line.
+async function fetchOffseasonHead(cycle = CONFIG.CURRENT_SEASON + 1) {
+  return _load(`offseason_${cycle}_head.json`);
 }
 
 // v4.46: the harvested tables no screen showed (pipeline script 29). A season's polls (AP, Coaches, the committee), per-team marks
