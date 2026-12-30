@@ -1476,18 +1476,23 @@ const WEEKLY = (() => {
     const weeks = wp.weeks.length;
     const team = new Map(live.players.map(p => [String(p.player_id), p.team_id]));
     const pid = Object.keys(wp.players).find(id => wp.players[id].length === weeks && team.has(id));
-    return { weeks, pid, tid: team.get(pid) };
+    // v4.48: what the panels draw, read from the files, instead of assuming every week has a game. The 2026 file has 15 weeks
+    // (championship week and the bowls included), so "a game nearly every week" stopped holding and both checks failed from then on.
+    const wt = JSON.parse(fs.readFileSync(path.join(dir, "weekly_teams_2026.json"), "utf8"));
+    const graded52 = (wt.teams["52"]?.weeks || []).filter(r => r.grade != null).length;
+    const playedWeeks = wp.players[pid].filter(r => r[4] != null).map(r => `W${r[0]}`);
+    return { weeks, pid, tid: team.get(pid), graded52, playedWeeks };
   } catch (e) { return null; }
 })();
 
-check("menu: a team page shows its week-by-week panel with a chart, a table and a graded game each week", async ctx => {
+check("menu: a team page shows its week-by-week panel with a chart, a table and a marker for each graded game", async ctx => {
   assert(WEEKLY && WEEKLY.pid, "no weekly files on disk to check against");
   const page = await openMenu(ctx, "#/team/52");
   await page.waitForSelector("#m-weekly .m-tl", { timeout: 20000 });
   const rows = await page.locator("#m-weekly .m-ptable--weeks tbody tr").count();
   assert(rows === WEEKLY.weeks, `the weekly table has ${rows} rows, expected ${WEEKLY.weeks}`);
   assert(await page.locator("#m-weekly .m-tl-dot").count() >= WEEKLY.weeks - 1, "the chart is missing rating dots");
-  assert(await page.locator("#m-weekly .m-tl-grade").count() >= WEEKLY.weeks - 2, "the chart is missing game-grade markers");
+  assert(await page.locator("#m-weekly .m-tl-grade").count() === WEEKLY.graded52, `the chart does not mark each of the ${WEEKLY.graded52} graded games`);
   // the ranking over time sits beside the rating over time (v4.28.2): one rank dot per week, labelled #N, axis in ranks
   assert(await page.locator("#m-weekly .m-tl--rank").count() === 1, "no ranking chart on the team page");
   assert(await page.locator("#m-weekly .m-tl--rank .m-tl-dot").count() === WEEKLY.weeks - 7, "the ranking chart does not have one dot per week from week 8");
@@ -1499,11 +1504,14 @@ check("menu: a team page shows its week-by-week panel with a chart, a table and 
   return page;
 });
 
-check("menu: a player card shows his week-by-week panel with one row per completed week", async ctx => {
+check("menu: a player card shows his week-by-week panel with one row per game he played", async ctx => {
   assert(WEEKLY && WEEKLY.pid, "no weekly files on disk to check against");
   const page = await openMenu(ctx, `#/player/${WEEKLY.pid}/${WEEKLY.tid}`);
   await page.waitForSelector("#m-weekly .m-tl", { timeout: 20000 });
-  assert(await page.locator("#m-weekly .m-ptable--weeks tbody tr").count() === WEEKLY.weeks, "the player's weekly table is not one row per week");
+  // The table lists the games he played (a bye or a missed game is left out; the chart keeps every week), then any postseason rows.
+  const weeksShown = (await page.locator("#m-weekly .m-ptable--weeks tbody tr td:first-child").allInnerTexts()).map(t => t.trim());
+  assert(WEEKLY.playedWeeks.every((w, i) => weeksShown[i] === w), `the table's weeks ${weeksShown.join(",")} are not his games ${WEEKLY.playedWeeks.join(",")}`);
+  assert(await page.locator("#m-weekly .m-tl-dot").count() >= WEEKLY.weeks - 1, "the chart does not keep every week");
   const text = await page.locator("#m-weekly").innerText();
   assert(!/\bundefined\b|\bNaN\b|\bnull\b/.test(text), "the player's weekly panel shows undefined, NaN or null");
   assert(/rescaled to full-season pace: a scale, not a shrink/i.test(text), "the player's panel does not explain the rating");
@@ -1770,6 +1778,9 @@ check("menu: whatif.html opens on What If with the tour, and a new visitor can f
   await waitCount(page, "#m-wi-games button.m-row--wi", 8);
   assert(await page.locator("#m-wi-scenario [data-undo]").count() === 1, "picking a team lost the scenario");
   await page.locator(".m-tab", { hasText: /by week/i }).click();
+  // v4.48: By week opens on the latest week; late in a season that is championship or bowl week, where a "big ten" search can rightly
+  // find nothing. Week 10 has Big Ten games in any season.
+  await page.locator('#m-wi-weeks [data-week]', { hasText: /^W10$/ }).click();
   await waitCount(page, "#m-wi-cards .m-wi-card", 1);
   await page.fill("#m-wi-q", "");
   const all = await waitCount(page, "#m-wi-cards .m-wi-card", 5);

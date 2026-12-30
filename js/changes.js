@@ -33,6 +33,45 @@
 
 const CHANGES = [
   {
+    id: "v4.48-this-week-under-target-stale-checks",
+    version: "v4.48",
+    date: "2026-12-29",
+    title: "This Week 3.4 MB to 1.7, under the 2 MB target; a team page 2.0 to 1.2; the three smoke checks failing since before v4.38 pass again",
+    summary: `Owner, 2026-12-29: "push it and merge to main, then continue working". v4.38 to v4.47 were pushed and fast-forwarded onto main in both repos (app e53eb8e0, pipeline 7c863f2); the public site served v4.47 within a minute, and five live screens drew with no script error. Then the two screens v4.47 left over target:
+      - This Week read every live player (live_players_2026.json, 1.66 MB) for a top-10 panel. The live head, which every screen already loads, now carries the best 25 (top_players), so the panel's ten are the list's ten.
+      - A team page read every team's weekly ratings (weekly_teams_2026.json, 0.73 MB) to draw one team's chart. weekly_teams/{season}/{team_id}.json (about 5 KB) is written beside the season file by the same two callers, scripts 17b and refresh_earned.
+      And the three smoke checks that had failed on every run since before v4.38, each an expectation written for an earlier point in the season, not a broken screen:
+      - the team weekly chart expected a game-grade marker on all but two weeks; the 2026 file has 15 weeks (championship week and the bowls), and LSU played 12 games;
+      - the player weekly table expected one row per week; since a later release the table lists only the games he played (the chart keeps every week);
+      - the What If check searched "big ten" on the By week view, which opens on the latest week; at week 15 no Big Ten game matches.
+      Each now reads its expectation from the weekly files, or picks week 10.`,
+    motivation: `The plan's targets were This Week 2 MB and a team page 1 MB. A suite that always shows three failures hides a fourth.`,
+    did: [
+      { what: "utils.store.write_app_live adds top_players (the 25 best rated, rating descending, list order on a tie) to the head; fetchTopPlayers reads it and falls back to the list for a head written before v4.48", why: "Ten rows cost 1.66 MB.", cost: "3 KB on a file every screen loads." },
+      { what: "utils.store.write_app_weekly_team_files, called by scripts 17b and refresh_earned beside weekly_teams_{season}.json; fetchWeeklyTeam; menuFillWeeklyTeam reads the team's file and n_teams for the rank axis", why: "One team's chart cost 0.73 MB.", cost: "139 small files a season (2024-2026), 0.7 MB on disk each season." },
+      { what: "Smoke: the team weekly check counts the graded weeks in the file; the player weekly check compares the table's weeks with the weeks he played; the What If check picks week 10 before searching", why: "The expectations were dated, not the screens.", cost: "None." },
+      { what: "Contract TestV448DerivedFiles (each team's weekly file equals its entry in the season file; the head's top players are the list's best 25)", why: "Guards for the new pairs.", cost: "None." },
+    ],
+    tried: [
+      { what: "Keeping the two weekly checks and calling the failures known", result: "They had masked nothing yet, but a suite with three standing failures is read as noise.", verdict: "rejected" },
+      { what: "Shipping only a top 10 in the live head", result: "A top 25 costs 2 KB more and serves a panel that grows to 25 without a pipeline change.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "This Week (#/home), cold, 2026", before: "3.4 MB", after: "1.7 MB" },
+      { label: "A team's page (#/team/13)", before: "2.0 MB", after: "1.2 MB" },
+      { label: "Team weekly panel HTML, every team, 2024-2026", before: "417 panels from the season file", after: "417 of 417 identical from the team files" },
+      { label: "UI smoke", before: "93/96 (three standing failures)", after: "96/96" },
+    ],
+    gates: [
+      { check: "pytest", result: "765 passed, 1 failed: the known recruiting-basis test (open since v4.20). The store round-trip test failed once on the new top_players key; read_app_live(players=True) now drops it, since the whole file never held it" },
+      { check: "UI smoke (full)", result: "96/96 (233 s), the first full pass since before v4.38" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 180/180; registry: no warning on this entry)" },
+    ],
+    unfixed: `A team page is 1.2 MB against the 1 MB target: schedules_2026.json (0.47 MB, every team's schedule, read for standings and records) and headshots.json (0.25 MB, every player's photo id) are the largest. Rankings still reads the season weekly file and power_games for its panels (1.9 MB). Players is 4.8 MB, mostly the slim 2026 player file. This release is committed but not pushed: the owner's push covered v4.38-v4.47.`,
+    methods: [],
+    files: ["js/config.js", "js/dataLoader.js", "js/menuWeekly.js", "menu.html", "tools/ui-smoke/smoke.mjs", "data/live_2026.json", "data/weekly_teams/", "pipeline: utils/store.py, scripts/17b_weekly_progression.py, scripts/refresh_earned.py, tests/test_export_contract.py"],
+  },
+  {
     id: "v4.47-small-files-beside-whole-ones",
     version: "v4.47",
     date: "2026-12-29",

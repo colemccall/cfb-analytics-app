@@ -138,12 +138,12 @@ function menuWeeklyTeamHtml(team, rows, sched, ranked = null, live = null) {
 async function menuFillWeeklyTeam(el, team, d) {
   const head = '<h3 class="m-h3">Week by week</h3>';
   try {
-    const wk = await fetchWeeklyTeams(MENU.season);
+    const wk = await fetchWeeklyTeam(team.id, MENU.season);       // v4.48: the team's own file, not every team's
     if (!el.isConnected) return;
-    if (!wk) { el.innerHTML = `${head}<p class="m-empty">${dataFailed(`weekly_teams_${MENU.season}.json`) ? "The weekly file did not load. Use Retry." : "No week-by-week file for this season."}</p>`; return; }
-    const rows = wk.teams[String(team.id)]?.weeks || [];
+    if (!wk) { el.innerHTML = `${head}<p class="m-empty">${dataFailed(`weekly_teams/${MENU.season}/${team.id}.json`) ? "The weekly file did not load. Use Retry." : CONFIG.WEEKLY_SEASONS.includes(MENU.season) ? "No rating for this team after any completed week: a team needs a roster or stats reading to be rated." : "No week-by-week file for this season."}</p>`; return; }
+    const rows = wk.team?.weeks || [];
     if (!rows.length) { el.innerHTML = `${head}<p class="m-empty">No rating for this team after any completed week: a team needs a roster or stats reading to be rated.</p>`; return; }
-    el.innerHTML = head + menuWeeklyTeamHtml(team, rows, d.schedules[String(team.id)], Object.keys(wk.teams || {}).length || null, d.live);
+    el.innerHTML = head + menuWeeklyTeamHtml(team, rows, d.schedules[String(team.id)], wk.n_teams || null, d.live);
   } catch (e) {
     if (el.isConnected) el.innerHTML = `${head}<p class="m-empty" role="alert">The weekly view did not draw: ${_esc(e && e.message ? e.message : e)}.</p>`;
   }

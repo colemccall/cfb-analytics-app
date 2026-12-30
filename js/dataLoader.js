@@ -254,6 +254,14 @@ async function fetchWeeklyTeams(season = CONFIG.CURRENT_SEASON) {
   if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
   return _load(`weekly_teams_${season}.json`);
 }
+
+// v4.48: one team's weeks (scripts 17b and refresh_earned write weekly_teams/{season}/{team_id}.json beside the season file):
+// { season, weeks, generated_at, n_teams, team: { school, weeks } }, about 5 KB, where the season file is 0.73 MB for 2026. null when
+// the team has no file (no rating after any week) or the season has none, so the caller says which.
+async function fetchWeeklyTeam(teamId, season) {
+  if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
+  return _load(`weekly_teams/${season}/${teamId}.json`);
+}
 async function fetchWeeklyPlayers(season = CONFIG.CURRENT_SEASON) {
   if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
   return _load(`weekly_players_${season}.json`);
@@ -373,7 +381,10 @@ async function fetchTeamStats(season = CONFIG.CURRENT_SEASON) {
 // position_group, rating, live }; team_id is null for a played season (that file names the school only). [] when
 // the season has neither file.
 async function fetchTopPlayers(season = CONFIG.CURRENT_SEASON) {
-  const livePlayers = await fetchLivePlayers(season);
+  // v4.48: a live season's head carries its best 25 (top_players, utils.store.write_app_live), so This Week no longer reads the whole
+  // player list (1.66 MB for 2026) for ten rows. A head without it (written before v4.48) falls back to the list.
+  const head = await fetchLive(season);
+  const livePlayers = head?.top_players || await fetchLivePlayers(season);
   if (livePlayers.length) {
     return livePlayers.filter(p => p.overall_rating != null).map(p => ({
       id: p.player_id, name: p.name, team: p.team, team_id: p.team_id, position_group: p.position_group, rating: p.overall_rating, live: true }));
