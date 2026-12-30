@@ -33,6 +33,52 @@
 
 const CHANGES = [
   {
+    id: "v4.45-offseason-step-fewer-hand-offs",
+    version: "v4.45",
+    date: "2026-12-29",
+    title: "2027 is one step on the season stepper, not three tabs; one team page; at most one link into another app per screen; no row lit up on arrival",
+    summary: `Owner, 2026-12-29: "2027 outlook should be another year toggled forward, not its own tab", and "quite a few links go back between the pages in forceful ways". Five link problems were named and fixed together with the 2027 change, as one release:
+      - 2027 is a season. The stepper goes one step past 2026 on the pages that have an offseason view: a team's Overview (its outlook: who left for the portal, who committed in, the class) and Roster (who is back), and Recruiting's Portal, Classes and Prospects. The label reads 2027 · OFFSEASON. In that season the page rows list only those pages; opening any other page shows 2026. The separate 2027 Outlook tab, the 2027 Portal and 2027 Class pages and their quick-menu entries are gone, and Recruiting's pages are plain Portal, Classes and Prospects again. The old addresses (#/portal27, #/class27, #/team/{id}/outlook) land on the page they are now the 2027 view of.
+      - One team page. A team's screens and a player's card are Dynasty's wherever the link was. Season drew a second copy of every team page with an Open in Dynasty button; that copy and the button are gone.
+      - Back never opens a window. At the start of an app, Esc or Backspace did not go back but opened All pages; it now does nothing.
+      - At most one box into another app on a screen, at its foot. A team's Overview had two in the row at the top (its rankings place and What If); it keeps the rankings box, at the bottom. Rankings had a What If chip in its view bar and a second one in the team panel; the panel keeps one box, to the team's page. The followed-team strip on the landing page is three boxes (team page, rankings place, next class), from five with Dynasty twice.
+      - Nothing is lit up when a screen opens. The panel beside a list is still filled from its first row, without highlighting it; the row the reader points at, or a team a link named ("#28 in the rankings"), is highlighted.
+      Each history entry now remembers the season it was drawn in, so Back from a 2026 player card returns to the 2027 view you left.`,
+    motivation: `The owner's feedback round after the six hub phases. The hand-offs counted before the change: a team's page had 4 links into other apps, 2 of them unmarked; the landing had 32 links of which 27 opened another app, 5 of them in the followed-team strip alone; and every screen opened with a row already highlighted, which reads as a choice the reader did not make.`,
+    did: [
+      { what: "CONFIG.OFFSEASON_SEASONS = [2027]; menuIsOffseason(); a screen registration's offseason names its view in that season (team → team-outlook, roster → roster27, recruiting → class27, portal → portal27) and offseasonOf turns an old address into the page it belongs to", why: "The offseason is a season the router understands, so the stepper, the page rows and the label follow it without each screen knowing.", cost: "Two more router keys; a screen without a view drops the season back to 2026 when opened." },
+      { what: "New screen roster27: the 2026 roster minus the team's portal entries, best 2026 rating first, with counts of who left and who is arriving", why: "A team stepped forward needed a Roster; the 2026 roster is all there is, and only portal entries are known departures.", cost: "\"Back\" overstates the 2027 roster: graduation, the draft and quitting are not known yet." },
+      { what: "menuAppFor sends team and player routes to Dynasty from any app; menuChrome.bars drops Season's copy of the team rows and the Open in Dynasty hand-off; the Open team page chips on Rankings' panels and This Week's become Dynasty boxes", why: "One team page, and every link that leaves an app names it.", cost: "A team row in Rankings now moves you into Dynasty (39 such links on Rankings); Back returns." },
+      { what: "menuRouter.back does nothing at an app's start", why: "Back opening a window was the most forceful of the five.", cost: "None." },
+      { what: "menuTeamGo is one box at the foot of the Overview; Rankings loses its What If chip; the landing strip loses What If and the duplicate Dynasty box", why: "One way out per screen, placed after what the screen is for.", cost: "What If is reached from a played game's page and the app bar, not from a team's page or Rankings." },
+      { what: "menuFocus.reset fills the panel without highlighting; a screen's chosen() names a row a link asked for (Rankings' focus team), which is highlighted", why: "A highlight should mean the reader chose it.", cost: "None measured; the panel content is unchanged." },
+      { what: "Each history entry records the season it was drawn in (history.state.menuSeason) and Back restores it", why: "Without it, opening a player card from the 2027 view and pressing Back landed on the 2026 Overview.", cost: "None." },
+      { what: "Guide: page-offseason, getting-around (the stepper, My Team) and the-apps (connections, limits) rewritten; METHODS offseason-2027 'where it shows' and FORMULAS.md mirrored", why: "The site has to say where 2027 is now.", cost: "None." },
+      { what: "Smoke: the offseason check, the landing check, the phase 3 check (now also: at most one box into another app per screen), the page-row check, the keyboard check and the Back check rewritten", why: "They asserted the old tabs, five boxes, the Season team copy, a lit first row and Back opening All pages.", cost: "None." },
+    ],
+    tried: [
+      { what: "A 2027 season for every page, with empty states on Rankings, Standings, Schedule and What If", result: "Eight pages that would say only that nothing exists yet. The page rows hide them in 2027 instead.", verdict: "rejected" },
+      { what: "Leaving the highlight on the first row and only stopping the mouse from moving it", result: "The lit row on arrival was the complaint, not the hover. Hover still highlights, so the panel follows the pointer as before.", verdict: "rejected" },
+      { what: "Excluding a leaver from 'back' only by player id", result: "Zion Jones (Nevada) was listed both as left and as back, rated 79: the offseason file left him unlinked as ambiguous because his name is on the roster twice. 7 entries are like that; the Roster now also matches by name within the team.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "A team's Overview (#/team/13): links into other apps", before: "4 (3 Season, 1 What If), 2 unmarked", after: "1, marked, at the foot" },
+      { label: "Rankings: boxes into other apps", before: "2 (a What If chip and a panel link) plus an unmarked Open team page", after: "1 (the team's page, marked)" },
+      { label: "Landing: followed-team strip", before: "5 boxes (Dynasty twice)", after: "3" },
+      { label: "Rows highlighted when a screen opens", before: "1 on every list screen", after: "0, except a team a link named" },
+      { label: "2027 places", before: "3 tabs or pages (2027 Outlook, 2027 Portal, 2027 Class)", after: "1 season step reaching 5 pages" },
+      { label: "Roster in 2027, Nevada", before: "—", after: "93 back of 106; 14 left; 15 arriving (0 transfers, 15 recruits)" },
+    ],
+    gates: [
+      { check: "pytest", result: "746 passed, 1 failed: the known recruiting-basis test (open since v4.20)" },
+      { check: "UI smoke (full)", result: "90/94 on the full run (247 s); the fourth failure was the schedule-game check asserting a game stays in Season, rewritten for the one-team-page rule and passing alone. Failing: team weekly chart grade markers, player weekly table rows, whatif.html tour timeout, all three since before v4.38" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 174/174; registry: no warning on this entry)" },
+    ],
+    unfixed: `The 2027 Roster is the 2026 roster minus portal entries, not a 2027 roster: graduation, the draft and players who quit are not removed, and no 2027 projection exists. The 7 ambiguous portal entries are fixed in the app by a name match; the cause is upstream and not fixed: those rosters hold one player twice (a returning id and a new freshman id), and script 28 should link on the returning row. Team rows in Season now move the reader into Dynasty: that is the one-team-page rule's cost, and Back is the way home. Whether the panel beside a list should follow the pointer (it still does) or change only on a click is still the owner's question. The slim player files (This Week 23.5 MB, Players 20.6 MB) and the stats build-out (draft, polls, lines, weather, returning production, WEPA, coaches) and maps are not in this release.`,
+    methods: ["offseason-2027"],
+    files: ["js/config.js", "js/menuRouter.js", "js/menuChrome.js", "js/menuFocus.js", "js/menuOffseason.js", "js/menuApps.js", "js/menuScreens.js", "js/menuScreensTeam.js", "js/menuScreensLeague.js", "js/menuWeekly.js", "js/guide.js", "js/methods.js", "css/menu.css", "menu.html", "tools/ui-smoke/smoke.mjs", "pipeline docs/FORMULAS.md"],
+  },
+  {
     id: "v4.44-hub-phase-4-per-screen-files",
     version: "v4.44",
     date: "2026-12-29",

@@ -387,7 +387,7 @@ function menuRankToNow(rank, nowRank) {
 function menuWeekRankPanel(t, rank, row, week, ctx) {
   const nums = MENU_RANK_LIVE.map(([id, label]) => `<tr><th scope="row">${_esc(label)}</th><td>${menuRankKey(id, row) == null ? "—" : id === "rating" ? Math.round(menuRankKey(id, row)) : menuPowerText(menuRankKey(id, row))}</td></tr>`).join("");
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank} <small>after week ${week}</small></h2>
-    <div class="m-facts"><span>${_esc(t.conference || "")}</span><button class="m-chip" type="button" data-nav data-to="${menuTeamPath(t.id)}">Open team page →</button></div>
+    <div class="m-facts"><span>${_esc(t.conference || "")}</span>${menuGo("dynasty", "Team page", menuTeamPath(t.id), { compact: true })}</div>
     <table class="m-ptable m-cmp-table"><thead><tr><th>METHOD</th><th>VALUE</th></tr></thead><tbody>${nums}</tbody></table>
     <p class="m-note">These are the numbers as they stood after week ${week}, from the games through it. The team page's Week by week panel has the record, the game that week and its grade, and the units. The game-by-game table behind power is only drawn for the current week.</p>`;
 }

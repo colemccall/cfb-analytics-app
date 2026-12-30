@@ -43,9 +43,10 @@ function menuPoolDate(iso) {
 function menuPoolRow(d, x, i) {
   const from = x.from_team_id != null ? menuTeamById(d, x.from_team_id) : null;
   const to = x.to_team_id != null ? menuTeamById(d, x.to_team_id) : null;
-  const dest = x.player_id ? menuPlayerPath(x.player_id, x.from_team_id) : from ? menuTeamPath(from.id, "outlook") : null;
+  const dest = x.player_id ? menuPlayerPath(x.player_id, x.from_team_id) : from ? menuTeamPath(from.id) : null;
+  const toSeason = !x.player_id && from ? ` data-season="${MENU_NEXT}"` : "";      // the team he left, in the offseason season
   const side = (t, name, empty) => t ? `${teamMark(t, "m-row-mark")}<span>${_esc(t.school)}</span>` : `<span class="${name ? "" : "m-note"}">${_esc(name || empty)}</span>`;
-  return `<button class="m-row m-row--pool" type="button" data-nav${dest ? ` data-to="${dest}"` : ""} title="Entered ${_esc(x.portal_date || "")}">
+  return `<button class="m-row m-row--pool" type="button" data-nav${dest ? ` data-to="${dest}"${toSeason}` : ""} title="Entered ${_esc(x.portal_date || "")}">
       <span class="m-rank">${i + 1}</span>
       <span class="m-pname">${_esc(x.name)}${x.class_year ? ` <small>yr ${x.class_year}</small>` : ""}</span>
       <span class="m-pos">${posBadge(x.position_group || x.position)}</span>
@@ -64,24 +65,25 @@ function menuPoolView(ctx) {
   };
 }
 
+// v4.45: Recruiting › Portal in the offseason season (CONFIG.OFFSEASON_SEASONS), not a page of its own; #/portal27 is an old address.
 menuRouter.register("portal27", {
-  title: `${MENU_NEXT} Transfer Portal`,
-  crumb: () => `RECRUITING › ${MENU_NEXT} PORTAL`,
-  season: false,
+  title: "Transfer Portal",
+  crumb: () => "RECRUITING › PORTAL",
+  offseasonOf: r => `#/portal${r.params.length ? `/${r.params.join("/")}` : ""}`,
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })),
-                  active: ctx.params[0] || "ALL", go: id => menuRouter.go(`#/portal27/${id}/${ctx.status || "all"}`) }),
+                  active: ctx.pos || "ALL", go: id => menuRouter.go(`#/portal/${id}/${ctx.status || "all"}`) }),
   async render(ctx) {
     const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
     ctx.d = d; ctx.team = menuMyTeam(d); _menuPoolWeek = d.live?.through_week ?? null;
     if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
-    const pos = ctx.params[0] || "ALL";
+    const pos = ctx.pos = CONFIG.FILTER_POSITIONS.includes(ctx.params[0]) ? ctx.params[0] : "ALL";      // the past portal's tabs share the address
     ctx.status = ["all", "open", "committed"].includes(ctx.params[1]) ? ctx.params[1] : "all";
     ctx.pool = O.pool
       .filter(x => pos === "ALL" || (x.position_group && matchesPosition(x.position_group, pos)))
       .filter(x => ctx.status === "all" || (ctx.status === "committed") === (x.to_team_id != null || !!x.to_school))
       .sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
     const P = O.portal, view = menuPoolView(ctx);
-    const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal27/${pos}/${id}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
+    const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${id}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
     return `<div class="m-facts m-viewbar"><span><b>${P.entries.toLocaleString()}</b> entries</span><span>${P.from_fbs.toLocaleString()} from FBS</span>
         <span>${P.rated_2026.toLocaleString()} rated in ${CONFIG.CURRENT_SEASON}</span><span>${P.committed_to_fbs.toLocaleString()} committed to an FBS team</span><span class="m-note">through ${menuPoolDate(P.latest_entry)}</span></div>
       <section class="m-panel m-list" aria-label="${MENU_NEXT} transfer portal">
@@ -94,7 +96,7 @@ menuRouter.register("portal27", {
       <p class="m-foot">Every entry in the ${MENU_NEXT} portal so far, best ${CONFIG.CURRENT_SEASON} rating first (the first 300 shown; search to find the rest).
         The rating is what he earned in ${CONFIG.CURRENT_SEASON} to date, at the school he is leaving; a dash is a player with no ${CONFIG.CURRENT_SEASON} rating
         (FCS, unlinked or barely played), not a zero. No ${MENU_NEXT} rating or projection exists yet. A row opens his card.</p>
-      <div class="m-linkrow">${ctx.team ? menuGo("dynasty", `${ctx.team.school}'s ${MENU_NEXT} outlook`, menuTeamPath(ctx.team.id, "outlook"), { compact: true }) : ""}${menuGo("library", "How this file is built", "#/methods/offseason-2027", { compact: true })}</div>`;
+      <div class="m-linkrow">${menuGo("library", "How this file is built", "#/methods/offseason-2027", { compact: true })}</div>`;
   },
   mount(stage, ctx) {
     const q = stage.querySelector("#m-oq");
@@ -114,11 +116,11 @@ menuRouter.register("portal27", {
   prefer: () => ".m-row--pool",
 });
 
+// v4.45: Recruiting › Classes and › Prospects in the offseason season; #/class27 is an old address.
 menuRouter.register("class27", {
-  title: `${MENU_NEXT} Class`,
-  crumb: () => `RECRUITING › ${MENU_NEXT} CLASS`,
-  season: false,
-  tabs: () => ({ items: [{ id: "teams", label: "Class rankings" }, { id: "prospects", label: "Top prospects" }], active: _menuClassView, go: id => { _menuClassView = id; menuRouter.go(`#/class27/${id}`); } }),
+  title: ctx => (ctx.params[0] === "prospects" ? "Prospect Board" : "Recruiting Classes"),
+  crumb: ctx => (ctx.params[0] === "prospects" ? "RECRUITING › PROSPECTS" : "RECRUITING › CLASSES"),
+  offseasonOf: r => (r.params[0] === "prospects" ? "#/recruiting/prospects" : "#/recruiting"),
   async render(ctx) {
     _menuClassView = ctx.params[0] === "prospects" ? "prospects" : "teams";
     const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
@@ -131,7 +133,7 @@ menuRouter.register("class27", {
     if (_menuClassView === "prospects") {
       const rows = C.prospects.slice(0, 200).map(p => {
         const t = p.team_id != null ? menuTeamById(d, p.team_id) : null;
-        return `<button class="m-row m-row--prospect" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id, "outlook")}"` : ""}>
+        return `<button class="m-row m-row--prospect" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id)}" data-season="${MENU_NEXT}"` : ""}>
           <span class="m-rank">${p.national_rank ?? "—"}</span><span class="m-pname">${_esc(p.name)} <small>${_esc(p.school || "")}</small></span>
           <span class="m-pos">${p.position ? posBadge(p.position) : "—"}</span><span class="m-num">${p.stars ? "★".repeat(p.stars) : "—"}</span>
           <span class="m-num">${p.composite == null ? "—" : p.composite.toFixed(4)}</span><span class="m-pmeta">${_esc(p.state || "—")}</span>
@@ -143,7 +145,7 @@ menuRouter.register("class27", {
     const byRank = [...C.teams].sort((a, b) => (a.class_rank ?? 1e9) - (b.class_rank ?? 1e9) || b.commits - a.commits);
     const row = c => {
       const t = menuTeamById(d, c.team_id);
-      return `<button class="m-row m-row--class${c.team_id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id, "outlook")}"` : ""}>
+      return `<button class="m-row m-row--class${c.team_id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id)}" data-season="${MENU_NEXT}"` : ""}>
         <span class="m-rank">${c.class_rank ?? "—"}</span><span class="m-pname">${t ? teamMark(t, "m-row-mark") : ""} ${_esc(t ? t.school : String(c.team_id))}</span>
         <span class="m-num">${c.commits}</span><span class="m-num">${c.five_stars}/${c.four_stars}</span>
         <span class="m-num">${c.avg_composite == null ? "—" : c.avg_composite.toFixed(4)}</span><span class="m-num">${c.top_avg == null ? "—" : c.top_avg.toFixed(4)}</span></button>`;
@@ -161,8 +163,8 @@ let _menuClassView = "teams";
 // A team's next season: who has left for the portal (best rating first), who has committed in, its incoming class, and the counts.
 menuRouter.register("team-outlook", {
   title: ctx => (ctx.team ? `${ctx.team.school} · ${MENU_NEXT}` : `${MENU_NEXT} Outlook`),
-  crumb: () => `TEAM › ${MENU_NEXT} OUTLOOK`,
-  season: false,
+  crumb: () => "TEAM › OVERVIEW",
+  offseasonOf: r => menuTeamPath(r.teamId ?? MENU.teamId),       // v4.45: a team's Overview in the offseason season; #/team/{id}/outlook is an old address
   async render(ctx) {
     const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
     const team = menuViewTeam(ctx, d);
@@ -193,7 +195,49 @@ menuRouter.register("team-outlook", {
       <p class="m-foot"><b>No ${MENU_NEXT} projection yet.</b> It runs on final ${CONFIG.CURRENT_SEASON} ratings, with a transfer term that must pass its backtest first.
         Nor can the class year say who is leaving: on the 2023–26 rosters, ${pct("5")} of fifth-year and ${pct("4")} of fourth-year players were back the next season,
         so this page counts only who has entered the portal. Ratings are ${CONFIG.CURRENT_SEASON} to date.</p>
-      <div class="m-linkrow">${menuGo("recruiting", `The whole ${MENU_NEXT} portal`, "#/portal27", { compact: true, sub: `${O.portal.entries.toLocaleString()} so far` })}${menuGo("recruiting", `The ${MENU_NEXT} class rankings`, "#/class27", { compact: true })}</div>`;
+      <div class="m-linkrow">${menuGo("recruiting", `The whole ${MENU_NEXT} portal`, "#/portal", { compact: true, sub: `${O.portal.entries.toLocaleString()} so far`, season: MENU_NEXT })}</div>`;
   },
   prefer: () => ".m-row--out[data-to], .m-go",
+});
+
+
+// v4.45: a team's Roster in the offseason season. The current season's roster split three ways: who is back (everyone not in the
+// portal: graduation, the draft and quitting are not known until they happen), who has left for the portal, and who is arriving
+// (transfers committed here and the incoming class). Every rating is the current season's to date; none is a projection.
+menuRouter.register("roster27", {
+  title: ctx => (ctx.team ? ctx.team.school : "Roster"),
+  crumb: () => "TEAM › ROSTER",
+  async render(ctx) {
+    const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
+    const team = menuViewTeam(ctx, d);
+    ctx.team = team; ctx.d = d; _menuPoolWeek = d.live?.through_week ?? null;
+    if (!team) return menuErrorPanel(`That team is not in the ${CONFIG.CURRENT_SEASON} list.`, true);
+    if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
+    const roster = await fetchTeamRoster(team.id, CONFIG.CURRENT_SEASON);
+    const left = O.pool.filter(x => x.from_team_id === team.id);
+    // The offseason file leaves 7 entries unlinked as ambiguous because their name is on the roster they left twice (2026-12-29; in
+    // each the two rows look like one player held twice, a returning id and a new freshman id: Zion Jones at Nevada). They are matched
+    // by name within this roster, which drops both rows, so a leaver is never also listed as back.
+    const nm = v => String(v || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z]/g, "");
+    const gone = new Set(left.filter(x => x.player_id).map(x => String(x.player_id)));
+    const goneNames = new Set(left.filter(x => !x.player_id).map(x => nm(x.name)));
+    const lead = p => p.live_rating ?? p.overall_rating ?? -1;
+    const back = roster.filter(p => !gone.has(String(p.player_id)) && !goneNames.has(nm(p.name))).sort((a, b) => lead(b) - lead(a));
+    const inn = O.pool.filter(x => x.to_team_id === team.id);
+    const cls = O.class.teams.find(c => c.team_id === team.id);
+    const row = p => `<button class="m-row m-row--r27" type="button" data-nav data-to="${menuPlayerPath(p.player_id, team.id)}">
+        <span class="m-pos">${posBadge(p.position_group)}</span><span class="m-pname">${_esc(p.name || "—")}</span>
+        <span class="m-num">${classYearLabel(p.class_year)}</span><span class="m-rating">${menuLeadPill(p, CONFIG.CURRENT_SEASON)}</span></button>`;
+    return `<div class="m-facts m-viewbar m-outlook-facts">
+        <span><small class="m-kicker">Back from ${CONFIG.CURRENT_SEASON}</small><b>${back.length}</b><small>of ${roster.length}, not in the portal</small></span>
+        <span><small class="m-kicker">Left for the portal</small><b>${left.length}</b></span>
+        <span><small class="m-kicker">Arriving</small><b>${inn.length + (cls?.commits ?? 0)}</b><small>${inn.length} transfers, ${cls?.commits ?? 0} recruits</small></span></div>
+      <section class="m-panel m-list" aria-label="Back from ${CONFIG.CURRENT_SEASON}">
+        <div class="m-rowhead m-row--r27"><span>POS</span><span>PLAYER</span><span>${CONFIG.CURRENT_SEASON} CLASS</span><span>${CONFIG.CURRENT_SEASON}</span></div>
+        ${back.map(row).join("") || '<p class="m-empty">No roster is on file.</p>'}</section>
+      <p class="m-foot"><b>Back</b> means on the ${CONFIG.CURRENT_SEASON} roster and not in the portal. It is not a ${MENU_NEXT} roster: graduation, the draft
+        and players who quit are not known until they happen, and class year cannot stand in for them (43% of fifth-years and 64% of
+        fourth-years were on a roster the next season). Ratings are ${CONFIG.CURRENT_SEASON} to date. The Overview lists who left and who is arriving.</p>`;
+  },
+  prefer: () => "button.m-row--r27",
 });

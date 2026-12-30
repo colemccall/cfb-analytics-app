@@ -19,10 +19,11 @@ const MENU_BAR_APPS = [["dynasty", "Dynasty"], ["season", "Season"], ["whatif", 
 
 // A link that leaves the app you are in for another (v4.40, hub plan phases 2-3): a box that names the app it opens, in that app's
 // colour, then where in it. `app` is a MENU_BAR_APPS id; "library" opens in the app you are in, so it carries no data-app.
-// `compact` draws it as one line, for a row of chips; `focus` is a team id the destination selects (Rankings reads it, menuRouter.follow).
-function menuGo(app, label, to, { sub = "", compact = false, focus = null } = {}) {
+// `compact` draws it as one line, for a row of chips; `focus` is a team id the destination selects (Rankings reads it, menuRouter.follow);
+// `season` (v4.45) opens it in that season, for a link into the offseason season.
+function menuGo(app, label, to, { sub = "", compact = false, focus = null, season = null } = {}) {
   const name = (MENU_BAR_APPS.find(a => a[0] === app) || [, app])[1];
-  return `<button class="m-go${compact ? " m-go--compact" : ""} m-go--${_esc(app)}" type="button" data-nav${app !== "library" ? ` data-app="${_esc(app)}"` : ""} data-to="${_esc(to)}"${focus != null ? ` data-focus="${_esc(focus)}"` : ""}>
+  return `<button class="m-go${compact ? " m-go--compact" : ""} m-go--${_esc(app)}" type="button" data-nav${app !== "library" ? ` data-app="${_esc(app)}"` : ""} ${season != null ? ` data-season="${season}"` : ""} data-to="${_esc(to)}"${focus != null ? ` data-focus="${_esc(focus)}"` : ""}>
       <span class="m-go-app"><i class="m-appdot"></i>${_esc(name)}</span><span class="m-go-label">${_esc(label)}${sub ? ` <small>${_esc(sub)}</small>` : ""} →</span></button>`;
 }
 
@@ -92,7 +93,7 @@ menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
   this.el.crumb.textContent = menuCrumbForApp(crumb, route);
   this.el.season.hidden = season == null;
   this.el["season-label"].textContent = season == null ? "" :
-    `${season}${!CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? " · PROJECTED" : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
+    `${season}${menuIsOffseason(season) ? " · OFFSEASON" : !CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? " · PROJECTED" : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
   this.el.banner.style.setProperty("--m-team", team?.color || "");      // the team's colour is the stripe beside its logo disc
   this.el.banner.innerHTML = team ? teamMark(team, "m-banner-mark") : "";
   this.el.banner.classList.toggle("has-team", !!team);
@@ -104,7 +105,7 @@ menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
 // a game, the reader pages), and a shared screen opens inside whichever app you are in. Each app has its own address
 // (season.html#/rankings), a stub that opens this page with ?app=season; the router keeps the address and the app in step.
 // A row of a page list is [label, route, ids, test(route)?, app?]: ids are the screens that are that page, the test narrows it.
-const MENU_TEAM_PAGES = [["Overview", "", ["team"]], [`${CONFIG.CURRENT_SEASON + 1} Outlook`, "outlook", ["team-outlook"]], ["Roster", "roster", ["roster"]], ["Depth Chart", "depth", ["depth"]], ["Ratings", "ratings", ["team-ratings"]],
+const MENU_TEAM_PAGES = [["Overview", "", ["team"]], ["Roster", "roster", ["roster"]], ["Depth Chart", "depth", ["depth"]], ["Ratings", "ratings", ["team-ratings"]],
   ["Schedule", "schedule", ["schedule", "game"]], ["Recruiting", "recruiting", ["team-recruiting"]], ["Transfers", "transfers", ["team-portal"]],
   ["History", "history", ["team-history"]]];
 const MENU_TEAM_ROUTES = new Set(MENU_TEAM_PAGES.flatMap(p => p[2]));
@@ -121,9 +122,9 @@ const MENU_APPS = {
     subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] } },
   whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
     pages: [["What If", "#/whatif/start", ["whatif"]], ["Real rankings", "#/rankings", [], null, "season"]] },
-  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal27", screens: ["recruiting", "portal", "portal27", "class27"],
-    pages: [[`${CONFIG.CURRENT_SEASON + 1} Portal`, "#/portal27", ["portal27"]], [`${CONFIG.CURRENT_SEASON + 1} Class`, "#/class27", ["class27"]],["Past classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Past prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
-            ["Past portals", "#/portal", ["portal"]]] },
+  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal", screens: ["recruiting", "portal", "portal27", "class27"],
+    // v4.45: the 2027 offseason is these pages one season step forward, not pages of its own.
+    pages: [["Portal", "#/portal", ["portal"]], ["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"]] },
 };
 const MENU_APP_ORDER = ["dynasty", "season", "whatif", "recruiting"];
 
@@ -143,15 +144,24 @@ function menuAppOfPath(pathname = location.pathname) {
 function menuAppFor(route, pathApp = menuAppOfPath()) {
   const owner = menuAppOwning(route.id);
   if (owner) return owner;
-  if (pathApp !== "front") return pathApp;
+  // v4.45: one team page. A team's screens and a player's card are Dynasty's wherever the link was (it was two copies, one per app,
+  // with an "Open in Dynasty" button). A game stays in the app it was opened from.
   if (MENU_TEAM_ROUTES.has(route.id) && route.id !== "game" || route.id === "player") return "dynasty";
+  if (pathApp !== "front") return pathApp;
   if (route.id === "game") return "season";
   return "front";
 }
 
+// v4.45: whether a page belongs in the rows for the season being viewed: always, except in the offseason season, where only a page
+// one of whose screens has an offseason view is listed.
+function menuPageInSeason(ids) {
+  if (!menuIsOffseason(MENU.season)) return true;
+  return (ids || []).some(id => menuScreens[id] && menuScreens[id].offseason);
+}
+
 // The pages of a list as { label, to, here, app }.
 function menuPageRows(list, route) {
-  return (list || []).map(([label, to, ids, test, app]) => ({ label, to, app: app || null, here: ids.includes(route.id) && (!test || test(route)) }));
+  return (list || []).filter(p => p[4] || menuPageInSeason(p[2])).map(([label, to, ids, test, app]) => ({ label, to, app: app || null, here: ids.includes(route.id) && (!test || test(route)) }));
 }
 
 // The team a screen is about, for the team pages in the bars: the route's team, else the team on the screen (a player's), else
@@ -164,13 +174,14 @@ function menuNavTeam(route, team) {
 
 // The two bars of the app in use: { top, sub }. Each is a list of { label, to, here, app }. Dynasty's top bar names the teams (All
 // Teams, the team in view, My Team when that is another); every other app's top bar is its own pages. The second bar is the pages
-// under the top page you are on, or, on a shared screen, that screen's own set: a team's pages (with the way into Dynasty), or the
-// reader pages.
+// under the top page you are on, or the reader pages. v4.45: a team's and a player's screens are Dynasty's only (menuAppFor), so no
+// other app draws a team's pages or an "Open in Dynasty" button. In the offseason season a row lists only the pages that have an
+// offseason view.
 menuChrome.bars = function (app, route, team) {
   const A = MENU_APPS[app];
   const teamId = menuNavTeam(route, team);
   const teamScreen = MENU_TEAM_ROUTES.has(route.id) || (route.id === "player" && teamId);
-  const teamRows = () => MENU_TEAM_PAGES.map(([label, sub, ids]) => ({ label, to: menuTeamPath(teamId, sub), here: ids.includes(route.id), app: null }));
+  const teamRows = () => MENU_TEAM_PAGES.filter(p => menuPageInSeason(p[2])).map(([label, sub, ids]) => ({ label, to: menuTeamPath(teamId, sub), here: ids.includes(route.id), app: null }));
   let top, sub = [];
   const library = MENU_LIBRARY_PAGES.some(p => p[2].includes(route.id));
   if (app === "dynasty") {
@@ -188,7 +199,6 @@ menuChrome.bars = function (app, route, team) {
     top = menuPageRows(A.pages, route);
     const on = (A.pages || []).find(p => A.subs && A.subs[p[1]] && p[2].includes(route.id));
     if (on) sub = menuPageRows(A.subs[on[1]], route);
-    else if (teamScreen && teamId) sub = [...teamRows(), { label: "Open in Dynasty", to: location.hash || menuTeamPath(teamId), here: false, app: "dynasty", handoff: true }];
     else if (library) sub = menuPageRows(MENU_LIBRARY_PAGES, route);
   }
   return { top, sub };
@@ -287,7 +297,7 @@ menuChrome.openMenu = function () {
   const item = (route, label, app) => `<button class="m-item" type="button" data-nav data-go="${route}"${app ? ` data-app="${app}"` : ""}><span class="m-item-label">${_esc(label)}</span></button>`;
   const dyn = (sub, label) => item(menuTeamPath(teamId, sub), label, "dynasty");
   const teamCol = teamId
-    ? `<h3 class="m-ovl-h">DYNASTY · ${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${dyn("", "Team Page")}${dyn("outlook", `${CONFIG.CURRENT_SEASON + 1} Outlook`)}${dyn("roster", "Roster")}${dyn("depth", "Depth Chart")}${dyn("ratings", "Ratings")}${dyn("schedule", "Schedule")}${dyn("recruiting", "Recruiting Class")}${dyn("transfers", "Transfers")}${dyn("history", "Team History")}${item("#/team-select", "All Teams", "dynasty")}`
+    ? `<h3 class="m-ovl-h">DYNASTY · ${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${dyn("", "Team Page")}${dyn("roster", "Roster")}${dyn("depth", "Depth Chart")}${dyn("ratings", "Ratings")}${dyn("schedule", "Schedule")}${dyn("recruiting", "Recruiting Class")}${dyn("transfers", "Transfers")}${dyn("history", "Team History")}${item("#/team-select", "All Teams", "dynasty")}`
     : `<h3 class="m-ovl-h">DYNASTY</h3>${item("#/team-select", "Pick a Team", "dynasty")}`;
   const el = document.createElement("div");
   el.className = "m-overlay";
@@ -296,7 +306,7 @@ menuChrome.openMenu = function () {
       <div class="m-ovl-cols">
         <div>${teamCol}</div>
         <div><h3 class="m-ovl-h">SEASON</h3>${item("#/home", "This Week")}${item("#/rankings", "Rankings")}${item("#/standings", "Standings")}${item("#/conferences", "Conferences")}${item("#/playoff", "Playoff Picture")}${item("#/season", "The Season")}${item("#/compare", "Compare ratings")}${item("#/players", "Players & Leaders")}${item("#/scatter", "Talent vs Production")}</div>
-        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING</h3>${item("#/portal27", `${CONFIG.CURRENT_SEASON + 1} Transfer Portal`)}${item("#/class27", `${CONFIG.CURRENT_SEASON + 1} Class`)}${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}${item("#/portal", "Transfer Portal")}</div>
+        <div><h3 class="m-ovl-h">WHAT IF</h3>${item("#/whatif/start", "What If")}<h3 class="m-ovl-h">RECRUITING</h3>${item("#/portal", "Transfer Portal")}${item("#/recruiting", "Recruiting Classes")}${item("#/recruiting/prospects", "Prospect Board")}</div>
         <div><h3 class="m-ovl-h">LIBRARY</h3>${item("#/start", "Start Here")}${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">HOME</h3>${item("#/apps", "Home", "front")}</div>
       </div>
       <div class="m-ovl-opts">

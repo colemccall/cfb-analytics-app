@@ -94,12 +94,12 @@ const GUIDE = [
       team in that season. The old page addresses (players.html?player=…, teams.html?team=…, methods.html#ol and the rest)
       still work: each forwards here.`,
     controls: [
-      { name: "Season stepper (◀ ▶)", what: "Beside the title. Sets the season the whole site shows: every page and the rankings follow it. Remembered on this device." },
+      { name: "Season stepper (◀ ▶)", what: `Beside the title. Sets the season the whole site shows: every page and the rankings follow it. Remembered on this device. On a team's Overview and Roster and on Recruiting it goes one step past ${CONFIG.CURRENT_SEASON}, to the ${CONFIG.CURRENT_SEASON + 1} offseason; Back returns to the season you were looking at.` },
       { name: "All pages", what: "In the top bar: every screen of every app in one list, plus Change Year and Light or Dark mode. A click outside it closes it." },
       { name: "Light / Dark mode", what: "Remembered on this device; every coloured number repaints in the new mode's palette." },
       { name: "Search boxes", what: "Players, the Transfer Portal and Talent vs Production each have one. Type to narrow; Esc or Enter leaves the box without leaving the page. What you typed is kept while you change position or season." },
       { name: "Column headings", what: "On a roster, click a heading to sort by it. On Players, the Sort button beside the filters cycles through the sorts." },
-      { name: "My Team", what: "Follow a team from its page. The home page then shows it with one link into each app, Dynasty opens on it, and All pages lists its pages." },
+      { name: "My Team", what: "Follow a team from its page. The home page then shows it with links to its page, its place in the rankings and its next class; Dynasty opens on it, and All pages lists its pages." },
     ],
     tips: [
       "A first player card on a page can be slow: it reads one small file for his whole career. Later cards are instant.",
@@ -125,15 +125,14 @@ const GUIDE = [
     connects: [
       { from: "season", to: "dynasty", via: "A team in a ranking, a standing, the bracket or a score opens its page." },
       { from: "dynasty", to: "season", via: "A team's page names its place in the rankings; the link opens Rankings with that team selected." },
-      { from: "dynasty", to: "whatif", via: "A team's page, and any played game on its schedule, has Change a result, which opens that team's games in What If." },
-      { from: "season", to: "whatif", via: "Rankings, and a team's panel in them, has Change a result: the same order, with a score of your choosing." },
+      { from: "dynasty", to: "whatif", via: "Any played game on a team's schedule has Change this result, which opens that team's games in What If." },
       { from: "whatif", to: "season", via: "Real Rankings goes back to the order the real results give." },
-      { from: "recruiting", to: "dynasty", via: "A recruit or a transfer opens his player card, and the card opens his team; a 2027 class opens that team's 2027 Outlook." },
-      { from: "season", to: "dynasty", via: "A team's page opened inside another app has Open in Dynasty, which moves it into Dynasty with the team's pages." },
+      { from: "recruiting", to: "dynasty", via: `A recruit or a transfer opens his player card, and the card opens his team; a ${CONFIG.CURRENT_SEASON + 1} class opens that team in ${CONFIG.CURRENT_SEASON + 1}.` },
     ],
     limits: `A link that leaves the app you are in is a box with the destination app's dot and name (or, in a page row, the app's
-      name after the page's). A team's page opened inside Season stays in Season until Open in Dynasty. The library (How It Works,
-      Methods, Research, the Build Log) opens inside whichever app you are in, so it is not counted as leaving.`,
+      name after the page's). A screen has at most one such box, at its foot. There is one team page, in Dynasty: a team opened from
+      any app goes there, and Back returns to where you were. The library (How It Works, Methods, Research, the Build Log) opens inside
+      whichever app you are in, so it is not counted as leaving.`,
   },
 
   // ── Reading a number ──────────────────────────────────────────────────────
@@ -320,16 +319,17 @@ const GUIDE = [
   {
     id: "page-offseason",
     group: "pages",
-    title: `The ${CONFIG.CURRENT_SEASON + 1} offseason: the portal, the class and a team's outlook`,
-    summary: `Three screens follow the season after this one as it forms. Recruiting › **${CONFIG.CURRENT_SEASON + 1} Portal** lists every
-      player who has entered the transfer portal, best ${CONFIG.CURRENT_SEASON} rating first, with where he is leaving and (once he commits)
-      where he is going. Recruiting › **${CONFIG.CURRENT_SEASON + 1} Class** ranks the incoming high school classes and lists the top
-      prospects. A team's **${CONFIG.CURRENT_SEASON + 1} Outlook** (in Dynasty, after Overview) puts its departures, its incoming transfers and its
-      class side by side.
+    title: `The ${CONFIG.CURRENT_SEASON + 1} offseason: one season step forward`,
+    summary: `The season after this one is a step on the season stepper, marked OFFSEASON, not a set of pages of its own. It reaches
+      four pages. Recruiting › **Portal** lists every player who has entered the transfer portal, best ${CONFIG.CURRENT_SEASON} rating
+      first, with where he is leaving and (once he commits) where he is going. Recruiting › **Classes** and **Prospects** rank the
+      incoming high school classes and list the top prospects. A team's **Overview** puts its departures, its incoming transfers and its
+      class side by side, and its **Roster** lists who is back: everyone on the ${CONFIG.CURRENT_SEASON} roster who has not entered the portal.
 
-      Every rating on them is what the player earned in ${CONFIG.CURRENT_SEASON}, to date, drawn as a to-date pill. Nothing for
-      ${CONFIG.CURRENT_SEASON + 1} has been earned or projected yet. The season stepper does not apply to these screens.`,
-    page: "menu.html#/portal27",
+      The other pages have no ${CONFIG.CURRENT_SEASON + 1} yet, so they leave the page row in that season, and opening one shows
+      ${CONFIG.CURRENT_SEASON}. Every rating is what the player earned in ${CONFIG.CURRENT_SEASON}, to date, drawn as a to-date pill.
+      Nothing for ${CONFIG.CURRENT_SEASON + 1} has been earned or projected yet.`,
+    page: "recruiting.html#/portal",
     controls: [
       { name: "Position tabs", what: "Narrow the portal to one position group. An FCS or unlinked entrant has no position group from our data and shows only under All." },
       { name: "All / Uncommitted / Committed", what: "Whether he has named a destination yet. Before the window opens, nearly everyone is uncommitted." },

@@ -15,7 +15,8 @@
 const MENU_APP_CARDS = {
   season: [["This Week", "#/home"], ["Rankings", "#/rankings"], ["Playoff", "#/playoff"]],
   whatif: [["Start", "#/whatif/start"], ["By week", "#/whatif/week"]],
-  recruiting: [[`${CONFIG.CURRENT_SEASON + 1} Portal`, "#/portal27"], [`${CONFIG.CURRENT_SEASON + 1} Class`, "#/class27"], ["Past classes", "#/recruiting"]],
+  // v4.45: the offseason is a season step; a [label, route, season] link opens its page in that season.
+  recruiting: [[`${CONFIG.CURRENT_SEASON + 1} Portal`, "#/portal", CONFIG.CURRENT_SEASON + 1], [`${CONFIG.CURRENT_SEASON + 1} Class`, "#/recruiting", CONFIG.CURRENT_SEASON + 1], ["Past classes", "#/recruiting", CONFIG.CURRENT_SEASON]],
 };
 
 // The GUIDE entry with this id, or an empty one, so a renamed entry blanks a block instead of the screen.
@@ -28,7 +29,7 @@ function menuGuide(id) {
 function menuAppCard(app, pages, now) {
   const A = MENU_APPS[app], g = (menuGuide("the-apps").apps || []).find(a => a.app === app) || {};
   const name = (MENU_BAR_APPS.find(a => a[0] === app) || [, A.label])[1];
-  const link = ([label, to]) => `<button class="m-applink" type="button" data-nav data-app="${app}" data-to="${_esc(to)}">${_esc(label)}</button>`;
+  const link = ([label, to, season]) => `<button class="m-applink" type="button" data-nav data-app="${app}" data-to="${_esc(to)}"${season ? ` data-season="${season}"` : ""}>${_esc(label)}</button>`;
   return `<section class="m-panel m-appcard m-go--${app}" aria-label="${_esc(name)}">
       <button class="m-apphead" type="button" data-nav data-app="${app}" data-to="${_esc(A.start)}">
         <span class="m-appname"><i class="m-appdot"></i>${_esc(name)}</span><span class="m-appopen">Open →</span></button>
@@ -59,19 +60,19 @@ async function menuAppsFillNow(stage) {
     if (O && el) el.innerHTML = `<b>${O.portal.entries.toLocaleString()} in the ${MENU_NEXT} portal</b> · ${O.class.committed_fbs.toLocaleString()} class commits`;
     const box = stage.querySelector("[data-outlook]");
     const tm = O && box ? O.teams[box.dataset.outlook] : null;
-    if (tm && box.querySelector(".m-go-label small")) box.querySelector(".m-go-label small").textContent = `${tm.out} out · ${tm.in} in`;
+    const sub = box && box.querySelector('.m-go--recruiting .m-go-label small');
+    if (tm && sub) sub.textContent = `${tm.class_rank ? `#${tm.class_rank} · ` : ""}${tm.class_commits ?? 0} commits · ${tm.out} left`;
   } catch (e) { /* the placeholders stay */ }
 }
 
-// The team you follow, with one link into each app: its page, its place in the rankings, its games in What If, its class, and (v4.42)
-// its next-season outlook, whose counts fill in from the offseason file.
+// The team you follow, with three links (v4.45, cut from five): its page, its place in the rankings, and its next class in Recruiting
+// (the offseason season), whose counts fill in from the offseason file.
 function menuFrontMine(d, mine) {
   const st = d.standings[mine.id], rank = menuTeamRank(mine, d);
-  const whatif = MENU.season >= WHATIF.first ? menuGo("whatif", "Change a result", `#/whatif/${mine.id}/${MENU.season}`) : "";
   return `<section class="m-panel m-mine" style="--m-team:${_esc(mine.color || "")}" aria-label="Your team">
       <div class="m-mine-id">${teamMark(mine, "m-banner-mark")}<div><small class="m-kicker">Your team</small><b>${_esc(mine.school)}</b>
         <span>${st ? _esc(recordText(st)) : "No results yet"}${rank != null ? ` · #${rank}` : ""}</span></div></div>
-      <div class="m-mine-go" data-outlook="${mine.id}">${menuGo("dynasty", "Team page", menuTeamPath(mine.id))}${rank != null ? menuGo("season", `#${rank} in the rankings`, "#/rankings", { focus: mine.id }) : ""}${whatif}${menuGo("recruiting", `${MENU.season} class`, menuTeamPath(mine.id, "recruiting"))}${menuGo("dynasty", `${MENU_NEXT} outlook`, menuTeamPath(mine.id, "outlook"), { sub: "portal and class" })}</div></section>`;
+      <div class="m-mine-go" data-outlook="${mine.id}">${menuGo("dynasty", "Team page", menuTeamPath(mine.id))}${rank != null ? menuGo("season", `#${rank} in the rankings`, "#/rankings", { focus: mine.id }) : ""}${menuGo("recruiting", `${MENU_NEXT} class`, "#/recruiting", { sub: "portal and class", season: MENU_NEXT })}</div></section>`;
 }
 
 menuRouter.register("apps", {

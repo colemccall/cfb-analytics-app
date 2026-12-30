@@ -292,15 +292,15 @@ async function menuFillTopPlayers(el, team) {
   }
 }
 
-// v4.40: on a team's page, the team in the other apps: its place in the rankings (Season) and its games (What If). The link to the app
-// you are already in is left out.
+// v4.40: on a team's page, the team in another app. v4.45: one box, at the foot of the page (it was two, in the row at the top): its
+// place in the rankings. Its games reach What If from each game's own page.
 function menuTeamGo(d, team) {
-  const rank = menuTeamRank(team, d), here = menuRouter.app;
-  return [rank != null && here !== "season" ? menuGo("season", `#${rank} in the rankings`, "#/rankings", { compact: true, focus: team.id }) : "",
-    MENU.season >= WHATIF.first && here !== "whatif" ? menuGo("whatif", "Change a result", `#/whatif/${team.id}/${MENU.season}`, { compact: true }) : ""].join("");
+  const rank = menuTeamRank(team, d);
+  return rank != null && menuRouter.app !== "season" ? `<div class="m-linkrow">${menuGo("season", `#${rank} in the rankings`, "#/rankings", { compact: true, focus: team.id })}</div>` : "";
 }
 
 menuRouter.register("team", {
+  offseason: "team-outlook",        // v4.45: the season after the current one is the team's outlook (menuOffseason.js)
   title: ctx => (ctx.team ? ctx.team.school : "Team"),
   crumb: () => "TEAM",
   async render(ctx) {
@@ -313,10 +313,11 @@ menuRouter.register("team", {
     // gone; Follow, which was the last item of that list, is a button in the panel's own row.
     return `<div class="m-stack m-teamhub">
       <div class="m-facts m-viewbar"><button class="m-chip${mine ? " is-view" : ""}" type="button" data-nav data-follow title="${_esc(mine ? "Stop following this team." : "Follow this team: the front door and This Week show it, and All pages opens it.")}">${mine ? "Following ✓" : "Follow this team"}</button>
-        ${menuTeamGo(d, team)}</div>
+</div>
       <div class="m-teamhub-grid">${menuTeamPanel(d, team)}
         <section class="m-panel" id="m-top"><h3 class="m-h3">Top players</h3><p class="m-empty">Loading…</p></section></div>
         ${CONFIG.WEEKLY_SEASONS.includes(MENU.season) ? '<section class="m-panel" id="m-weekly"><h3 class="m-h3">Week by week</h3><p class="m-empty">Loading…</p></section>' : ""}
+      ${menuTeamGo(d, team)}
     </div>`;
   },
   mount(stage, ctx) {

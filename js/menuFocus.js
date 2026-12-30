@@ -2,7 +2,8 @@
 //
 // Many screens have a panel that describes one row of a list (Rankings' team preview, a roster's player head, the class map). The
 // row under the mouse, or the one the keyboard's Tab reached, is the highlighted one: it carries .is-selected and announces itself
-// with a "menu:select" event that bubbles to the screen. A screen opens with its preferred row highlighted so its panel is not empty.
+// with a "menu:select" event that bubbles to the screen. v4.45: a screen opens with nothing highlighted. Its panel is filled from its
+// preferred row (the event, without the highlight), so it is not empty, and no row looks chosen until the reader points at one.
 //
 // v4.43 (hub phase 6): this was a directional selection engine for a game controller (move up/down/left/right by geometry, page by
 // 8, groups via data-nav-group, a scope for windows) that also gave hovered rows real focus, which a text box then had to guard
@@ -40,15 +41,17 @@ menuFocus.set = function (el, { scroll = true, focus = false } = {}) {
   el.dispatchEvent(new CustomEvent("menu:select", { bubbles: true }));
 };
 
-// After a screen renders: highlight the row `prefer` (a selector) names, else one marked
-// data-nav-default, else the first item in the stage. Never moves the focus.
-menuFocus.reset = function (prefer = null) {
+// After a screen renders: tell the screen about the row `prefer` (a selector) names, else one marked data-nav-default, else the
+// first item in the stage, so a panel beside a list starts with that row. Nothing is highlighted and the focus does not move.
+// `chosen` is a row the link that opened the screen named (Rankings' "#28 in the rankings"): that one is highlighted, and scrolled to.
+menuFocus.reset = function (prefer = null, chosen = null) {
   this.current = null;
   if (!this.root) return;
   const stage = this.root.querySelector("#m-stage");
   const usable = el => el && el.isConnected && !el.hidden && el.getAttribute("aria-disabled") !== "true" && el.getClientRects().length > 0;
   const named = sel => { const el = sel && this.root.querySelector(sel); return usable(el) ? el : null; };
   const first = stage && [...stage.querySelectorAll("[data-nav]")].find(usable);
+  if (named(chosen)) { this.set(named(chosen)); return; }
   const pick = named(prefer) || named("[data-nav-default]") || first;
-  if (pick) this.set(pick, { scroll: false });
+  if (pick) pick.dispatchEvent(new CustomEvent("menu:select", { bubbles: true }));
 };

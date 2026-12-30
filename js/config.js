@@ -4,7 +4,7 @@ const CONFIG = {
   DATA_BASE:      "./data/",
   // The release shown in the quick menu and at the foot of the home page: always the newest Build Log entry's version
   // (js/changes.js). cfb-analytics-pipeline/tests/test_frontend_config.py fails if they differ.
-  VERSION:        "v4.44",
+  VERSION:        "v4.45",
 
   // ── Seasons ───────────────────────────────────────────────────────────────
   // Three constants, because "the current season" means two different things:
@@ -54,6 +54,12 @@ const CONFIG = {
   // Seasons with a live_{season}.json (script 17: ratings earned so far in a season
   // being played). Guarded against the files on disk by tests/test_frontend_config.py.
   LIVE_SEASONS:       [2026],
+
+  // v4.45: the season after the current one, while it is only an offseason (offseason_{season}.json, script 28: the portal,
+  // the incoming class, who has left). The season stepper reaches it on the screens that have an offseason view (a team's
+  // Overview and Roster, Recruiting's Classes, Prospects and Portal); every other screen stops at CURRENT_SEASON. No rating
+  // of this season exists: its screens show CURRENT_SEASON ratings to date.
+  OFFSEASON_SEASONS:  [2027],
 
   // Seasons with weekly_teams_{season}.json and weekly_players_{season}.json (script 17b: the ratings as they stood after
   // each completed week). Guarded against the files on disk by tests/test_frontend_config.py.

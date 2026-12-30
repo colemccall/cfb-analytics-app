@@ -300,7 +300,8 @@ menuRouter.register("rankings", {
     return { items, active: ctx.list, go: id => menuRouter.go(`#/rankings/${id}/${ctx.view || "top"}`) };
   },
   // The first team row starts selected (so its power panel is open), not the view chips above the list.
-  prefer: ctx => (ctx.focus != null ? `button.m-row--rank[data-team="${ctx.focus}"]` : "button.m-row--rank"),
+  prefer: () => "button.m-row--rank",
+  chosen: ctx => (ctx.focus != null ? `button.m-row--rank[data-team="${ctx.focus}"]` : null),     // v4.45: the team a link named stays lit
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     ctx.d = d; ctx.team = menuMyTeam(d);
@@ -386,7 +387,7 @@ menuRouter.register("rankings", {
       : isProjectedSeason(MENU.season) ? "Preseason has no results yet, so power is the projection alone." : "Final for a played season.";
     return `<div class="m-facts m-viewbar">${chip(href("top", ctx.method, ctx.week), "Top 25", ctx.view === "top")}${chip(href("all", ctx.method, ctx.week), `All FBS · ${ranked.length}`, ctx.view === "all")}
         <button class="m-chip" type="button" data-nav data-to="#/compare/earned/${ctx.list === "weeks" ? "pre" : ctx.list}">Compare the readings →</button>
-        ${earned && MENU.season >= WHATIF.first ? menuGo("whatif", "Change a result", "#/whatif/start", { compact: true }) : ""}</div>
+</div>
       <div class="m-facts m-viewbar" role="group" aria-label="Rank by"><span class="m-viewlabel">RANK BY</span>${methods.map(([id, label, what]) => chip(href(ctx.view, id, ctx.week), label, ctx.method === id, what)).join("")}</div>
       ${weekChips ? `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>` : ""}
       ${live && ctx.week != null ? `<div class="m-facts m-viewbar" role="group" aria-label="Arrows show"><span class="m-viewlabel">ARROWS</span>${chip(href(ctx.view, ctx.method, ctx.week, "prev"), "Since the week before", ctx.cmp === "prev")}${chip(href(ctx.view, ctx.method, ctx.week, "now"), "From then to today", ctx.cmp === "now", `How far each team has moved from week ${ctx.week} to today`)}</div>` : ""}
@@ -451,7 +452,7 @@ function menuPowerPanel(t, rank, ctx, games) {
   const postRows = games.filter(g => g.post).map(gameRow).join("");
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
     <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
-      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(t.id)}">Open team page →</button></div>
+      ${menuGo("dynasty", "Team page", menuTeamPath(t.id), { compact: true })}</div>
     <div class="m-pparts">
       <div><span>RATING PART</span><b>${menuPowerText(ratingPart)}</b><small>${blend ? (lv?.play_rating == null ? "" : `play rating ${lv.play_rating.toFixed(1)} (roster and stats), against the league average`) : live ? "not used by this method: power is the games alone" : rating == null ? "" : `team rating ${rating.toFixed(1)}, against the league average`}</small></div>
       <i>+</i>
@@ -481,12 +482,12 @@ function menuEarnedPanel(t, rank, ctx, games, byId) {
   const rows = games.map(gameRow).join("");      // the bowls and the playoff count here (v4.29), so they share the table
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
     <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
-      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(t.id)}">Open team page →</button>
-      ${MENU.season >= WHATIF.first && ctx.week == null ? menuGo("whatif", "Change its results", `#/whatif/${t.id}/${MENU.season}`, { compact: true }) : ""}</div>
+</div>
     <div class="m-pparts"><div class="is-total"><span>EARNED</span><b>${menuPowerText(ctx.pw(t))}</b><small>points a game above an average team</small></div></div>
     ${rows ? `<table class="m-ptable"><thead><tr><th>WK</th><th>OPPONENT</th><th title="Where the opponent stands in this order">OPP</th><th>RESULT</th><th title="12 for a win or minus 12 for a loss, plus the margin up to 7">VALUE</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="m-note">Each game is worth 12 for a win or minus 12 for a loss, plus the margin up to 7. A conference championship, bowl or playoff game counts as one and a half games. Every game is solved at once, so beating a team that has also won counts for more. ${tier ? `This number includes ${menuPowerText(tier)} for being ${tier > 0 ? "a" : "outside the"} power-conference team${tier > 0 ? "" : "s"}: the gap between those teams and the rest, measured from this season's games.` : ""} Nothing about a team's players or last season goes in. Power, one chip over, is the better predictor of the next game; this is what the team has done.</p>`
       : '<p class="m-note">No games on file for this list.</p>'}
+    <div class="m-linkrow">${menuGo("dynasty", `${t.school}'s team page`, menuTeamPath(t.id), { compact: true })}</div>
 `;
 }
 
@@ -502,7 +503,7 @@ function menuRatingPanel(t, rank, ctx) {
   const st = d.standings[t.id];
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
     <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
-      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(t.id)}">Open team page →</button></div>
+      ${menuGo("dynasty", "Team page", menuTeamPath(t.id), { compact: true })}</div>
     <div class="m-pparts"><div class="is-total"><span>RATING</span><b>${ctx.val(t) == null ? "—" : Math.round(ctx.val(t))}</b><small>${live ? "earned to date" : "team rating"}</small></div></div>
     <table class="m-ptable m-cmp-table"><thead><tr><th>READING</th><th>VALUE</th><th>SHARE</th><th>WHAT IT IS</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="m-note">The rating is these three readings blended at the shares shown. The results reading looks at the scoreboard, so the rating is not blind to results; power is what adds margin and the win bonus on top. ${isProjectedSeason(MENU.season) && !live ? "A preseason list has no stats or results reading of its own." : ""}</p>`;
@@ -600,7 +601,7 @@ function menuCmpPanel(r, ctx) {
   const st = ctx.d.standings[r.t.id];
   return `<h2 class="m-detail-name">${_esc(r.t.school)} · #${r.rank[a] ?? "—"}</h2>
     <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(r.t.conference || "")}</span>
-      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(r.t.id)}">Open team page →</button></div>
+      ${menuGo("dynasty", "Team page", menuTeamPath(r.t.id), { compact: true })}</div>
     <table class="m-ptable m-cmp-table"><thead><tr><th>READING</th><th>VALUE</th><th>RANK</th><th>WHAT IT IS</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="m-note">${off.length ? `Against ${aLabel} (#${r.rank[a]}): ${off.join("; ")}.` : `No reading is ${MENU_CMP_GAP} or more places from ${aLabel}.`}</p>`;
 }
@@ -691,6 +692,7 @@ function menuPortalView(ctx) {
 }
 
 menuRouter.register("portal", {
+  offseason: "portal27",            // v4.45: the portal as it is now
   title: "Transfer Portal",
   crumb: () => "LEAGUE › TRANSFER PORTAL",
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })),
@@ -739,6 +741,7 @@ menuRouter.register("portal", {
 // ── Recruiting ────────────────────────────────────────────────────────────
 
 menuRouter.register("recruiting", {
+  offseason: "class27",             // v4.45: the incoming class as it stands
   title: "Recruiting",
   crumb: () => "LEAGUE › RECRUITING",
   tabs: ctx => ({ items: [{ id: "classes", label: "Class rankings" }, { id: "prospects", label: "Prospect board" }],

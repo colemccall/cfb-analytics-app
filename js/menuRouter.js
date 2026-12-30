@@ -30,13 +30,18 @@ if (MENU_DOOR) { try { history.replaceState(history.state, "", `${MENU_APPS[MENU
 
 const MENU = { season: CONFIG.CURRENT_SEASON, teamId: null };
 
+// v4.45: true for the season after the current one while it is only an offseason (CONFIG.OFFSEASON_SEASONS).
+function menuIsOffseason(season = MENU.season) {
+  return (CONFIG.OFFSEASON_SEASONS || []).includes(Number(season));
+}
+
 // Reads what the menu remembers. Anything missing or malformed is ignored.
 function menuLoadState() {
   try {
     const t = parseInt(localStorage.getItem("cfb-menu-team"));
     if (t > 0) MENU.teamId = t;
     const s = parseInt(localStorage.getItem("cfb-menu-season"));
-    if (s >= CONFIG.FIRST_SEASON && s <= CONFIG.CURRENT_SEASON) MENU.season = s;
+    if (s >= CONFIG.FIRST_SEASON && (s <= CONFIG.CURRENT_SEASON || menuIsOffseason(s))) MENU.season = s;
   } catch (e) { /* storage blocked: start fresh */ }
 }
 
@@ -106,11 +111,12 @@ menuRouter.open = function (app, path) {
 // Follows a link element: data-to is the route, data-app (when present) the app to open it in.
 menuRouter.follow = function (el) {
   MENU.focus = el.dataset.focus ? Number(el.dataset.focus) : null;      // v4.40: a team the destination selects (menuGo's focus)
+  if (el.dataset.season) { MENU.season = Number(el.dataset.season); menuSaveState(); }   // v4.45: a link into the offseason season
   if (el.dataset.app) this.open(el.dataset.app, el.dataset.to); else this.go(el.dataset.to);
 };
 
-// One step back: the browser's history if there is any, else the start of the app. At the start of an
-// app there is nowhere to go back to, so back opens the app switcher instead of doing nothing.
+// One step back: the browser's history if there is any, else the start of the app. At the start of an app there is nowhere to go
+// back to, and back does nothing (v4.45).
 menuRouter.back = function () {
   const id = this.current && this.current.id;
   const start = MENU_APPS[this.app || "front"].start;
@@ -118,7 +124,7 @@ menuRouter.back = function () {
   const atStart = this.app === "dynasty"
     ? id === "team-select" || (id === "team" && [null, MENU.teamId].includes(this.current.ctx.route.teamId))      // My Team's page, or the picker
     : id === startId && (this.app !== "whatif" || this.current.ctx.view === "start");
-  if (atStart) { menuChrome.openMenu(); return; }
+  if (atStart) return;            // v4.45: nowhere further back; it used to open All pages, which read as being pushed somewhere
   if (history.length > 1 && this.current) history.back();
   else this.go(start);
 };
@@ -127,7 +133,10 @@ menuRouter.back = function () {
 // re-renders. The step is positive for older.
 menuRouter.stepSeason = function (step) {
   const all = [];
-  for (let y = CONFIG.CURRENT_SEASON; y >= CONFIG.FIRST_SEASON; y--) all.push(y);
+  // v4.45: a screen with an offseason view steps one season further, into the offseason (CONFIG.OFFSEASON_SEASONS).
+  const def = this.current && menuScreens[this.current.id];
+  const newest = def && def.offseason ? Math.max(CONFIG.CURRENT_SEASON, ...CONFIG.OFFSEASON_SEASONS) : CONFIG.CURRENT_SEASON;
+  for (let y = newest; y >= CONFIG.FIRST_SEASON; y--) all.push(y);
   const i = all.indexOf(MENU.season);
   MENU.season = all[(i + step + all.length) % all.length];
   menuSaveState();
@@ -148,7 +157,25 @@ function menuErrorPanel(message, inline = false) {
 // screen over a fresh one.
 menuRouter.render = async function () {
   const route = this.parse(location.hash);
-  const def = menuScreens[route.id];
+  let def = menuScreens[route.id];
+  // v4.45: the offseason season is a season step, not a page. An old address of one of its views (#/portal27, #/class27,
+  // #/team/13/outlook) is replaced by the page it is now the 2027 view of.
+  if (def && def.offseasonOf) {
+    MENU.season = Math.max(...CONFIG.OFFSEASON_SEASONS); menuSaveState();
+    try { history.replaceState(history.state, "", def.offseasonOf(route)); } catch (e) { location.hash = def.offseasonOf(route); return; }
+    return this.render();
+  }
+  // A screen with no offseason view shows the current season instead; one with a view shows that view in the offseason season.
+  if (menuIsOffseason(MENU.season)) {
+    if (def && def.offseason) def = menuScreens[def.offseason];
+    else { MENU.season = CONFIG.CURRENT_SEASON; menuSaveState(); }
+  }
+  // v4.45: each history entry remembers the season it was drawn in, so Back from a player's card (a current-season screen) to a
+  // team's offseason view returns to the offseason. What If's own entries ({ wi: true }) keep their mark.
+  try {
+    const st = history.state && typeof history.state === "object" ? history.state : {};
+    if (st.menuSeason !== MENU.season) history.replaceState({ ...st, menuSeason: MENU.season }, "", location.href);
+  } catch (e) { /* Back keeps the season as it is */ }
   // The app this route opens in. A screen that belongs to another app moves the address to that app (a link to #/rankings from
   // What If lands in season.html); a shared one stays where it is.
   const fromPath = menuAppOfPath();
@@ -209,7 +236,7 @@ menuRouter.render = async function () {
     catch (e) { stage.insertAdjacentHTML("afterbegin", menuErrorPanel(`Part of this screen failed to start: ${e && e.message ? e.message : e}`, true)); }
   }
   stage.querySelectorAll("[data-retry]").forEach(b => b.addEventListener("click", () => menuRouter.render()));
-  if (!menuChrome.overlay) menuFocus.reset(def.prefer ? def.prefer(ctx) : null);      // a window the screen opened keeps the selection
+  if (!menuChrome.overlay) menuFocus.reset(def.prefer ? def.prefer(ctx) : null, def.chosen ? def.chosen(ctx) : null);      // a window the screen opened keeps the selection
   document.title = title === MENU_APPS[this.app].title ? title : `${title} — ${MENU_APPS[this.app].title}`;
 };
 
@@ -253,13 +280,20 @@ menuRouter.start = async function () {
   // the path too: popstate draws those, and only those. A screen's own history steps (What If's window pushes entries at the same
   // address) must not redraw it. A step that changes both the path and the hash fires both events; the hashchange after a
   // popstate that drew the same address is skipped.
+  // v4.45: an entry Back or Forward reaches is drawn in the season it was drawn in.
+  const seasonOfEntry = () => {
+    const s = history.state && typeof history.state === "object" ? Number(history.state.menuSeason) : NaN;
+    if (s && s !== MENU.season && s >= CONFIG.FIRST_SEASON && (s <= CONFIG.CURRENT_SEASON || menuIsOffseason(s))) { MENU.season = s; menuSaveState(); }
+  };
   window.addEventListener("popstate", () => {
     if (location.pathname === this.path) return;
+    seasonOfEntry();
     this.render();
     this.popDrawn = location.href;
   });
   window.addEventListener("hashchange", () => {
     if (this.popDrawn === location.href) { this.popDrawn = null; return; }
+    seasonOfEntry();
     this.render();
   });
   // An old address is resolved after the keys and the hash are wired, so a slow file cannot leave the menu deaf, and a failure

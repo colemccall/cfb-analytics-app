@@ -115,6 +115,7 @@ function menuRosterHead(p, season, opts = {}) {
 }
 
 menuRouter.register("roster", {
+  offseason: "roster27",            // v4.45: in the offseason season, who is back, who left and who is arriving
   title: ctx => (ctx.team ? ctx.team.school : "Roster"),
   crumb: () => "TEAM › ROSTER",
   tabs: ctx => ({ items: _menuPositionTabs(), active: ctx.params[0] || "ALL",
