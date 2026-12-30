@@ -70,11 +70,18 @@ function computeStandings(schedules, teams) {
 // Win percentage, 0 for a team with no games, so sorting never sees a NaN.
 function _winPct(w, l) { return w + l ? w / (w + l) : 0; }
 
-// A standing's record as text: the regular season, with the postseason beside it when the team
-// played one ("12-1 · post 1-1"). A dash for a team with no standing.
+// A standing's record as text. v4.46 (owner, 2026-12-29: "post season games should be added to the teams overall record"): the
+// overall record, every game counted, bowls and the playoff included ("13-1"). The split is recordTitle's. A dash for no standing.
 function recordText(st) {
   if (!st) return "—";
-  return `${st.w}-${st.l}${st.pw + st.pl ? ` · post ${st.pw}-${st.pl}` : ""}`;
+  return `${st.w + st.pw}-${st.l + st.pl}`;
+}
+
+// The record's parts, for a tooltip: "12-0 regular season, 1-1 postseason", or the regular season alone when there was no
+// postseason game.
+function recordTitle(st) {
+  if (!st) return "";
+  return `${st.w}-${st.l} regular season${st.pw + st.pl ? `, ${st.pw}-${st.pl} postseason` : ""}`;
 }
 
 // Flattens a season's per-team transfer lists to one row per transfer. Every

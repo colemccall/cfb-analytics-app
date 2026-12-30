@@ -56,7 +56,7 @@ const MENU_STORIES = [
   // The best player who was recruited at one or two stars.
   async (d, season) => {
     const played = menuPlayedSeason(season);
-    const gems = (await fetchSeasonPlayers(played)).filter(p => p.stars >= 1 && p.stars <= 2 && (p.overall_rating || 0) >= 75).sort((a, b) => b.overall_rating - a.overall_rating);
+    const gems = (await fetchSeasonPlayersSlim(played)).filter(p => p.stars >= 1 && p.stars <= 2 && (p.overall_rating || 0) >= 75).sort((a, b) => b.overall_rating - a.overall_rating);
     const g = gems[0];
     if (!g) return [];
     return [{ tag: "HIDDEN GEM", head: `<b>${_esc(g.name)}</b> was a ${g.stars}-star recruit. The tape didn't care.`,

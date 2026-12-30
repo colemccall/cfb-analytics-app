@@ -264,6 +264,47 @@ async function fetchOffseason(cycle = CONFIG.CURRENT_SEASON + 1) {
   return _load(`offseason_${cycle}.json`);
 }
 
+// v4.46: the harvested tables no screen showed (pipeline script 29). A season's polls (AP, Coaches, the committee), per-team marks
+// (expected wins, the head coach, returning production, results against the spread, poll ranks) and per-game cells (the betting
+// line, the weather): { season, polls, teams, games }. null for a season with no file.
+async function fetchTeamExtras(season) {
+  if (season < CONFIG.FIRST_SEASON || season > CONFIG.CURRENT_SEASON) return null;
+  return _load(`team_extras/${season}.json`);
+}
+
+// One line per team-season of the marks a History page draws: { fields, teams: { team_id: { season: [ap_final, cfp_final, coach,
+// coach_season_n, expected_wins] } } } (script 29, v4.46).
+async function fetchTeamMarksByTeam() {
+  return _load("team_extras/by_team.json");
+}
+
+// v4.46: a season's league map by home state (script 29, from the roster files): { season, states: { ST: { players, rated, mean,
+// elite, blue, top } }, teams_by_state, unknown }.
+async function fetchMap(season) {
+  if (season < CONFIG.FIRST_SEASON || season > CONFIG.CURRENT_SEASON) return null;
+  return _load(`maps/${season}.json`);
+}
+
+// v4.46: every scored portal move, 2021 on, and every mover with no rating after (pipeline script 24): { generated, band, residual_sd,
+// years: { year: { scored: [[pid, name, group, from, to, move, before, after, expected, residual, y2_residual]], lost: [[pid, name,
+// group, from, to, move, before]] } } }.
+async function fetchPortalOutcomes() {
+  return _load("portal_outcomes.json");
+}
+
+// The NFL draft, 2008 on: { players: { player_id: [year, round, pick, overall, nfl_team, position] }, teams: { team_id: [[year, round,
+// overall, name, player_id|null, position]] }, linked, picks }. One file for every screen that names a pick.
+async function fetchDraft() {
+  return _load("draft.json");
+}
+
+// A season's WEPA and success rates per player, 2014-2025: { player_id: { wepa: { kind: [wepa, plays] }, success: { kind: [rate,
+// plays] } } }. null outside those seasons, without a request.
+async function fetchPlayerExtras(season) {
+  if (season < 2014 || season > 2025) return null;
+  return _load(`player_extras/${season}.json`);
+}
+
 // One team's per-game box scores for a season being played (script 12): { season, players: { player_id: [[game_id, { stat: value }], ...] } }.
 // null for a season with no game logs (CONFIG.GAMELOG_SEASONS) or no team, without a request.
 async function fetchGameLog(teamId, season = CONFIG.CURRENT_SEASON) {
@@ -348,6 +389,23 @@ async function fetchPlayerTransfers() {
 // Every player row of one season's ratings file, or [] when that season has none.
 async function fetchSeasonPlayers(season = CONFIG.CURRENT_SEASON) {
   return (await _load(`players_${season}.json`)) || [];
+}
+
+const _slimPlayers = {};   // season -> the rebuilt rows, so the columns are turned back into objects once
+
+// v4.46: the same rows cut to the fields the list screens read (utils.store.PLAYERS_SLIM_FIELDS in the pipeline), stored by column
+// as { fields, rows } and rebuilt here into one object per player. A cell of "~" marks a field the row did not have at all, and is left
+// off the object, so hasTrio() reads a finished season exactly as it reads the full file. 2026: 18.0 MB full, 3.0 MB slim.
+async function fetchSeasonPlayersSlim(season = CONFIG.CURRENT_SEASON) {
+  if (_slimPlayers[season]) return _slimPlayers[season];
+  const doc = await _load(`players_slim_${season}.json`);
+  if (!doc || !doc.fields) return (_slimPlayers[season] = []);
+  const f = doc.fields;
+  return (_slimPlayers[season] = doc.rows.map(r => {
+    const o = {};
+    for (let i = 0; i < f.length; i++) if (r[i] !== "~") o[f[i]] = r[i];
+    return o;
+  }));
 }
 
 // One team's season-by-season history (newest first): record, conference and ratings, or [].

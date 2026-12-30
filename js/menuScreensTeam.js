@@ -154,7 +154,8 @@ menuRouter.register("roster", {
       </section>
     <p class="m-foot">${sorted.length} player${sorted.length === 1 ? "" : "s"} · sorted by ${sort.label.toLowerCase()} · ${trio
       ? `RATING is what he has earned so far this season, scaled to a full season (provisional); last season's rating and the preseason projection are on his card. Click a heading to sort.`
-      : "Ratings shown are for the season viewed. Click a heading to sort."}</p>`;
+      : "Ratings shown are for the season viewed. Click a heading to sort."}</p>
+    ${menuRosterMap(sorted)}`;
   },
   mount(stage, ctx) {
     menuWirePhoto(stage);
@@ -163,7 +164,7 @@ menuRouter.register("roster", {
     // The strip follows the selection, whether it moves by mouse, key or stick.
     stage.addEventListener("menu:select", e => {
       const p = byId.get(e.target.closest?.("[data-pid]")?.dataset.pid);
-      if (p) { head.innerHTML = menuRosterHead(p, MENU.season, { hs: ctx.hs }); menuWirePhoto(head); }
+      if (p) { head.innerHTML = menuRosterHead(p, MENU.season, { hs: ctx.hs }); menuWirePhoto(head); menuStateHighlight(stage, p.hometown_state); }
     });
     stage.querySelectorAll(".m-th[data-col]").forEach(b => b.addEventListener("click", () => {
       const i = MENU_ROSTER_SORTS.findIndex(x => x.col === b.dataset.col);
@@ -238,7 +239,7 @@ async function menuEdgePercent(season, p) {
   if (!p || p.edge_score == null || !p.position_group) return null;
   if (!_menuEdgePct[season]) {
     const byPos = {};
-    for (const q of await fetchSeasonPlayers(season)) if (q.edge_score != null) (byPos[q.position_group] ||= []).push(q.edge_score);
+    for (const q of await fetchSeasonPlayersSlim(season)) if (q.edge_score != null) (byPos[q.position_group] ||= []).push(q.edge_score);
     for (const k in byPos) byPos[k].sort((a, b) => a - b);
     _menuEdgePct[season] = byPos;
   }
@@ -345,7 +346,10 @@ menuRouter.register("player", {
           : dataFailed("player_transfers.json") ? '<section class="m-panel"><h3 class="m-h3">Transfer path</h3><p class="m-empty">The transfer file did not load. Use Retry.</p></section>' : ""}
         ${menuSimilarPanel(similar)}`;
     }
-    return `<div class="m-card">${head}${body}</div>`;
+    // v4.46: his NFL draft pick (any tab but games), and on the stats tab the season's WEPA and success rates (script 29).
+    const pick = tab !== "games" ? (await fetchDraft())?.players?.[String(pid)] : null;
+    const adv = tab === "stats" ? (await fetchPlayerExtras(season))?.[String(pid)] : null;
+    return `<div class="m-card">${head}${pick ? menuDraftLine(pick) : ""}${body}${tab === "stats" ? menuAdvancedPanel(adv, season) : ""}</div>`;
   },
   mount(stage, ctx) {
     menuWirePhoto(stage);
@@ -358,3 +362,43 @@ menuRouter.register("player", {
   },
   prefer: () => ".m-chip",
 });
+
+
+// v4.46: a drafted player's pick, one line under his card's head: "NFL draft 2024 · round 1, pick 5 (#5 overall) · Las Vegas · OT".
+// The pick is the source's; the app does not grade it.
+function menuDraftLine([year, round, pick, overall, nfl, pos]) {
+  return `<div class="m-facts m-draftline"><span><small class="m-kicker">NFL draft</small> <b>${year}</b></span><span>Round ${round ?? "—"}, pick ${pick ?? "—"}${overall ? ` (#${overall} overall)` : ""}</span>
+    <span>${_esc(nfl || "")}</span>${pos ? `<span>${_esc(pos)}</span>` : ""}</div>`;
+}
+
+// v4.46: the season's play-level numbers from the source (2014-2025): WEPA (expected points added per play, opponent-adjusted) by
+// kind with its play count, and success rate by kind. Each is the source's own figure, not part of his rating. A player the source
+// does not list gets the reason instead.
+function menuAdvancedPanel(adv, season) {
+  const head = `<h3 class="m-h3">${season} play by play</h3>`;
+  if (season < 2014 || season > 2025) return `<section class="m-panel">${head}<p class="m-empty">Play-level numbers are on file for 2014 to 2025.</p></section>`;
+  if (!adv) return `<section class="m-panel">${head}<p class="m-empty">The source lists no WEPA or success rate for him in ${season}: it covers passers, rushers and kickers with enough plays.</p></section>`;
+  const label = { passing: "Passing", rushing: "Rushing", kicking: "Kicking" };
+  const cells = [
+    ...Object.entries(adv.wepa || {}).map(([k, [v, plays]]) => `<div class="m-stat"><b>${v >= 0 ? "+" : ""}${v.toFixed(2)}</b><span>${_esc(label[k] || k)} WEPA · ${plays ?? "—"} plays</span></div>`),
+    ...Object.entries(adv.success || {}).map(([k, [rate, plays]]) => `<div class="m-stat"><b>${rate == null ? "—" : `${Math.round(rate * 100)}%`}</b><span>${_esc(label[k] || k)} success · ${plays} plays</span></div>`),
+  ].join("");
+  return `<section class="m-panel">${head}<div class="m-stats">${cells}</div>
+    <p class="m-note">From CollegeFootballData. <b>WEPA</b> is points added per play over what an average play would add, adjusted for the opponent; above zero is
+      better than average. <b>Success</b> is the share of plays that gained enough: half the distance on first down, 70% on second, all of it on
+      third or fourth. Neither enters his rating.</p></section>`;
+}
+
+
+// v4.46: where the whole roster comes from, by home state, on the tile map the recruiting class and transfer screens use. The row the
+// reader points at lights its state. The roster file holds the state only, so the map is honest about its resolution.
+function menuRosterMap(players) {
+  const counts = {};
+  let unknown = 0;
+  for (const p of players) {
+    const st = String(p.hometown_state || "").toUpperCase();
+    if (MENU_STATE_GRID[st]) counts[st] = (counts[st] || 0) + 1; else unknown++;
+  }
+  return Object.keys(counts).length ? `<section class="m-panel" aria-label="Where the roster is from"><h3 class="m-h3">Where the roster is from</h3>
+    ${menuStateMap(counts, "players", unknown)}</section>` : "";
+}

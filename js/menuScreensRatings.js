@@ -176,7 +176,7 @@ menuRouter.register("scatter", {
   async render(ctx) {
     ctx.team = menuMyTeam(await menuTeams(MENU.season));
     const pos = ctx.params[0] || "ALL";
-    ctx.pts = (await fetchSeasonPlayers(MENU.season)).filter(p => p.stars > 0 && menuScatterRating(p) != null && (pos === "ALL" || matchesPosition(p.position_group, pos)));
+    ctx.pts = (await fetchSeasonPlayersSlim(MENU.season)).filter(p => p.stars > 0 && menuScatterRating(p) != null && (pos === "ALL" || matchesPosition(p.position_group, pos)));
     ctx.hs = await fetchHeadshots();
     if (ctx.pts.length < 5) return `<section class="m-panel"><p class="m-empty">Not enough players with a recruiting grade and a rating to draw this (${MENU.season}, ${pos}): it needs at least five.</p></section>`;
     const { slope, intercept } = menuTrendLine(ctx.pts);

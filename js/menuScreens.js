@@ -195,7 +195,7 @@ menuRouter.register("team-select", {
         ${menuBar("Offense", menuSide(t, lv, "offense_rating"), menuSideHint(t, lv))}
         ${menuBar("Defense", menuSide(t, lv, "defense_rating"), menuSideHint(t, lv))}
         <div class="m-facts">
-          <span>${st ? `Record ${recordText(st)}` : "No results yet"}</span>
+          <span title="${_esc(recordTitle(st))}">${st ? `Record ${recordText(st)}` : "No results yet"}</span>
           <span>Rank #${menuTeamRank(t, d) ?? "—"}</span>
           ${lv ? `<span class="m-live">TO DATE · WK ${d.live.through_week}</span>` : isProjectedSeason(MENU.season) ? '<span class="m-proj">PROJECTED</span>' : ""}
         </div>`;
@@ -231,7 +231,7 @@ function menuPlayerPath(playerId, teamId = null) {
 
 // The right-hand panel of a team page: rating, offense and defense bars, record, national rank,
 // conference and next game. The rank, conference and opponent are buttons to where they lead.
-function menuTeamPanel(d, team) {
+function menuTeamPanel(d, team, X = null) {
   const lv = d.liveById[team.id];
   const st = d.standings[team.id];
   const rank = menuTeamRank(team, d);
@@ -246,7 +246,7 @@ function menuTeamPanel(d, team) {
         <div><h2>${_esc(team.school)}</h2><div class="m-sub">${team.conference ? chip(`#/standings/${encodeURIComponent(team.conference)}`, _esc(team.conference)) : ""}</div></div>
       </div>
       <div class="m-facts">
-        <span title="Regular season, then the postseason">${st ? `Record ${recordText(st)}` : "No results yet"}</span>
+        <span title="${_esc(recordTitle(st))}">${st ? `Record ${recordText(st)}${st.pw + st.pl ? ` <small>(${_esc(recordTitle(st))})</small>` : ""}` : "No results yet"}</span>
         ${rank != null ? chip("#/rankings", `Rank #${rank}`) : "<span>Unranked</span>"}
         ${lv ? `<span class="m-live">TO DATE · WK ${d.live.through_week}</span>` : isProjectedSeason(MENU.season) ? '<span class="m-proj">PROJECTED</span>' : ""}
       </div>
@@ -257,7 +257,29 @@ function menuTeamPanel(d, team) {
       <div class="m-next"><span class="m-next-label">NEXT GAME</span>
         ${opp ? chip(menuTeamPath(opp.id), `${_esc(nextText)} <small>${_esc(String(next.game_date || "").slice(0, 10))}</small>`)
               : `<span class="m-next-game">${_esc(nextText)}${next ? ` <small>${_esc(String(next.game_date || "").slice(0, 10))}</small>` : ""}</span>`}</div>
+      ${menuTeamMarks(X, team, st)}
     </section>`;
+}
+
+// v4.46: the harvested marks for a team-season (script 29), under its card: the head coach and his record at the school, its place
+// in the latest AP poll, expected wins beside actual wins, and returning production. Each is the source's number; a missing one is
+// left out rather than shown as zero.
+function menuTeamMarks(X, team, st) {
+  const m = X && X.teams ? X.teams[String(team.id)] : null;
+  if (!m) return "";
+  const ap = X.polls && X.polls["AP Top 25"];
+  const lastAp = ap && ap.length ? ap[ap.length - 1] : null;
+  const apNow = lastAp ? (lastAp.ranks.find(r => r[1] === team.id) || [])[0] : null;
+  const c = m.coach;
+  const wins = st ? st.w + st.pw : null;
+  const rp = m.returning;
+  const cells = [
+    c ? `<span><small class="m-kicker">Head coach</small><b>${_esc(c.name)}</b><small>season ${c.season_n} · ${c.at_school[0]}-${c.at_school[1]} at the school${c.also ? ` · also ${_esc(c.also)}` : ""}</small></span>` : "",
+    lastAp ? `<span><small class="m-kicker">AP poll</small><b>${apNow ? `#${apNow}` : "Unranked"}</b><small>${lastAp.type === "postseason" ? "final" : `week ${lastAp.week}`}${m.ap_pre ? ` · preseason #${m.ap_pre}` : ""}${m.ap_best ? ` · best #${m.ap_best}` : ""}</small></span>` : "",
+    m.expected_wins != null ? `<span title="The source's expected wins from each game's postgame win probability"><small class="m-kicker">Expected wins</small><b>${m.expected_wins.toFixed(1)}</b><small>${wins != null ? `won ${wins}` : ""}</small></span>` : "",
+    rp && rp.ppa != null ? `<span title="Share of last season's production (expected points added) that returned"><small class="m-kicker">Returning production</small><b>${Math.round(rp.ppa * 100)}%</b><small>${rp.usage != null ? `${Math.round(rp.usage * 100)}% of usage` : ""}</small></span>` : "",
+  ].filter(Boolean).join("");
+  return cells ? `<div class="m-facts m-teammarks">${cells}</div>` : "";
 }
 
 // The rating a player is best summarised by right now, as a pill: earned to date if he has one, else his
@@ -314,7 +336,7 @@ menuRouter.register("team", {
     return `<div class="m-stack m-teamhub">
       <div class="m-facts m-viewbar"><button class="m-chip${mine ? " is-view" : ""}" type="button" data-nav data-follow title="${_esc(mine ? "Stop following this team." : "Follow this team: the front door and This Week show it, and All pages opens it.")}">${mine ? "Following ✓" : "Follow this team"}</button>
 </div>
-      <div class="m-teamhub-grid">${menuTeamPanel(d, team)}
+      <div class="m-teamhub-grid">${menuTeamPanel(d, team, await fetchTeamExtras(MENU.season))}
         <section class="m-panel" id="m-top"><h3 class="m-h3">Top players</h3><p class="m-empty">Loading…</p></section></div>
         ${CONFIG.WEEKLY_SEASONS.includes(MENU.season) ? '<section class="m-panel" id="m-weekly"><h3 class="m-h3">Week by week</h3><p class="m-empty">Loading…</p></section>' : ""}
       ${menuTeamGo(d, team)}

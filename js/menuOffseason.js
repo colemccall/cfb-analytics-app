@@ -215,11 +215,11 @@ menuRouter.register("roster27", {
     if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
     const roster = await fetchTeamRoster(team.id, CONFIG.CURRENT_SEASON);
     const left = O.pool.filter(x => x.from_team_id === team.id);
-    // The offseason file leaves 7 entries unlinked as ambiguous because their name is on the roster they left twice (2026-12-29; in
-    // each the two rows look like one player held twice, a returning id and a new freshman id: Zion Jones at Nevada). They are matched
-    // by name within this roster, which drops both rows, so a leaver is never also listed as back.
+    // A roster can hold one player twice, a returning id and a new freshman id (7 portal names on 2026-12-29). Since v4.46 script 28
+    // links such an entry to the copy with the 2026 games and lists the other copies in also_ids, so both drop off "back". An entry it
+    // still cannot link (one left: both copies empty) is matched by name within this roster, so a leaver is never also listed as back.
     const nm = v => String(v || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z]/g, "");
-    const gone = new Set(left.filter(x => x.player_id).map(x => String(x.player_id)));
+    const gone = new Set(left.flatMap(x => (x.player_id ? [x.player_id, ...(x.also_ids || [])] : [])).map(String));
     const goneNames = new Set(left.filter(x => !x.player_id).map(x => nm(x.name)));
     const lead = p => p.live_rating ?? p.overall_rating ?? -1;
     const back = roster.filter(p => !gone.has(String(p.player_id)) && !goneNames.has(nm(p.name))).sort((a, b) => lead(b) - lead(a));
@@ -240,4 +240,54 @@ menuRouter.register("roster27", {
         fourth-years were on a roster the next season). Ratings are ${CONFIG.CURRENT_SEASON} to date. The Overview lists who left and who is arriving.</p>`;
   },
   prefer: () => "button.m-row--r27",
+});
+
+
+// v4.46: This Week in the offseason season: the offseason so far. The best-rated portal entrants, the newest entries, the top
+// classes and, for a followed team, its counts. Every row opens a player's card or a team in the offseason season; the one way out
+// of Season is the whole portal, at the foot.
+menuRouter.register("home27", {
+  title: `The ${MENU_NEXT} Offseason`,
+  crumb: () => "SEASON › THIS WEEK",
+  banner: false,
+  async render(ctx) {
+    const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
+    ctx.d = d; ctx.team = null; _menuPoolWeek = d.live?.through_week ?? null;
+    if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
+    const best = O.pool.filter(x => x.rating_2026 != null).sort((a, b) => b.rating_2026 - a.rating_2026).slice(0, 10);
+    const newest = [...O.pool].sort((a, b) => String(b.portal_date).localeCompare(String(a.portal_date)) || (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1)).slice(0, 10);
+    const person = x => {
+      const from = x.from_team_id != null ? menuTeamById(d, x.from_team_id) : null;
+      const dest = x.player_id ? ` data-to="${menuPlayerPath(x.player_id, x.from_team_id)}"` : from ? ` data-to="${menuTeamPath(from.id)}" data-season="${MENU_NEXT}"` : "";
+      return `<button class="m-row m-row--mini m-row--out" type="button" data-nav${dest}><span class="m-pos">${posBadge(x.position_group || x.position)}</span>
+        <span class="m-pname">${_esc(x.name)} <small>${from ? _esc(from.school) : _esc(x.from_school || "?")} · ${menuPoolDate(x.portal_date)}${x.to_school ? ` → ${_esc(x.to_school)}` : ""}</small></span>
+        <span class="m-rating">${menuPoolPill(x)}</span></button>`;
+    };
+    const classes = [...O.class.teams].filter(c => c.class_rank != null).sort((a, b) => a.class_rank - b.class_rank).slice(0, 10).map(c => {
+      const t = menuTeamById(d, c.team_id);
+      return t ? `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(t.id)}" data-season="${MENU_NEXT}">
+        <span class="m-rank">${c.class_rank}</span><span class="m-pname">${teamMark(t, "m-row-mark")} ${_esc(t.school)}</span><span class="m-num">${c.commits} commits</span></button>` : "";
+    }).join("");
+    const mine = MENU.teamId != null ? menuTeamById(d, MENU.teamId) : null;
+    const tm = mine ? O.teams[String(mine.id)] : null;
+    const minePanel = mine && tm ? `<section class="m-panel m-hp" aria-label="Your team"><h3 class="m-h3">${_esc(mine.school)}</h3>
+        <button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(mine.id)}" data-season="${MENU_NEXT}"><span class="m-pname">Left for the portal</span><span class="m-num">${tm.out ?? 0}</span></button>
+        <button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(mine.id)}" data-season="${MENU_NEXT}"><span class="m-pname">Transfers committed in</span><span class="m-num">${tm.in ?? 0}</span></button>
+        <button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(mine.id)}" data-season="${MENU_NEXT}"><span class="m-pname">${MENU_NEXT} class</span><span class="m-num">${tm.class_commits ?? 0}${tm.class_rank ? ` · #${tm.class_rank}` : ""}</span></button></section>` : "";
+    const P = O.portal, C = O.class;
+    return `<div class="m-home">
+      <div class="m-facts m-viewbar m-outlook-facts">
+        <span><small class="m-kicker">In the portal</small><b>${P.entries.toLocaleString()}</b><small>${P.committed_to_fbs.toLocaleString()} committed to an FBS team</small></span>
+        <span><small class="m-kicker">${MENU_NEXT} class</small><b>${C.committed_fbs.toLocaleString()}</b><small>committed to an FBS team, of ${C.recruits.toLocaleString()}</small></span></div>
+      <div class="m-home-grid">
+        <section class="m-panel m-hp" aria-label="Best-rated entrants"><h3 class="m-h3">Best-rated in the portal</h3>${best.map(person).join("")}</section>
+        <section class="m-panel m-hp" aria-label="Newest entries"><h3 class="m-h3">Newest entries</h3>${newest.map(person).join("")}</section>
+        <section class="m-panel m-hp" aria-label="Top classes"><h3 class="m-h3">Top ${MENU_NEXT} classes</h3>${classes || '<p class="m-empty">No class is ranked yet.</p>'}</section>
+        ${minePanel}</div>
+      <p class="m-foot">The ${MENU_NEXT} offseason as it stands. Ratings are ${CONFIG.CURRENT_SEASON} to date, at the school a player is leaving; a dash is a
+        player with no ${CONFIG.CURRENT_SEASON} rating, not a zero. A team row opens that team in ${MENU_NEXT}: who left, who is arriving, who is back.</p>
+      <div class="m-linkrow">${menuGo("recruiting", `The whole ${MENU_NEXT} portal`, "#/portal", { compact: true, sub: `${P.entries.toLocaleString()} so far`, season: MENU_NEXT })}</div>
+    </div>`;
+  },
+  prefer: () => ".m-hp .m-row",
 });

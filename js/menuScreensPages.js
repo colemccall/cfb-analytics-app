@@ -282,7 +282,7 @@ menuRouter.register("players", {
   async render(ctx) {
     ctx.team = menuMyTeam(await menuTeams(MENU.season));
     ctx.pos = ctx.params[0] || "ALL";
-    ctx.all = await fetchSeasonPlayers(MENU.season);
+    ctx.all = await fetchSeasonPlayersSlim(MENU.season);
     ctx.hs = await fetchHeadshots();
     // A season being played can be read as it stood after any completed week (v4.37, "/wN" in the address): each player's rating then,
     // from the weekly replay, with today's beside it. Only a season with a weekly file and a live file offers it.
@@ -441,16 +441,29 @@ menuRouter.register("team-history", {
     ctx.team = team;
     const hist = team ? await fetchTeamHistory(team.id) : [];
     if (!hist.length) return '<section class="m-panel"><p class="m-empty">No history on file for this team.</p></section>';
+    // v4.46: each season's head coach and final AP rank, and the players the NFL drafted from it (script 29).
+    const marks = (await fetchTeamMarksByTeam())?.teams?.[String(team.id)] || {};
+    const picks = (await fetchDraft())?.teams?.[String(team.id)] || [];
+    const pickCount = {};
+    for (const pk of picks) pickCount[pk[0]] = (pickCount[pk[0]] || 0) + 1;
     const rows = hist.map(h => `<div class="m-row m-row--hist" role="row">
         <span class="m-rank">${h.season}</span><span class="m-pmeta">${h.conference ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-to="#/standings/${encodeURIComponent(h.conference)}">${_esc(h.conference)}</button>` : ""}</span>
         <span class="m-num">${h.wins == null ? "—" : `${h.wins}-${h.losses}`}</span>
         <span class="m-rating">${h.overall_rating == null ? "—" : ovrPill(h.overall_rating, { season: h.season, label: `Team rating, ${h.season}` })}</span>
         <span class="m-num">${h.offense_rating == null ? "—" : Math.round(h.offense_rating)}</span>
-        <span class="m-num">${h.defense_rating == null ? "—" : Math.round(h.defense_rating)}</span></div>`).join("");
+        <span class="m-num">${h.defense_rating == null ? "—" : Math.round(h.defense_rating)}</span>
+        <span class="m-num" title="Final AP poll">${marks[h.season]?.[0] != null ? `#${marks[h.season][0]}` : "—"}</span>
+        <span class="m-coach" title="${marks[h.season]?.[3] ? `His season ${marks[h.season][3]} at the school` : ""}">${_esc(marks[h.season]?.[2] || "—")}</span>
+        <span class="m-num" title="Players drafted the spring after this season">${pickCount[h.season + 1] ?? "—"}</span></div>`).join("");
+    const pickRows = [...picks].reverse().slice(0, 60).map(([year, round, overall, name, pid, pos]) => `<button class="m-row m-row--mini" type="button" data-nav${pid ? ` data-to="${menuPlayerPath(pid, team.id)}"` : ""}>
+        <span class="m-rank">${year}</span><span class="m-pname">${_esc(name || "?")} <small>${_esc(pos || "")}</small></span><span class="m-num">Rd ${round ?? "—"} · #${overall ?? "—"}</span></button>`).join("");
     return `<section class="m-panel m-list" aria-label="History">
-        <div class="m-rowhead m-row--hist"><span>YEAR</span><span>CONFERENCE</span><span title="Every game, the postseason included">RECORD</span><span>RATING</span><span>OFF</span><span>DEF</span></div>
+        <div class="m-rowhead m-row--hist"><span>YEAR</span><span>CONFERENCE</span><span title="Every game, the postseason included">RECORD</span><span>RATING</span><span>OFF</span><span>DEF</span><span title="Final AP poll">AP</span><span>COACH</span><span title="Players drafted the spring after the season">DRAFTED</span></div>
         ${rows}
       </section>
+      <section class="m-panel m-hp" aria-label="NFL draft"><h3 class="m-h3">Drafted from ${_esc(team.school)} · ${picks.length} since 2008</h3>
+        ${pickRows || '<p class="m-empty">No player from this school has been drafted since 2008.</p>'}
+        <p class="m-note">Newest first (the last 60). A pick is the source's; a name without a link is a player we do not hold a record for.</p></section>
       <p class="m-foot">Each season's team rating, built from that season's own players and stats. RECORD counts every game, bowls and the playoff included (the Standings screen is regular season only). The conference is the one the team was in that year. A projected season has no record and no separate offense or defense from results.</p>`;
   },
 });

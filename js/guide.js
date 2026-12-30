@@ -94,7 +94,7 @@ const GUIDE = [
       team in that season. The old page addresses (players.html?player=…, teams.html?team=…, methods.html#ol and the rest)
       still work: each forwards here.`,
     controls: [
-      { name: "Season stepper (◀ ▶)", what: `Beside the title. Sets the season the whole site shows: every page and the rankings follow it. Remembered on this device. On a team's Overview and Roster and on Recruiting it goes one step past ${CONFIG.CURRENT_SEASON}, to the ${CONFIG.CURRENT_SEASON + 1} offseason; Back returns to the season you were looking at.` },
+      { name: "Season stepper (◀ ▶)", what: `Beside the title. Sets the season the whole site shows: every page and the rankings follow it. Remembered on this device. On This Week, a team's Overview and Roster, and on Recruiting it goes one step past ${CONFIG.CURRENT_SEASON}, to the ${CONFIG.CURRENT_SEASON + 1} offseason; Back returns to the season you were looking at. It stops at either end rather than wrapping round; a dimmed arrow is an end, and its tooltip says where the offseason is.` },
       { name: "All pages", what: "In the top bar: every screen of every app in one list, plus Change Year and Light or Dark mode. A click outside it closes it." },
       { name: "Light / Dark mode", what: "Remembered on this device; every coloured number repaints in the new mode's palette." },
       { name: "Search boxes", what: "Players, the Transfer Portal and Talent vs Production each have one. Type to narrow; Esc or Enter leaves the box without leaving the page. What you typed is kept while you change position or season." },
@@ -312,8 +312,8 @@ const GUIDE = [
     ],
     limits: `There is no game-controller support (removed in v4.43). On a touch screen there is no pointer, so a list's side panel
       shows the row you last tapped, which also opens it. The depth chart is the order the ratings
-      imply, not an official chart. Polls are not shown (none are on disk), and the recruiting class rank is
-      our own summary: see the recruiting entry in Methods.`,
+      imply, not an official chart. The AP, Coaches and committee polls are shown as published (Rankings › Polls), never as an input
+      to our ranks; the recruiting class rank is our own summary: see the recruiting entry in Methods.`,
   },
 
   {
@@ -321,7 +321,8 @@ const GUIDE = [
     group: "pages",
     title: `The ${CONFIG.CURRENT_SEASON + 1} offseason: one season step forward`,
     summary: `The season after this one is a step on the season stepper, marked OFFSEASON, not a set of pages of its own. It reaches
-      four pages. Recruiting › **Portal** lists every player who has entered the transfer portal, best ${CONFIG.CURRENT_SEASON} rating
+      five pages. **This Week** becomes the offseason's front page: the best-rated players in the portal, the newest entries, the top
+      classes and your team's counts. Recruiting › **Portal** lists every player who has entered the transfer portal, best ${CONFIG.CURRENT_SEASON} rating
       first, with where he is leaving and (once he commits) where he is going. Recruiting › **Classes** and **Prospects** rank the
       incoming high school classes and list the top prospects. A team's **Overview** puts its departures, its incoming transfers and its
       class side by side, and its **Roster** lists who is back: everyone on the ${CONFIG.CURRENT_SEASON} roster who has not entered the portal.
@@ -360,7 +361,11 @@ const GUIDE = [
       rating, and the results, roster and stats readings it is made of, each with its own rank. It opens sorted by earned, and the
       tabs sort the list by any of the six. An arrow marks a reading that sits 20 or more places from earned (from power for a
       preseason list, which has no results): up means that reading likes the team more, down means less. It is how you see a team whose box score and roster look better than its results, or the other way round.
-      Select a team for its six numbers with what each one is and how much of the headline it carries.`,
+      Select a team for its six numbers with what each one is and how much of the headline it carries.
+
+      The **Polls** tab shows the AP and Coaches polls for every week from 2008 and the Playoff committee's from 2014, as published, with
+      each team's overall record and our own rank beside it (OURS). A record anywhere on the site is the overall record, bowls and
+      playoff games included; its tooltip splits regular season from postseason.`,
     controls: [
       { name: "Top 25 / All FBS", what: "Two chips above the Rankings list. The address keeps the view, so a link to the full list opens on it." },
       { name: "Compare the readings", what: "A chip on Rankings, and Compare in the League list of the quick menu, open the Compare screen for the same list (to date, preseason or final)." },
@@ -371,7 +376,7 @@ const GUIDE = [
       "A blank reading has a reason in its tooltip: a preseason list has no stats or results yet, and a team with no games has no results.",
       "Roster and stats are built from the same box scores, so they usually move together; results are the scoreboard.",
     ],
-    methods: ["earned-ranking", "power-rating", "team-ratings"],
+    methods: ["earned-ranking", "power-rating", "team-ratings", "team-game-extras"],
     limits: `Compare shows numbers the pipeline already publishes; it adds none. The rank of a reading is among the teams that have it.
       A season in progress is provisional and the readings are built from the games played so far. The gap marker is a fixed 20 places,
       not a statistical test, so a marked team is a team to look at, not a team that is wrong.`,
@@ -513,6 +518,41 @@ const GUIDE = [
     limits: `Players with no recruiting stars are not on the chart, and walk-ons are a large
       share of the genuinely overlooked, so it understates how often production beats
       recruiting. In a season being played the ratings are earned so far and provisional.`,
+  },
+  {
+    id: "page-map",
+    group: "pages",
+    page: "#/map",
+    title: "Where They're From",
+    summary: `Season › Players › **Where They're From**: every player on a season's rosters by home state, on a tile map (one square per
+      state, laid out roughly like the country). The chips shade it by how many players, the mean rating of the rated ones, how many rate
+      90 or more, or how many were four- or five-star recruits. Select a state for its best players and the FBS teams that play there.
+      Each team's Roster has the same map under the list, with the selected player's state outlined.`,
+    controls: [
+      { name: "Shade by", what: "Players, Mean rating, 90+ or 4-5★ recruits. The address keeps the choice." },
+      { name: "A state", what: "Fills the panel beside the map: counts, the eight best players (each opens his card) and the teams in that state." },
+    ],
+    methods: ["team-game-extras"],
+    limits: `The data holds a home state, not a town, so the map is by state. A state's mean is left unshaded under 20 rated players, where a
+      handful would decide it. Players from outside the 50 states, or with no state on file, are counted in the note and not placed.`,
+  },
+  {
+    id: "page-portal-results",
+    group: "pages",
+    page: "#/portal-results",
+    title: "Portal Results",
+    summary: `Recruiting › **Portal Results** judges each portal class one season later, from 2021. For every mover: his rating the season before,
+      what was **expected** (that rating plus how much players like him who stayed changed), his rating at the new school, and the
+      **result**, the difference. The chips list who beat expectations, who fell short, and who earned no rating at the new school.
+      The tabs narrow it to one kind of move: group of five to power (G5→P4) and the rest. Step the season to choose the class.`,
+    controls: [
+      { name: "Beat expectations / Fell short / No rating after", what: "Three views of the same class. The first two are sorted by result." },
+      { name: "Move tabs", what: "All moves, G5→P4, P4→P4, P4→G5, G5→G5. Power means the SEC, Big Ten, Big 12, ACC and Notre Dame (and the Pac-12 through 2023)." },
+    ],
+    methods: ["portal-results"],
+    limits: `One player's result is mostly noise: results spread by about 12 points, and big ones partly reverse the next season. Only movers
+      rated on both sides are judged; those with no rating at the new school are listed in their own view. The ${CONFIG.CURRENT_SEASON} class is
+      judged once its season ends. Offensive linemen are not rated, so not judged.`,
   },
   {
     id: "page-research",

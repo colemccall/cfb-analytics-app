@@ -56,7 +56,7 @@ function menuGameTeam(d, t, name) {
   const rank = menuTeamRank(t, d);
   return `<button class="m-gm-team" type="button" data-nav data-to="${menuTeamPath(t.id)}" style="--m-team:${_esc(t.color || "")}">
       ${teamMark(t, "m-preview-mark")}<b>${_esc(t.school)}</b>
-      <small>${st ? `${st.w}-${st.l}${st.cw + st.cl ? ` (${st.cw}-${st.cl})` : ""}` : "no results yet"}${rank != null ? ` · #${rank}` : ""}</small></button>`;
+      <small title="${_esc(recordTitle(st))}">${st ? `${recordText(st)}${st.cw + st.cl ? ` (${st.cw}-${st.cl})` : ""}` : "no results yet"}${rank != null ? ` · #${rank}` : ""}</small></button>`;
 }
 
 menuRouter.register("game", {
@@ -96,6 +96,7 @@ menuRouter.register("game", {
         <div class="m-gm-top">${menuGameTeam(d, away, awayName)}<span class="m-gm-vs">VS</span>${menuGameTeam(d, home, homeName)}</div>
         <div class="m-gm-status">${status}</div>
         <p class="m-note">${_esc(where)}</p>
+        ${menuGameExtras(await fetchTeamExtras(MENU.season), g, mine)}
         <h3 class="m-h3">Rankings · ${MENU.season} season</h3>
         <div class="m-gm-table">${rows}</div>
         <p class="m-foot">Season figures with national rank among ${d.teams.length} teams (1 is best); an arrow marks the better side. ${played ? "This game's own box score is not in the data: the final score is, the team statistics are for the season." : ""}
@@ -106,3 +107,30 @@ menuRouter.register("game", {
   },
   prefer: () => ".m-gm-team",
 });
+
+
+// v4.46: a game's betting line and weather as the source recorded them (script 29), from the side of `team`: "Boise State −6.5
+// (consensus) · O/U 59.5 · covered by 10.5" and "75°F · wind 5 mph · rain 0.10 in", or "indoors". The line is the source's
+// consensus where it has one, else the first book listed; a game with neither is drawn as nothing.
+function menuGameExtras(X, g, team) {
+  const cell = X && X.games ? X.games[String(g.game_id)] : null;
+  if (!cell || !team) return "";
+  const parts = [];
+  if (cell.line) {
+    const [homeSpread, ou, provider] = cell.line;
+    const mineSpread = homeSpread == null ? null : (g.is_home ? homeSpread : -homeSpread);
+    const fmt = v => (v > 0 ? `+${v}` : v === 0 ? "pick'em" : `${String(v).replace("-", "−")}`);
+    const played = g.result === "W" || g.result === "L";
+    const margin = played ? g.team_score - g.opp_score : null;
+    const cover = mineSpread != null && margin != null ? margin + mineSpread : null;
+    parts.push(`<span><small class="m-kicker">Line</small> ${mineSpread != null ? `${_esc(team.school)} ${fmt(mineSpread)}` : "no spread"}${ou != null ? ` · O/U ${ou}` : ""}
+      ${cover != null ? ` · <b>${cover > 0 ? `covered by ${Math.round(cover * 10) / 10}` : cover < 0 ? `missed by ${Math.round(-cover * 10) / 10}` : "push"}</b>` : ""}
+      <small>(${_esc(provider)})</small></span>`);
+  }
+  if (cell.weather) {
+    const [temp, wind, precip, cond, indoors] = cell.weather;
+    parts.push(`<span><small class="m-kicker">Weather</small> ${indoors ? "indoors" : [temp != null ? `${Math.round(temp)}°F` : "", wind != null ? `wind ${Math.round(wind)} mph` : "",
+      precip ? `precipitation ${precip.toFixed(2)} in` : "", cond ? _esc(cond) : ""].filter(Boolean).join(" · ") || "—"}</span>`);
+  }
+  return parts.length ? `<div class="m-facts m-gameextras">${parts.join("")}</div>` : "";
+}

@@ -132,15 +132,20 @@ menuRouter.back = function () {
 // Moves the season one step (±1) within the seasons that exist, wrapping, and
 // re-renders. The step is positive for older.
 menuRouter.stepSeason = function (step) {
-  const all = [];
-  // v4.45: a screen with an offseason view steps one season further, into the offseason (CONFIG.OFFSEASON_SEASONS).
-  const def = this.current && menuScreens[this.current.id];
-  const newest = def && def.offseason ? Math.max(CONFIG.CURRENT_SEASON, ...CONFIG.OFFSEASON_SEASONS) : CONFIG.CURRENT_SEASON;
-  for (let y = newest; y >= CONFIG.FIRST_SEASON; y--) all.push(y);
-  const i = all.indexOf(MENU.season);
-  MENU.season = all[(i + step + all.length) % all.length];
+  // v4.46: the stepper stops at both ends (it wrapped: ▶ on 2026 went to 2008, which read as 2027 being missing).
+  const [oldest, newest] = this.seasonRange();
+  const next = Math.min(newest, Math.max(oldest, MENU.season - step));
+  if (next === MENU.season) return;
+  MENU.season = next;
   menuSaveState();
   this.render();
+};
+
+// The seasons the stepper reaches on the current screen: [oldest, newest]. v4.45: a screen with an offseason view steps one season
+// further, into the offseason (CONFIG.OFFSEASON_SEASONS).
+menuRouter.seasonRange = function () {
+  const def = this.current && menuScreens[this.current.id];
+  return [CONFIG.FIRST_SEASON, def && def.offseason ? Math.max(CONFIG.CURRENT_SEASON, ...CONFIG.OFFSEASON_SEASONS) : CONFIG.CURRENT_SEASON];
 };
 
 // A visible, retryable error: role=alert text and a Retry button that renders the route again

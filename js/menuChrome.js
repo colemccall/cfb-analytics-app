@@ -94,6 +94,16 @@ menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
   this.el.season.hidden = season == null;
   this.el["season-label"].textContent = season == null ? "" :
     `${season}${menuIsOffseason(season) ? " · OFFSEASON" : !CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? " · PROJECTED" : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
+  // v4.46: the arrows stop at the ends, and ▶ on the newest season of a screen with no offseason view says where the offseason is.
+  if (season != null) {
+    const [oldest, newest] = menuRouter.seasonRange();
+    const next = Math.max(CONFIG.CURRENT_SEASON, ...(CONFIG.OFFSEASON_SEASONS || []));
+    const [back, fwd] = [this.el.season.querySelector('[data-step="1"]'), this.el.season.querySelector('[data-step="-1"]')];
+    back.setAttribute("aria-disabled", String(season <= oldest));
+    fwd.setAttribute("aria-disabled", String(season >= newest));
+    fwd.title = season >= newest && newest < next
+      ? `${next} is the offseason: step forward on This Week, a team's Overview or Roster, or Recruiting` : "Next season";
+  }
   this.el.banner.style.setProperty("--m-team", team?.color || "");      // the team's colour is the stripe beside its logo disc
   this.el.banner.innerHTML = team ? teamMark(team, "m-banner-mark") : "";
   this.el.banner.classList.toggle("has-team", !!team);
@@ -116,15 +126,16 @@ const MENU_APPS = {
             ["Recruiting & Portal", "#/recruiting", [], null, "recruiting"], ["Research & Methods", "#/research", ["guide", "methods", "research", "changes"]]] },
   dynasty: { label: "Dynasty", title: "CFB Analytics · Dynasty", file: "dynasty.html", start: "#/team", screens: ["team-select"] },
   season: { label: "Season", title: "CFB Analytics · Season", file: "season.html", start: "#/home",
-    screens: ["home", "rankings", "standings", "conferences", "playoff", "season", "compare", "players", "scatter"],
+    screens: ["home", "rankings", "standings", "conferences", "playoff", "season", "compare", "players", "scatter", "map"],
     pages: [["This Week", "#/home", ["home"]], ["Rankings", "#/rankings", ["rankings"]], ["Standings", "#/standings", ["standings"]], ["Conferences", "#/conferences", ["conferences"]], ["Playoff", "#/playoff", ["playoff"]],
-            ["The Season", "#/season", ["season"]], ["Compare", "#/compare", ["compare"]], ["Players", "#/players", ["players", "scatter"]]],
-    subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]]] } },
+            ["The Season", "#/season", ["season"]], ["Compare", "#/compare", ["compare"]], ["Players", "#/players", ["players", "scatter", "map"]]],
+    subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]], ["Where They're From", "#/map", ["map"]]] } },
   whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
     pages: [["What If", "#/whatif/start", ["whatif"]], ["Real rankings", "#/rankings", [], null, "season"]] },
-  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal", screens: ["recruiting", "portal", "portal27", "class27"],
+  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal", screens: ["recruiting", "portal", "portal27", "class27", "portal-results"],
     // v4.45: the 2027 offseason is these pages one season step forward, not pages of its own.
-    pages: [["Portal", "#/portal", ["portal"]], ["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"]] },
+    pages: [["Portal", "#/portal", ["portal"]], ["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
+            ["Portal Results", "#/portal-results", ["portal-results"]]] },
 };
 const MENU_APP_ORDER = ["dynasty", "season", "whatif", "recruiting"];
 

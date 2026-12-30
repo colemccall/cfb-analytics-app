@@ -2073,7 +2073,9 @@ prospects    = matched recruits sorted by national_rank, first 400`,
     formula: `origin    = the entry's origin school -> an FBS team_id, else "fcs" (not matched; 941 entries)
 link      = the origin team's 2026 roster only, by folded name (lower case, accents, punctuation and Jr./II/III removed):
             one exact match -> linked; else difflib.get_close_matches(cutoff 0.86) with one candidate -> linked ("close");
-            two or more rows with that name -> "ambiguous", not linked; none -> "none"
+            two or more rows with that name -> (v4.46) if they share a position group (ATH matches any), one player held twice:
+              link the row with the most 2026 games, then the only one with stars or rating_prev ("duplicate"); the other rows' ids
+              go in also_ids; still tied, or different groups -> "ambiguous", not linked; none -> "none"
 rating_2026 = live_rating when live_status == "rated", else null   (never a projection, never a recruiting-basis number)
 class rank  = mean composite of the school's best 15 committed recruits; under 15 commits -> unranked
 return_rate(class year y) = share of players in year y on one roster who are on any FBS roster the next season, 2023-24 to 2025-26
@@ -2083,13 +2085,14 @@ scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped
       so its rank uses every committed recruit, where the 2026 class rank uses matched recruits only. Where it shows (v4.45): the 2027 step of
       the season stepper on Recruiting › Portal (every entry, best 2026 rating first), Classes and Prospects, a team's Overview (its
       outlook) and Roster in Dynasty, and the landing page. Each screen lists and counts the file's rows; none computes a number of its
-      own. The Roster's "back" is the 2026 roster minus the team's portal entries; the 7 entries left unlinked as ambiguous (a name held
-      twice on one roster) are matched there by name, which drops both rows.`,
+      own. The Roster's "back" is the 2026 roster minus the team's portal entries and their also_ids (v4.46), so both copies of a player
+      held twice drop off; the one entry still ambiguous is matched there by name.`,
     why: `The portal window opens in early January 2027 and many players have announced already (owner, 2026-12-29). The first thing a reader can use is who has left and what he
       was rated, which needs only a correct link, not a model. Linking to the origin roster alone trades a few misses for no false links: a
       false link would put another player's rating on an entrant.`,
     evidence: [
-      { label: "Entries from FBS schools linked to their 2026 roster row", value: "1,818 of 1,873 (97.1%): 1,811 exact, 7 close, 7 ambiguous, 48 none" },
+      { label: "Entries from FBS schools linked to their 2026 roster row", value: "1,824 of 1,873 (97.4%) since v4.46: 1,811 exact, 6 duplicate, 7 close, 1 ambiguous, 48 none (v4.38: 1,818, 7 ambiguous)" },
+      { label: "Duplicate links (v4.46), read by hand", value: "6 of 6 link the copy holding the 2026 games or, with none, the recruiting history; the games sat on the newer id in 3 of the 5 with games (Zion Jones, Marcel Williams, Nick Brown), so 'prefer the returning id' would have linked the empty copy. Still ambiguous: Keno Jones (Troy), neither copy with games or history" },
       { label: "Close links, read by hand", value: "7 of 7 correct (spelling variants such as \"Cam Netwon\" for Cam Newton)" },
       { label: "Ambiguous names, read by hand", value: "7 of 7 are one player listed twice on one 2026 roster under two player_ids, a roster data issue, so none is guessed" },
       { label: "FCS origins, read by hand", value: "941 of 941 are FCS schools" },
@@ -2106,8 +2109,105 @@ scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped
       { label: "Infer departures from class year (seniors and fifth-years leave)", basis: "rosters 2023-2026", status: "rejected", note: "42.8% of fifth-year and 63.9% of fourth-year players were on an FBS roster the next season, so a class-year rule would wrongly remove about half of them. Only confirmed portal entries count as leaving." },
       { label: "Link a portal name against every 2026 roster", basis: "the 2027 pool", status: "rejected", note: "Common names appear on several rosters, and a wrong link puts another player's rating on an entrant. The origin school's roster alone links 97.1% with no false link found in the hand check." },
     ],
-    changelog: [{ version: "v4.38", change: "New: the 2027 portal pool, the 2027 class and per-team offseason counts." }],
+    changelog: [{ version: "v4.38", change: "New: the 2027 portal pool, the 2027 class and per-team offseason counts." },
+                { version: "v4.46", change: "A name held twice on one roster is linked when both rows share a position group (6 of 7); also_ids lists the other copies; --offline rebuilds from the newest frozen day." }],
     source: "scripts/28_offseason_2027.py; data/offseason_2027.json; data/raw/portal_2027/; tests/test_offseason_2027.py",
+  },
+  {
+    id: "team-game-extras",
+    group: "data",
+    title: "Polls, betting lines, weather, coaches, expected wins, returning production, the NFL draft, WEPA and where players come from",
+    summary: `Data that sat on disk and showed nowhere, now on the screens where a reader would look for it (v4.46, script 29). None of it is a
+      rating and none of it enters one: each is the source's number, joined to our team and game ids and shown with its source. Polls on
+      Season › Rankings › Polls (AP and Coaches every week 2008-2026, the committee's from 2014) and on a team's Overview and History. A
+      game's line, total, cover and weather on its page and the schedule's side panel. The head coach, his season at the school and his
+      record there on a team's Overview and History. Expected wins and returning production on the Overview. Every NFL draft pick 2008-2026
+      on the player card and the team's History. A player's WEPA and success rates on his card, 2014-2025. Where a season's players come
+      from, by home state, on Season › Players › Where They're From and under each roster.`,
+    inputs: [
+      { name: "Polls", source: "data/raw/rankings.json (CFBD /rankings)", coverage: "AP and Coaches 2008-2026 every week; Playoff committee 2014-2026" },
+      { name: "Lines", source: "data/raw/betting_lines.json (CFBD /lines)", coverage: "2013-2025: about 830-944 games a season (2020: 567); 2026: 53 games" },
+      { name: "Weather", source: "data/raw/game_weather.json (CFBD /games/weather)", coverage: "713-942 games a season through 2025; none for 2026" },
+      { name: "Coaches", source: "data/raw/coaches.json (CFBD /coaches)", coverage: "head coaches only, every FBS season" },
+      { name: "Expected wins, returning production, against the spread", source: "team_records, returning_production, team_ats (raw)", coverage: "expected wins every season; returning production 2014-2026; ATS 2019-2025" },
+      { name: "NFL draft", source: "data/raw/draft_picks.json (CFBD /draft/picks)", coverage: "4,858 picks 2008-2026; 4,010 (82.5%) linked to a player id" },
+      { name: "WEPA and success", source: "player_wepa, player_success (raw)", coverage: "2014-2025; 1,504-2,420 players a season" },
+      { name: "Home state", source: "data/rosters/{season}/{team_id}.json (hometown_state)", coverage: "every season; 2025: 368 players with no state, 94 from outside the 50 states" },
+    ],
+    formula: `line (a team's side) = home_spread from the first provider present in: consensus, ESPN Bet, DraftKings, Bovada, William Hill (NJ),
+                       teamrankings, numberfire; negated for the away team. covered = margin + line > 0; push at 0
+coach          = the head coach CFBD lists for (team, season); season_n = seasons at this school through this one; record = wins-losses there
+                 through this season; "also" names a second coach in a split season
+AP final       = the last AP poll of the season (postseason if present, else the last week); best = highest rank that season
+returning      = CFBD percent of last season's PPA and usage that returns, shown as is
+draft          = every pick (year, round, pick, overall, NFL team, position); a team's History counts picks in year season+1
+map            = per home state: players on the season's rosters, the rated ones' mean, 90+, four- and five-star recruits, the best 8;
+                 a state's mean is shaded only over 20 or more rated players
+scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.json, draft.json, player_extras/{season}.json, maps/{season}.json`,
+    reality: `As stated. Lines and weather are kept only for games in the app's schedule file, keyed by its game id. A pick links to a player id only
+      when the raw draft row carries one; the 848 that do not are counted in a team's History but cannot open a card. The map counts the
+      roster files, so it shows the same players the roster screens do, and a player listed twice on one roster (a data issue named in
+      offseason-2027) is counted twice.`,
+    why: `The owner asked for "all the data files that allow me to dive deep into the weeds". These were the largest pieces already harvested and
+      not shown. The Polls tab had said polls were not on disk; they were. Each piece goes where the question it answers is asked, not on a
+      new page: a line belongs on the game, a pick on the player.`,
+    evidence: [
+      { label: "2025 AP final, #1", value: "Indiana, 16-0" },
+      { label: "Lines on games in the schedule files", value: "2013-2025: 567-944 a season; 2026: 53" },
+      { label: "Draft picks linked to a player", value: "4,010 of 4,858 (82.5%); Ashton Jeanty: 2025, round 1, pick 6, Las Vegas" },
+      { label: "Files", value: "team_extras 2.0 MB over 19 seasons (2025: 135 KB), player_extras 1.4 MB, draft.json 432 KB, maps 388 KB" },
+    ],
+    limits: `**Market and poll numbers are references, never targets** (the standing rule for any outside rating): none enters a rating, a rank or a
+      projection. **2026 is thin**: 53 games with a line, no weather, no against-the-spread record. **Coaches are head coaches only**; coordinators
+      are not in the source. **The map is by state, not town**: no coordinates exist for hometowns, and a state's mean says nothing about a
+      state's talent beyond the rated players who happen to be on FBS rosters. **WEPA and success stop at 2025** and are the source's
+      measures, not ours; they are shown beside our rating, not reconciled with it.`,
+    alternatives: [
+      { label: "Hometown dots on a drawn US map", basis: "roster hometown fields", status: "rejected", note: "Hometowns are city and state names without coordinates; a map from a downloaded outline would place dots it cannot locate. The tile map shows what the data supports." },
+      { label: "Shade a state's mean over every rated player it has", basis: "2025 map", status: "rejected", note: "North Dakota's 5 rated players topped the map at 72; 20 rated players is the floor for shading." },
+      { label: "A new page per data source (Lines, Weather, Draft)", basis: "design", status: "rejected", note: "Each answers a question asked on an existing screen; a page per source would add the hand-offs v4.45 removed." },
+    ],
+    changelog: [{ version: "v4.46", change: "New: polls, lines, weather, coaches, expected wins, returning production, the draft, WEPA and success, the home-state map." }],
+    source: "scripts/29_export_extras.py; data/team_extras/, data/player_extras/, data/maps/, data/draft.json",
+  },
+  {
+    id: "portal-results",
+    group: "research",
+    title: "Portal Results: each portal class judged one season later, against players who stayed",
+    summary: `Recruiting › Portal Results lists, for each portal class from 2021 to 2025, who beat what was expected of him and who fell short, and
+      who never earned a rating at his new school. A mover's expectation is his rating the season before plus how much matched players
+      who stayed changed; his result is his rating at the new school minus that. It is the same residual the transfer-level finding
+      averages (scripts/24), shown one player at a time, with nothing new fitted.`,
+    inputs: [
+      { name: "Earned ratings", source: "the edge engine, seasons through 2025, projected rows excluded", coverage: "the season before the move and the season of it" },
+      { name: "Transfers", source: "data/raw/transfers.json (CFBD /player/portal)", coverage: "2021-2025: 3,354 scored, 479 with no rating after" },
+    ],
+    formula: `expected = before + mean(change of players who stayed: same season, level (power or not), position group, 5-point band of before)
+           cell needs 5 or more stayers, else the mover is not judged
+result   = after - expected        (after = his rating at the new school, the season he arrived)
+lost     = a mover rated before but with no rating at the new school that season (listed, not judged)
+scripts/24_portal_level_change.py -> data/portal_outcomes.json`,
+    reality: `As stated; the per-player residual is the one the transfer_level_change summaries average, and that file is byte-identical in content
+      to before this export was added. The screen shows the first 100 rows of each view.`,
+    why: `Owner, 2026-12-29: "look at each season's transfer portal, looking to see who panned out and who did not, especially based on previous
+      year's output or expectations". Previous output is the before rating; the expectation is what players like him did anyway, so a G5
+      star stepping up a level is not called a bust for the step every such player takes.`,
+    evidence: [
+      { label: "Dumb baseline (root CLAUDE.md §1.3)", value: "expected misses the after rating by 9.63 points on average; carrying the before rating forward misses by 10.55" },
+      { label: "Does a result persist? (945 movers with a second season)", value: "correlation of result with the next season's residual −0.151; shuffled pairing, 500 draws: −0.058 to 0.051" },
+      { label: "Big results reverse in part", value: "169 who beat expectations by 12+ changed −1.08 against stayers the next season; 120 who fell 12+ short changed +1.80" },
+      { label: "Spread of results", value: "standard deviation 12.06 points; 31.7% of movers land 12 or more from expected" },
+    ],
+    limits: `**One player's result is mostly noise.** The spread is 12 points, and big results partly reverse the next season, which is what
+      measurement noise in a single season's rating does; the list says who surprised, not who was misjudged. **Survivorship**: only
+      movers with a rating on both sides are judged; the 479 with no rating at the new school are listed separately, and that is where most
+      misses are. **Ratings are the site's own**: a mover who changed position or role is judged against stayers of his old group. **2026's
+      class waits** for its season to be judged. Offensive linemen are not rated, so not judged.`,
+    alternatives: [
+      { label: "Judge against carry-forward (before = expected)", basis: "3,354 movers 2021-2025", status: "rejected", note: "MAE 10.55 against 9.63 for the stayer-matched expectation, and it credits every P4 to G5 mover for the level drop." },
+    ],
+    changelog: [{ version: "v4.46", change: "New: per-player portal results 2021-2025, the carry-forward baseline and the persistence check." }],
+    source: "scripts/24_portal_level_change.py; data/portal_outcomes.json",
   },
   {
     id: "ea-removed",

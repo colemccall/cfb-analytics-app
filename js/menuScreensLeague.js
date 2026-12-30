@@ -4,8 +4,8 @@
 // Standings and the portal are built by the SAME functions as the site's League page
 // (leagueData.js computeStandings / standingsOrder / leagueTransferRows), so a record
 // or a move is identical wherever it is drawn. Rankings are our own team ratings:
-// earned to date and preseason. Polls are not shown because no poll data is on disk;
-// the tab says so rather than pretending.
+// earned to date and preseason. v4.46: the Polls tab shows the AP, Coaches and committee
+// polls as published (team_extras/{season}.json), beside our own order, never as one of our numbers.
 //
 // Must never contain: fetch calls or routing logic.
 //
@@ -35,7 +35,7 @@ function menuScheduleBand(d, team) {
   const rank = menuTeamRank(team, d);
   return `<div class="m-sband" style="--m-team:${_esc(team.color || "")}">
       ${teamMark(team, "m-preview-mark")}
-      <div class="m-sband-name"><b>${_esc(team.school)}</b><span>${st ? recordText(st) : "No results yet"}${st && st.cw + st.cl ? ` · ${st.cw}-${st.cl} in conference` : ""} · ${_esc(team.conference || "")}${rank != null ? ` · #${rank}` : ""}</span></div>
+      <div class="m-sband-name"><b>${_esc(team.school)}</b><span title="${_esc(recordTitle(st))}">${st ? recordText(st) : "No results yet"}${st && st.cw + st.cl ? ` · ${st.cw}-${st.cl} in conference` : ""} · ${_esc(team.conference || "")}${rank != null ? ` · #${rank}` : ""}</span></div>
       ${box("OVR", menuTeamOvr(team, d))}${box("OFF", menuSide(team, lv, "offense_rating"))}${box("DEF", menuSide(team, lv, "defense_rating"))}
     </div>`;
 }
@@ -47,6 +47,7 @@ menuRouter.register("schedule", {
     const d = await menuTeams(MENU.season);
     const team = menuViewTeam(ctx, d);
     ctx.team = team; ctx.d = d;
+    ctx.X = await fetchTeamExtras(MENU.season);       // v4.46: the line and weather in the side panel
     const games = [...(team ? d.schedules[String(team.id)] || [] : [])]
       .sort((a, b) => String(a.game_date || "9").localeCompare(String(b.game_date || "9")));
     ctx.games = games;
@@ -78,7 +79,7 @@ menuRouter.register("schedule", {
         <span class="m-num">${rankNow != null ? `#${rankNow}` : `<span class="trio-na" title="${opp ? "No ranked number on file" : "Not ranked: not in our team list (non-FBS)"}">—</span>`}</span>
         <span class="m-pmeta">${_esc(String(g.game_date || "").slice(0, 10))}</span>
         <span class="m-rating">${opp ? menuTeamPill(opp, d, MENU.season) : '<span class="trio-na" title="Not in our team list (non-FBS)">—</span>'}</span>
-        <span class="m-num">${opp && d.standings[opp.id] ? `${d.standings[opp.id].w}-${d.standings[opp.id].l}` : "—"}</span>
+        <span class="m-num" title="${_esc(recordTitle(opp && d.standings[opp.id]))}">${opp && d.standings[opp.id] ? recordText(d.standings[opp.id]) : "—"}</span>
         <span class="m-result ${played ? (g.result === "W" ? "is-win" : "is-loss") : ""}">${played ? `${g.result} ${g.team_score}–${g.opp_score ?? 0}` : g === next ? "NEXT" : "—"}</span>
       </button>`;
     }).join("");
@@ -106,6 +107,7 @@ menuRouter.register("schedule", {
         <div class="m-vs">${side(team)}<span class="m-vs-at">${g.is_home ? "vs" : "@"}</span>${side(opp, g.opponent)}</div>
         ${menuBar(team.school, menuTeamOvr(team, d))}
         ${opp ? menuBar(opp.school, menuTeamOvr(opp, d)) : ""}
+        ${menuGameExtras(ctx.X, g, team)}
         <p class="m-note">${g.season_type === "postseason" ? "Postseason game · " : ""}${g.result ? `Final: ${g.result} ${g.team_score}–${g.opp_score ?? 0}` : "Not played yet"} · ${_esc(String(g.game_date || "").slice(0, 10))}${g.venue ? ` · ${_esc(g.venue)}` : ""}</p>`;
     });
   },
@@ -138,7 +140,7 @@ menuRouter.register("standings", {
       <button class="m-row m-row--stand${r.team.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-to="${menuTeamPath(r.team.id)}">
         <span class="m-rank">${i + 1}</span>
         <span class="m-pname">${teamMark(r.team, "m-row-mark")} ${_esc(r.team.school)}</span>
-        <span class="m-num">${indep ? "—" : `${r.cw}-${r.cl}`}</span><span class="m-num">${r.w}-${r.l}</span>
+        <span class="m-num">${indep ? "—" : `${r.cw}-${r.cl}`}</span><span class="m-num" title="${_esc(recordTitle(r))}">${recordText(r)}</span>
         <span class="m-num">${r.pf}</span><span class="m-num">${r.pa}</span>
         <span class="m-rating">${menuTeamPill(r.team, d, MENU.season)}</span>
       </button>`).join("");
@@ -315,10 +317,7 @@ menuRouter.register("rankings", {
     if (ctx.list === "live" && !hasLive) ctx.list = "pre";
     if (ctx.list === "weeks" && (!ctx.weekly || d.live)) ctx.list = fallback;
     ctx.view = ctx.params[1] === "all" ? "all" : "top";
-    if (ctx.list === "polls") {
-      return `<section class="m-panel"><p class="m-empty">Polls (AP, Coaches, CFP) are not shown: no poll data is on disk, and fetching it
-        needs a CollegeFootballData /rankings harvest. The lists beside this one are our own team ratings.</p></section>`;
-    }
+    if (ctx.list === "polls") return menuPollsView(ctx, d, await fetchTeamExtras(MENU.season));
     // The list, by one of the methods the chips offer (menuRankMethods): earned (the default), power from the games alone, power with a rating part added, or the rating.
     // A season being played can also be read as it stood after any completed week. The rating is shown beside the ranking either way, and the
     // detail panel explains the number.
@@ -351,7 +350,7 @@ menuRouter.register("rankings", {
     const focusIdx = ctx.focus != null ? ranked.findIndex(t => t.id === ctx.focus) : -1;
     const recordOf = t => {
       const e = weekly && ctx.week != null ? snap.get(t.id) : null;
-      return e && e.w != null ? `${e.w}-${e.l}` : d.standings[t.id] ? `${d.standings[t.id].w}-${d.standings[t.id].l}` : "—";
+      return e && e.w != null ? `${e.w}-${e.l}` : recordText(d.standings[t.id]);     // v4.46: the overall record, bowls included
     };
     const lastHead = earned ? "EARNED" : weekly && ctx.method === "blend" ? "BLEND" : "POWER";
     const lastTitle = earned ? "Points per game above an average team, with wins and losses counted first" : ctx.method === "blend" && weekly ? "Points per game above an average team: the rating part plus the results part" : "Points per game above an average team";
@@ -451,7 +450,7 @@ function menuPowerPanel(t, rank, ctx, games) {
   // table that adds up to the results part.
   const postRows = games.filter(g => g.post).map(gameRow).join("");
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
-    <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
+    <div class="m-facts"><span title="${_esc(recordTitle(st))}">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
       ${menuGo("dynasty", "Team page", menuTeamPath(t.id), { compact: true })}</div>
     <div class="m-pparts">
       <div><span>RATING PART</span><b>${menuPowerText(ratingPart)}</b><small>${blend ? (lv?.play_rating == null ? "" : `play rating ${lv.play_rating.toFixed(1)} (roster and stats), against the league average`) : live ? "not used by this method: power is the games alone" : rating == null ? "" : `team rating ${rating.toFixed(1)}, against the league average`}</small></div>
@@ -481,7 +480,7 @@ function menuEarnedPanel(t, rank, ctx, games, byId) {
   };
   const rows = games.map(gameRow).join("");      // the bowls and the playoff count here (v4.29), so they share the table
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
-    <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
+    <div class="m-facts"><span title="${_esc(recordTitle(st))}">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
 </div>
     <div class="m-pparts"><div class="is-total"><span>EARNED</span><b>${menuPowerText(ctx.pw(t))}</b><small>points a game above an average team</small></div></div>
     ${rows ? `<table class="m-ptable"><thead><tr><th>WK</th><th>OPPONENT</th><th title="Where the opponent stands in this order">OPP</th><th>RESULT</th><th title="12 for a win or minus 12 for a loss, plus the margin up to 7">VALUE</th></tr></thead><tbody>${rows}</tbody></table>
@@ -489,6 +488,40 @@ function menuEarnedPanel(t, rank, ctx, games, byId) {
       : '<p class="m-note">No games on file for this list.</p>'}
     <div class="m-linkrow">${menuGo("dynasty", `${t.school}'s team page`, menuTeamPath(t.id), { compact: true })}</div>
 `;
+}
+
+// v4.46: Rankings › Polls. The AP Top 25, the Coaches Poll and the Playoff Committee Rankings as published, any week of the season
+// (pipeline script 29; 2008-2026, the committee from 2014). The address is #/rankings/polls/{ap|coaches|cfp}/{week index}; the last
+// week is the default. Each row names our own rank beside the poll's, so the two can be read together; a team row opens its page.
+const MENU_POLLS = [["ap", "AP Top 25", "AP"], ["coaches", "Coaches Poll", "Coaches"], ["cfp", "Playoff Committee Rankings", "Committee"]];
+
+// The Polls tab's body: the poll and week chips, then one row per ranked team, from the season's team_extras file X.
+function menuPollsView(ctx, d, X) {
+  const offered = MENU_POLLS.filter(([, name]) => X && X.polls && X.polls[name] && X.polls[name].length);
+  if (!offered.length) return `<section class="m-panel"><p class="m-empty">No poll is on file for ${MENU.season}.</p></section>`;
+  const kind = offered.find(p => p[0] === ctx.params[1]) || offered[0];
+  const weeks = X.polls[kind[1]];
+  const wi = Number.isInteger(Number(ctx.params[2])) && ctx.params[2] !== undefined && weeks[Number(ctx.params[2])] ? Number(ctx.params[2]) : weeks.length - 1;
+  const wk = weeks[wi];
+  const ours = new Map(d.teams.filter(t => menuTeamRankValue(t, d) != null).sort((a, b) => menuTeamRankValue(b, d) - menuTeamRankValue(a, d)).map((t, i) => [t.id, i + 1]));
+  const label = w => (w.type === "postseason" ? "Final" : w.week === 1 && weeks[0] === w ? "Pre" : `W${w.week}`);
+  const chip = (to, text, on) => `<button class="m-chip${on ? " is-view" : ""}" type="button" data-nav data-to="${to}"${on ? ' aria-current="true"' : ""}>${_esc(text)}</button>`;
+  const rows = wk.ranks.map(([rank, tid, school, points, fpv]) => {
+    const t = tid != null ? menuTeamById(d, tid) : null;
+    const st = t ? d.standings[t.id] : null;
+    return `<button class="m-row m-row--poll${t && t.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id)}" data-team="${t.id}"` : ""}>
+      <span class="m-rank">${rank ?? "—"}</span><span class="m-pname">${t ? teamMark(t, "m-row-mark") : ""} ${_esc(t ? t.school : school || "?")}${fpv ? ` <small>(${fpv})</small>` : ""}</span>
+      <span class="m-num" title="${_esc(recordTitle(st))}">${st ? recordText(st) : "—"}</span><span class="m-num">${points ?? "—"}</span>
+      <span class="m-num" title="Where our own ranking has this team now">${t && ours.has(t.id) ? `#${ours.get(t.id)}` : "—"}</span></button>`;
+  }).join("");
+  return `<div class="m-facts m-viewbar" role="group" aria-label="Poll">${offered.map(([id, , short]) => chip(`#/rankings/polls/${id}`, short, id === kind[0])).join("")}</div>
+    <div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weeks.map((w, i) => chip(`#/rankings/polls/${kind[0]}/${i}`, label(w), i === wi)).join("")}</div>
+    <section class="m-panel m-list" aria-label="${_esc(kind[1])}">
+      <div class="m-rowhead m-row--poll"><span>#</span><span>TEAM</span><span>REC</span><span>PTS</span><span title="Our own ranking, now">OURS</span></div>${rows}</section>
+    <p class="m-foot">The ${_esc(kind[1])} as published${wk.type === "postseason" ? " after the postseason" : `, week ${wk.week}`} (first-place votes in brackets). It is a vote, not
+      one of our numbers: it is here to read beside our own order (OURS), the season's order as Rankings opens on it (final for a finished
+      season, to date for one being played), not as it stood that week.
+      The record is the team's whole season so far, postseason included.</p>`;
 }
 
 // The detail panel when the rankings are by the rating itself: the three readings it is made of, their shares and the numbers.
@@ -502,7 +535,7 @@ function menuRatingPanel(t, rank, ctx) {
     .map(([k, label, what]) => `<tr><th scope="row">${label}</th><td>${read(k) == null ? "—" : read(k).toFixed(1)}</td><td>${w[k] == null ? "" : `${Math.round(w[k] * 100)}%`}</td><td>${_esc(what)}</td></tr>`).join("");
   const st = d.standings[t.id];
   return `<h2 class="m-detail-name">${_esc(t.school)} · #${rank}</h2>
-    <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
+    <div class="m-facts"><span title="${_esc(recordTitle(st))}">${recordText(st)}</span><span>${_esc(t.conference || "")}</span>
       ${menuGo("dynasty", "Team page", menuTeamPath(t.id), { compact: true })}</div>
     <div class="m-pparts"><div class="is-total"><span>RATING</span><b>${ctx.val(t) == null ? "—" : Math.round(ctx.val(t))}</b><small>${live ? "earned to date" : "team rating"}</small></div></div>
     <table class="m-ptable m-cmp-table"><thead><tr><th>READING</th><th>VALUE</th><th>SHARE</th><th>WHAT IT IS</th></tr></thead><tbody>${rows}</tbody></table>
@@ -600,7 +633,7 @@ function menuCmpPanel(r, ctx) {
     .map(([key, label]) => { const g = r.rank[a] - r.rank[key]; return `${label} ranks ${Math.abs(g)} places ${g > 0 ? "higher" : "lower"}`; });
   const st = ctx.d.standings[r.t.id];
   return `<h2 class="m-detail-name">${_esc(r.t.school)} · #${r.rank[a] ?? "—"}</h2>
-    <div class="m-facts"><span title="Regular season, then the postseason">${recordText(st)}</span><span>${_esc(r.t.conference || "")}</span>
+    <div class="m-facts"><span title="${_esc(recordTitle(st))}">${recordText(st)}</span><span>${_esc(r.t.conference || "")}</span>
       ${menuGo("dynasty", "Team page", menuTeamPath(r.t.id), { compact: true })}</div>
     <table class="m-ptable m-cmp-table"><thead><tr><th>READING</th><th>VALUE</th><th>RANK</th><th>WHAT IT IS</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="m-note">${off.length ? `Against ${aLabel} (#${r.rank[a]}): ${off.join("; ")}.` : `No reading is ${MENU_CMP_GAP} or more places from ${aLabel}.`}</p>`;
@@ -739,6 +772,66 @@ menuRouter.register("portal", {
 });
 
 // ── Recruiting ────────────────────────────────────────────────────────────
+
+// v4.46: Recruiting › Portal Results. Each portal class, 2021 on, judged one season later (owner, 2026-12-29: "who panned out and who
+// did not, especially based on previous years output or expectations"). A mover's expectation is his rating the season before plus
+// the mean change of matched players who stayed (same season, level, position group and 5-point band); his result is his rating at the
+// new school minus that. The same residual script 24 averages for the move-type finding: nothing here is fitted for this page. The
+// players who left no rating at the new school are listed too, because that is where the misses hide.
+const MENU_RESULT_VIEWS = [["beat", "Beat expectations"], ["short", "Fell short"], ["lost", "No rating after"]];
+menuRouter.register("portal-results", {
+  title: "Portal Results",
+  crumb: () => "RECRUITING › PORTAL RESULTS",
+  tabs: ctx => ({ items: ["ALL", "G5→P4", "P4→P4", "P4→G5", "G5→G5"].map(m => ({ id: m, label: m === "ALL" ? "All moves" : m })),
+                  active: ctx.move || "ALL", go: id => menuRouter.go(`#/portal-results/${ctx.view || "beat"}/${encodeURIComponent(id)}`) }),
+  async render(ctx) {
+    const [R, d] = [await fetchPortalOutcomes(), await menuTeams(MENU.season)];
+    ctx.d = d; ctx.team = menuMyTeam(d);
+    ctx.view = MENU_RESULT_VIEWS.some(v => v[0] === ctx.params[0]) ? ctx.params[0] : "beat";
+    ctx.move = ["G5→P4", "P4→P4", "P4→G5", "G5→G5"].includes(decodeURIComponent(ctx.params[1] || "")) ? decodeURIComponent(ctx.params[1]) : "ALL";
+    if (!R) return `<section class="m-panel"><p class="m-empty">The portal results file is not on disk (pipeline script 24 writes it).</p></section>`;
+    const years = Object.keys(R.years).map(Number);
+    const Y = R.years[String(MENU.season)];
+    if (!Y) return `<section class="m-panel"><p class="m-empty">Portal classes are judged from ${Math.min(...years)} to ${Math.max(...years)}: a class needs a full season
+      at the new school before it can be judged${MENU.season > Math.max(...years) ? `, so ${MENU.season}'s waits for its season to finish` : ""}. Step the season to one of those years.</p></section>`;
+    const keep = r => ctx.move === "ALL" || r[5] === ctx.move;
+    const team = id => menuTeamById(d, id);
+    const side = id => { const t = team(id); return t ? `${teamMark(t, "m-row-mark")}<span>${_esc(t.school)}</span>` : `<span class="m-note">#${id}</span>`; };
+    const sign = v => (v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(1)}`);
+    const scored = Y.scored.filter(keep), lost = Y.lost.filter(keep);
+    const list = ctx.view === "short" ? [...scored].reverse() : ctx.view === "lost" ? lost : scored;
+    const rows = list.slice(0, 100).map((r, i) => {
+      if (ctx.view === "lost") {
+        const [pid, name, group, from, to, move, before] = r;
+        return `<button class="m-row m-row--presult" type="button" data-nav data-to="${menuPlayerPath(pid, from)}"><span class="m-rank">${i + 1}</span>
+          <span class="m-pname">${_esc(name || "?")}</span><span class="m-pos">${posBadge(group)}</span><span class="m-pool-move">${side(from)}<i>→</i>${side(to)}</span>
+          <span class="m-num">${before.toFixed(0)}</span><span class="m-num">—</span><span class="m-num">—</span><span class="m-num">no rating</span></button>`;
+      }
+      const [pid, name, group, from, to, move, before, after, expected, residual] = r;
+      return `<button class="m-row m-row--presult" type="button" data-nav data-to="${menuPlayerPath(pid, to)}"><span class="m-rank">${i + 1}</span>
+        <span class="m-pname">${_esc(name || "?")}</span><span class="m-pos">${posBadge(group)}</span><span class="m-pool-move">${side(from)}<i>→</i>${side(to)}</span>
+        <span class="m-num">${before.toFixed(0)}</span><span class="m-num" title="His rating before plus the mean change of matched players who stayed">${expected.toFixed(0)}</span>
+        <span class="m-num">${after.toFixed(0)}</span><span class="m-num m-resid ${residual >= 0 ? "is-up" : "is-down"}">${sign(residual)}</span></button>`;
+    }).join("");
+    const chip = ([id, label]) => `<button class="m-chip${id === ctx.view ? " is-view" : ""}" type="button" data-nav data-to="#/portal-results/${id}/${encodeURIComponent(ctx.move)}"${id === ctx.view ? ' aria-current="true"' : ""}>${label}</button>`;
+    const mean = scored.length ? scored.reduce((a, r) => a + r[9], 0) / scored.length : null;
+    return `<div class="m-facts m-viewbar"><span><b>${scored.length}</b> movers judged</span><span><b>${lost.length}</b> left no rating at the new school</span>
+        ${mean != null ? `<span>mean result ${sign(mean)}</span>` : ""}<span class="m-note">${MENU.season} portal class, judged on ${MENU.season} ratings</span></div>
+      <div class="m-facts m-viewbar" role="group" aria-label="View">${MENU_RESULT_VIEWS.map(chip).join("")}</div>
+      <section class="m-panel m-list" aria-label="Portal results">
+        <div class="m-rowhead m-row--presult"><span>#</span><span>PLAYER</span><span>POS</span><span>FROM → TO</span><span title="Rating the season before the move">BEFORE</span>
+          <span title="Before, plus the mean change of matched players who stayed">EXPECTED</span><span title="Rating at the new school">AFTER</span><span title="After minus expected">RESULT</span></div>
+        ${rows || '<p class="m-empty">No mover in this view.</p>'}</section>
+      <p class="m-foot"><b>Expected</b> is a mover's rating the season before plus how much players who stayed changed: same season, same level (power or
+        not), same position group, same ${R.band}-point rating band. <b>Result</b> is his rating at the new school minus that. One player's result is
+        mostly noise: results spread with a standard deviation of ${R.residual_sd} points, so a +${Math.round(R.residual_sd)} is a one-in-six season, not a
+        verdict. ${R.checks ? `Expected misses a mover by ${R.checks.mae_expected} points on average, against ${R.checks.mae_carry_forward} for carrying his old
+        rating forward. And a big result partly reverses: the ${R.checks.beat_12.n} who beat expectations by 12 or more went on to change ${R.checks.beat_12.next > 0 ? "+" : ""}${R.checks.beat_12.next}
+        against stayers the next season, the ${R.checks.short_12.n} who fell 12 or more short ${R.checks.short_12.next > 0 ? "+" : ""}${R.checks.short_12.next}. Only players with a rating on both sides are judged;` : "Only players with a rating on both sides are judged;"} <b>No rating after</b> lists the ${lost.length} who did not earn one at the new school
+        (did not play or barely played), which is where most misses are. The first 100 of each view are shown.</p>`;
+  },
+  prefer: () => "button.m-row--presult",
+});
 
 menuRouter.register("recruiting", {
   offseason: "class27",             // v4.45: the incoming class as it stands

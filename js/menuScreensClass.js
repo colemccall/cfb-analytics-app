@@ -40,7 +40,7 @@ function menuStateMap(counts, label, unknown = 0) {
       title="${n} ${_esc(label)} from ${st}"><span>${st}</span>${n ? `<b>${n}</b>` : ""}</div>`;
   }).join("");
   return `<div class="m-statemap" aria-label="${_esc(label)} by home state">${tiles}</div>
-    <p class="m-foot">${total} ${_esc(label)} mapped by home state${unknown ? `; ${unknown} with no state on file are not shown` : ""}. The map shows the state, not the town.</p>`;
+    <p class="m-foot">${total} ${_esc(label)} mapped by home state${unknown ? `; ${unknown} with no US state on file (or from abroad) are not shown` : ""}. The map shows the state, not the town.</p>`;
 }
 
 // Lights the tile for the selected player's state, so the map answers "where is he from".
@@ -48,6 +48,72 @@ function menuStateHighlight(stage, state) {
   stage.querySelectorAll(".m-state.is-hot").forEach(el => el.classList.remove("is-hot"));
   if (state) stage.querySelector(`.m-state[data-state="${state}"]`)?.classList.add("is-hot");
 }
+
+// ── Where the league's players come from (v4.46) ──────────────────────────
+
+// Season › Players › Where They're From: every rostered player of a season by home state, on the tile map, shaded by the measure the
+// chips choose (players, the mean rating of the rated ones, 90+ players, four- and five-star recruits). A state is a button: the panel
+// beside the map lists its best players and the FBS teams that play there. From maps/{season}.json (script 29), which counts the same
+// roster files the roster screens draw.
+// A state's mean is shaded only over MENU_MAP_MIN_RATED rated players: below that, a handful of players decides it (North Dakota's 5
+// rated players topped the 2025 map at 72).
+const MENU_MAP_MIN_RATED = 20;
+const MENU_MAP_MEASURES = [["players", "Players", c => c.players], ["mean", "Mean rating", c => (c.rated >= MENU_MAP_MIN_RATED ? c.mean : null)],
+  ["elite", "90+", c => c.elite], ["blue", "4-5★ recruits", c => c.blue]];
+menuRouter.register("map", {
+  title: "Where They're From",
+  crumb: () => "SEASON › PLAYERS › WHERE THEY'RE FROM",
+  async render(ctx) {
+    const [M, d] = [await fetchMap(MENU.season), await menuTeams(MENU.season)];
+    ctx.d = d; ctx.M = M;
+    if (!M) return `<section class="m-panel"><p class="m-empty">No map for ${MENU.season}.</p></section>`;
+    const [id, label, read] = MENU_MAP_MEASURES.find(m => m[0] === ctx.params[0]) || MENU_MAP_MEASURES[0];
+    ctx.measure = id;
+    const states = Object.entries(M.states).filter(([st]) => MENU_STATE_GRID[st]);
+    const vals = states.map(([, c]) => read(c)).filter(v => v != null);
+    const [lo, hi] = id === "mean" ? [Math.min(...vals), Math.max(...vals)] : [0, Math.max(1, ...vals)];
+    const tiles = Object.entries(MENU_STATE_GRID).map(([st, [c, r]]) => {
+      const cell = M.states[st];
+      const v = cell ? read(cell) : null;
+      const heat = v == null || hi === lo ? 0 : (0.28 + 0.72 * (v - lo) / (hi - lo)).toFixed(2);
+      const show = v == null ? "" : id === "mean" ? v.toFixed(0) : v;
+      return `<button class="m-state${v ? " has" : ""}" type="button" data-nav data-state="${st}" style="grid-column:${c + 1};grid-row:${r + 1};--m-heat:${heat}"
+        title="${st}: ${cell ? `${cell.players} players, ${cell.rated} rated${cell.mean != null ? `, mean ${cell.mean}` : ""}` : "none"}"><span>${st}</span>${show !== "" ? `<b>${show}</b>` : ""}</button>`;
+    }).join("");
+    const chip = m => `<button class="m-chip${m[0] === id ? " is-view" : ""}" type="button" data-nav data-to="#/map/${m[0]}"${m[0] === id ? ' aria-current="true"' : ""}>${_esc(m[1])}</button>`;
+    const abroad = Object.entries(M.states).filter(([st]) => !MENU_STATE_GRID[st]).reduce((n, [, c]) => n + c.players, 0);
+    const best = [...states].sort((a, b) => (read(b[1]) ?? -1) - (read(a[1]) ?? -1))[0];
+    ctx.first = best ? best[0] : null;
+    return `<div class="m-facts m-viewbar" role="group" aria-label="Shade by"><span class="m-viewlabel">SHADE BY</span>${MENU_MAP_MEASURES.map(chip).join("")}</div>
+      <div class="m-split m-split--roster">
+        <section class="m-panel" aria-label="${_esc(label)} by home state"><div class="m-statemap m-statemap--league">${tiles}</div>
+          <p class="m-foot">${MENU.season} rosters by home state, shaded by ${_esc(label.toLowerCase())}${id === "mean" ? ` (from ${lo.toFixed(0)} to ${hi.toFixed(0)})` : ""}. The
+            mean is over rated players only, and a state with fewer than ${MENU_MAP_MIN_RATED} of them is left unshaded. ${abroad ? `${abroad} players from outside the 50 states and ${M.unknown} with no state on file are not on the map. ` : ""}The map shows the
+            state, not the town. A state opens its best players and the teams that play there.</p></section>
+        <aside class="m-panel m-detail" id="m-statedetail" aria-live="polite"></aside>
+      </div>`;
+  },
+  mount(stage, ctx) {
+    const M = ctx.M, d = ctx.d, panel = stage.querySelector("#m-statedetail");
+    if (!M || !panel) return;
+    const show = st => {
+      const c = M.states[st];
+      menuStateHighlight(stage, st);
+      const teams = (M.teams_by_state[st] || []).map(id => menuTeamById(d, id)).filter(Boolean);
+      panel.innerHTML = `<h2 class="m-detail-name">${_esc(st)}</h2>
+        ${c ? `<div class="m-facts"><span><b>${c.players}</b> players</span><span>${c.rated} rated${c.mean != null ? `, mean ${c.mean}` : ""}</span><span>${c.elite} at 90+</span><span>${c.blue} four- or five-star</span></div>
+        <h3 class="m-h3">Best from ${_esc(st)}</h3>${c.top.map(([ovr, pid, name, tid, pos]) => {
+          const t = menuTeamById(d, tid);
+          return `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuPlayerPath(pid, tid)}"><span class="m-pos">${posBadge(pos)}</span>
+            <span class="m-pname">${_esc(name || "?")} <small>${t ? _esc(t.school) : ""}</small></span><span class="m-rating">${ovrPill(ovr, { season: MENU.season })}</span></button>`;
+        }).join("") || '<p class="m-empty">No rated player.</p>'}` : '<p class="m-empty">No rostered player from here.</p>'}
+        <h3 class="m-h3">FBS teams in ${_esc(st)}</h3>${teams.map(t => `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(t.id)}">
+          <span class="m-pname">${teamMark(t, "m-row-mark")} ${_esc(t.school)}</span></button>`).join("") || '<p class="m-empty">None.</p>'}`;
+    };
+    stage.addEventListener("menu:select", e => { const st = e.target.closest?.("button.m-state")?.dataset.state; if (st) show(st); });
+    if (ctx.first) show(ctx.first);
+  },
+});
 
 // ── A team's recruiting class ─────────────────────────────────────────────
 

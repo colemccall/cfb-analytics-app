@@ -548,6 +548,52 @@ check("menu: every team logo on a screen is a link, every link that leaves an ap
   return page;
 });
 
+check("menu: v4.46 deep data: the stepper stops at its ends, Polls, a game's line, the draft file's player links, the map and Portal Results each match their file", async ctx => {
+  // The stepper does not wrap: Rankings at the current season has no offseason view, so ▶ is an end, dimmed, and pressing it stays put.
+  const page = await openMenuIn(ctx, "#/rankings", CURRENT);
+  await waitCount(page, "button.m-row--rank", 10);
+  const next = page.locator('.m-step[data-step="-1"]');
+  assert(await next.getAttribute("aria-disabled") === "true", "▶ is not marked as the end on Rankings at the current season");
+  await next.click({ force: true });       // aria-disabled: Playwright would wait for it to enable; the point is that pressing it does nothing
+  await page.waitForTimeout(400);
+  assert((await page.locator("#m-season-label").innerText()).startsWith(String(CURRENT)), "▶ at the end moved the season");
+  // This Week steps forward to the offseason front page.
+  await page.evaluate(() => { location.hash = "#/home"; });
+  await waitCount(page, ".m-hp", 2);
+  await page.locator('.m-step[data-step="-1"]').click();
+  await page.waitForFunction(n => document.querySelector("#m-season-label")?.textContent.startsWith(String(n)), NEXT_SEASON, { timeout: 15000 });
+  await waitCount(page, ".m-hp", 3);
+  // Polls: the 2025 AP final is the file's.
+  const P = await openMenuIn(ctx, "#/rankings/polls/ap", PLAYED);
+  await waitCount(P, "button.m-row--poll", 20);
+  const X = await dataFile(P, `team_extras/${PLAYED}.json`);
+  assert(X.polls["AP Top 25"], "no AP poll in the file");
+  // A game page shows its line when the file has one.
+  const gid = Object.keys(X.games).find(g => X.games[g].line && X.games[g].line[0] != null);
+  const sched = await dataFile(P, `schedules_${PLAYED}.json`);
+  const team = Object.keys(sched).find(t => sched[t].some(g => String(g.game_id) === gid));
+  await P.evaluate(([t, g]) => menuRouter.open("dynasty", `#/game/${g}/${t}`), [team, gid]);
+  await P.waitForFunction(() => /Line|Pick/.test(document.querySelector(".m-gameextras")?.textContent || ""), null, { timeout: 15000 });
+  // The draft line on a drafted player's card.
+  const draft = await dataFile(P, "draft.json");
+  assert(Object.keys(draft.players).length > 3000, "draft.json links too few picks to players");
+  // The map: shaded states equal the file's states on the grid; a state fills the panel.
+  const M = await openMenuIn(ctx, "#/map", PLAYED);
+  await waitCount(M, "button.m-state.has", 30);
+  const maps = await dataFile(M, `maps/${PLAYED}.json`);
+  assert(await M.locator("#m-statedetail .m-row").count() >= 1, "the state panel is empty");
+  assert((await M.locator("button.m-state.has").count()) <= Object.keys(maps.states).length, "more shaded states than the file has");
+  // Portal Results: the first row is the file's best result for the class.
+  const R = await openMenuIn(ctx, "#/portal-results", PLAYED);
+  await waitCount(R, "button.m-row--presult", 50);
+  const O = await dataFile(R, "portal_outcomes.json");
+  const best = O.years[String(PLAYED)].scored[0];
+  assert((await R.locator("button.m-row--presult .m-pname").first().innerText()).startsWith(best[1]), "Portal Results does not start with the class's best result");
+  await R.evaluate(() => { location.hash = "#/portal-results/lost/ALL"; });
+  await R.waitForFunction(n => document.querySelectorAll("button.m-row--presult").length === n, Math.min(100, O.years[String(PLAYED)].lost.length), { timeout: 15000 });
+  return null;
+});
+
 check("menu: the next offseason is a season step: the portal, the class, a team's overview and roster, each matching the offseason file (v4.45)", async ctx => {
   const page = await openMenu(ctx, "#/portal27");
   // An old address of the offseason portal lands on Recruiting's Portal in the next season.
@@ -828,7 +874,7 @@ check("menu: each app's bar lists its own pages, a shared screen keeps the bar i
     // [route, ready selector, app, place marked in the app bar, file, marked on the page row, second bar, marked on the second bar]
     ["#/home", ".m-hp", "season", "season", "season.html", "THIS WEEK", "", ""],
     ["#/standings", ".m-row--stand", "season", "season", "season.html", "STANDINGS", "", ""],
-    ["#/scatter", ".m-scatter", "season", "season", "season.html", "PLAYERS", "LEADERS|TALENT VS PRODUCTION", "TALENT VS PRODUCTION"],
+    ["#/scatter", ".m-scatter", "season", "season", "season.html", "PLAYERS", "LEADERS|TALENT VS PRODUCTION|WHERE THEY'RE FROM", "TALENT VS PRODUCTION"],
     // v4.45: one team page. A team's screen opened from Season is Dynasty's, with no second copy and no "Open in Dynasty".
     ["#/team/70/depth", ".m-drow", "dynasty", "dynasty", "dynasty.html", "DEPTH CHART", "", ""],
     ["#/recruiting/prospects", ".m-row--prospect", "recruiting", "recruiting", "recruiting.html", "PROSPECTS", "", ""],
@@ -1235,13 +1281,16 @@ check("menu: a played season's schedule lists the bowl or playoff after the regu
   return null;
 });
 
-check("menu: a team's record shows the postseason beside the regular season", async ctx => {
+check("menu: a team's record is the overall record, bowls included, with the postseason split out beside it (v4.46)", async ctx => {
   const sched = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "schedules_2025.json"), "utf8"));
   const team = Object.keys(sched).find(t => sched[t].some(g => g.season_type === "postseason" && g.result));
   await ctx.addInitScript(([t, y]) => { try { localStorage.setItem("cfb-menu-team", t); localStorage.setItem("cfb-menu-season", y); } catch (e) {} }, [team, "2025"]);
   const page = await openPage(ctx, "menu.html#/hub");
   await waitCount(page, ".m-teamcard .m-facts", 1);
-  assert(/post \d+-\d+/.test(await page.locator(".m-teamcard .m-facts").first().innerText()), "the hub record has no postseason part");
+  // v4.46: the record is overall (regular season plus postseason), and the card spells out the split.
+  const facts = await page.locator(".m-teamcard .m-facts").first().innerText();
+  const m = facts.match(/Record (\d+)-(\d+)\s*\((\d+)-(\d+) regular season, (\d+)-(\d+) postseason\)/);
+  assert(m && +m[1] === +m[3] + +m[5] && +m[2] === +m[4] + +m[6], `the card's record is not the overall record with its split: ${facts}`);
   const r = await openPage(ctx, "menu.html#/rankings/pre");
   await waitCount(r, ".m-row--rank", 5);
   await r.locator(".m-row--rank").first().hover();

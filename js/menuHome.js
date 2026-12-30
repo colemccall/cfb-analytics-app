@@ -31,7 +31,7 @@ function menuHomeTeamRow(t, i, d) {
   const st = d.standings[t.id];
   return `<button class="m-row m-row--mini" type="button" data-nav data-list="hp-teams" data-to="${menuTeamPath(t.id)}">
       <span class="m-rank">${i}</span><span class="m-pname">${teamMark(t, "m-row-mark")} ${_esc(t.school)}</span>
-      <span class="m-num">${st ? `${st.w}-${st.l}` : "—"}</span><span class="m-num">${menuPowerText(menuTeamRankValue(t, d))}</span></button>`;
+      <span class="m-num" title="${_esc(recordTitle(st))}">${recordText(st)}</span><span class="m-num">${menuPowerText(menuTeamRankValue(t, d))}</span></button>`;
 }
 
 // A player row: position, name, his team, rating. The whole row opens his card.
@@ -110,6 +110,7 @@ function menuHomeMyTeam(d) {
 }
 
 menuRouter.register("home", {
+  offseason: "home27",               // v4.46: This Week in the offseason season is the offseason so far (menuOffseason.js)
   title: "This Week",
   crumb: () => "SEASON › THIS WEEK",
   banner: false,

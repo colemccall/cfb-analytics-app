@@ -33,6 +33,60 @@
 
 const CHANGES = [
   {
+    id: "v4.46-deep-data-records-maps-portal-results",
+    version: "v4.46",
+    date: "2026-12-29",
+    title: "Records count bowls; the stepper stops at its ends; polls, lines, weather, coaches, the draft and WEPA on the screens; a home-state map; Portal Results; list screens 4-5x lighter",
+    summary: `Owner, 2026-12-29: "post season games should be added to the teams overall record and schedule", "build everything else in the queue out completely", "determine why the 2027 is not available", and "look at each season's transfer portal, looking to see who panned out and who did not, especially based on previous year's output or expectations".
+      - Why 2027 was not available: (1) the public site is the main branch, still v4.37; everything since v4.38, 2027 included, is on the hub-overhaul branch, which is not pushed. (2) Locally, ▶ on 2026 wrapped to 2008 on every page without an offseason view, so 2027 read as missing. The stepper now stops at both ends, dims the end arrow, and its tooltip says where the offseason is; This Week gained a 2027 view (the offseason front page), so five pages reach it.
+      - Records: a team's record everywhere (the team card, Rankings, Standings, the schedule band and panels, This Week, a game's header) is the overall record, bowls and playoff games included; the tooltip splits regular season from postseason. The postseason games were already on the schedule, under a POSTSEASON divider.
+      - Team history listed 2026 twice for 138 of 139 teams: its export ignored the engine filter (one engine per team-season). Fixed and re-exported; 2,585 rows to 2,447, every remaining row identical to one before.
+      - Script 29 exports data on disk that showed nowhere: the AP, Coaches and committee polls (Rankings › Polls, which had said none existed); a game's line, total, cover and weather; the head coach, his season and his record at the school; expected wins; returning production; every NFL draft pick 2008-2026; WEPA and success rates 2014-2025; and a home-state map per season. Each sits on the screen where its question is asked: a line on the game, a pick on the player card and the team's History, the coach and poll on the Overview.
+      - Maps: Season › Players › Where They're From (every rostered player by home state, shaded by players, mean rating, 90+ or blue-chip recruits) and the same map under every roster.
+      - Portal Results (Recruiting): each portal class 2021-2025 judged one season later against players who stayed, with who beat expectations, who fell short and who earned no rating at the new school.
+      - Speed: the list screens read players_slim_{season}.json, the same rows cut to the 30 fields they use and stored by column. This Week 23.5 to 10.8 MB, Players 20.6 to 5.5 MB.
+      - Script 28 links 6 of the 7 portal names that a roster held twice, and the 2027 Roster drops every copy.`,
+    motivation: `The queue named at the end of v4.45 (postseason records, the stats build-out, maps, slim player files, the script 28 fix) plus the owner's Portal Results idea, all asked for together. The 2027 question was answered by measuring rather than guessing: git log origin/main is v4.37, and a headless walk showed the wrap.`,
+    did: [
+      { what: "menuRouter.seasonRange() and a clamped stepSeason; menuChrome.setHeader marks the end arrow aria-disabled with a tooltip; home registers offseason: home27, a new screen in menuOffseason.js", why: "The wrap from 2026 to 2008 was what made 2027 look missing locally.", cost: "A reader who used ▶ to jump to 2008 now steps back instead." },
+      { what: "leagueData.recordText() returns the overall record; recordTitle() the split; every record display uses them; the team card prints the split beside the record", why: "A team that won its bowl showed a record without it.", cost: "None measured; the regular-season record is still in the tooltip and on the card." },
+      { what: "Script 12 export_team_history applies the engine filter; team_history.json re-exported by that function alone", why: "The history listed 2026 twice (edge and projected rows).", cost: "None: every remaining row was already in the file." },
+      { what: "scripts/29_export_extras.py: team_extras/{season}.json (polls, coach, marks, lines, weather), team_extras/by_team.json, draft.json, player_extras/{season}.json, maps/{season}.json", why: "The data was harvested (script 09) and not shown.", cost: "5.0 MB on disk in all; a team page fetches about 0.1 MB more." },
+      { what: "Screens: Rankings › Polls (chips by poll and week, OURS beside), a team's Overview marks (coach, AP, expected wins, returning), History columns (AP final, coach, drafted) and a drafted list, a game's line and weather (page and schedule panel), the card's draft line and WEPA panel", why: "Each question answered where it is asked.", cost: "The Overview and History rows are denser; the History table has nine columns." },
+      { what: "Season › Players › Where They're From and menuRosterMap under each roster, on the existing state tile map", why: "Maps where the data supports them: home state, no coordinates.", cost: "A state's mean is unshaded below 20 rated players." },
+      { what: "Script 24 writes portal_outcomes.json (every judged mover, every mover with no rating after, and the checks); Recruiting › Portal Results", why: "The owner's idea; the residual already existed per player.", cost: "272 KB file; no new model." },
+      { what: "utils.store.write_app_players_slim, called by script 12 beside players_{season}.json; dataLoader.fetchSeasonPlayersSlim; Players, Talent vs Production, This Week's hidden-gem story and the card's production percentile read it", why: "Two files were most of every list screen's download.", cost: "data/ grows by 26.1 MB (19 slim files)." },
+      { what: "Script 28: a name held twice on one roster with one position group links the copy with the 2026 games, then the one with a history; also_ids lists the rest; --offline rebuilds from the newest frozen day without a download", why: "Zion Jones was listed as both left and back in v4.45; the app had patched it by name.", cost: "One entry (Keno Jones, Troy) is still ambiguous." },
+      { what: "METHODS team-game-extras and portal-results (new) and offseason-2027 (linking), mirrored in FORMULAS.md and ALTERNATIVES.md; PIPELINE_INVARIANTS names 24, 28, 29 and the slim file; guide: page-map, page-portal-results, Polls, records, the stepper", why: "The site has to explain what changed.", cost: "None." },
+      { what: "Contract TestV446DeepData (history once per season, slim equals full, extras games in the schedule, result = after − expected); smoke: one new check, the record and page-row checks updated", why: "Guards for each new file.", cost: "None." },
+    ],
+    tried: [
+      { what: "Slim player files as one object per row", result: "2026: 8.9 MB. By column (field names once): 3.0 MB.", verdict: "rejected" },
+      { what: "Shading a state's mean over all its rated players", result: "North Dakota's 5 rated players topped the 2025 map at 72.", verdict: "rejected" },
+      { what: "Linking a duplicated portal name to the returning (older) id", result: "The 2026 games sat on the newer id in 3 of the 5 cases with games.", verdict: "rejected" },
+      { what: "Judging a portal mover against carry-forward (before = expected)", result: "MAE 10.55 against 9.63 for the stayer-matched expectation, and it credits every P4 to G5 mover for the level drop.", verdict: "rejected" },
+      { what: "Hometown dots on a downloaded US outline", result: "Hometowns are city and state names, without coordinates, and it needed a download.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Team history rows (138 of 139 teams listed 2026 twice)", before: "2,585", after: "2,447, no team-season twice" },
+      { label: "This Week (#/home), cold, season 2026", before: "23.5 MB", after: "10.8 MB" },
+      { label: "Players (#/players)", before: "20.6 MB", after: "5.5 MB" },
+      { label: "players_slim_2026 / players_slim_2025", before: "18.0 / 14.5 MB (full)", after: "3.0 / 1.8 MB; 899,202 cells checked equal to the full file" },
+      { label: "Portal names linked (2027 file)", before: "1,818 of 1,873; 7 ambiguous", after: "1,824; 1 ambiguous" },
+      { label: "Portal Results: expected vs carry-forward, MAE", before: "10.55 (carry-forward)", after: "9.63" },
+      { label: "Portal Results: a result's persistence", before: "—", after: "r = −0.151 with the next season (shuffled: −0.058 to 0.051); beat by 12+: −1.08 next season; fell 12+ short: +1.80" },
+      { label: "Lines on schedule games", before: "not shown", after: "2013-2025: 567-944 a season; 2026: 53" },
+    ],
+    gates: [
+      { check: "pytest", result: "755 passed, 1 failed: the known recruiting-basis test (open since v4.20). The class-year contract test failed once on the new slim files (a column-stored file under the players_* glob) and was taught the shape; script 12's own players_* glob would have listed each season twice and now matches players_[0-9]* only" },
+      { check: "UI smoke (full)", result: "92/95 (540 s). Failing, all three since before v4.38: the team weekly chart's grade markers, the player weekly table rows, the whatif.html tour" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 180/180; registry: no warning on this entry)" },
+    ],
+    unfixed: `The public site still has none of v4.38 to v4.46: pushing and merging the hub-overhaul branch is the owner's decision. 2026 has betting lines for 53 games and no weather, and the against-the-spread record ends at 2025: the source has not filled them, and nothing was fetched in this pass. 848 draft picks (17.5%) carry no player id, so they are counted but cannot open a card. WEPA and success stop at 2025. This Week is 10.8 MB, against the plan's 2 MB: trajectory.json (2.8 MB) and recruiting_roi.json (1.8 MB) are each read whole for one story. A team page is still about 2.7 MB at 2026 against a 1 MB target. One portal name is still ambiguous, and the rosters that hold a player twice are not fixed upstream: the duplicate ids come from the roster build, not script 28. Portal Results judges a mover against stayers of his old position group, so a position change is judged against the wrong peers. The three long-standing smoke failures (two weekly panels, the What If tour) are not fixed. The playoff model in the backlog was not started.`,
+    methods: ["team-game-extras", "portal-results", "offseason-2027"],
+    files: ["js/config.js", "js/menuRouter.js", "js/menuChrome.js", "js/menuHome.js", "js/menuOffseason.js", "js/leagueData.js", "js/dataLoader.js", "js/menuScreens.js", "js/menuScreensLeague.js", "js/menuScreensTeam.js", "js/menuScreensPages.js", "js/menuScreensRatings.js", "js/menuScreensClass.js", "js/menuStorylines.js", "js/menuGame.js", "js/guide.js", "js/methods.js", "css/menu.css", "menu.html", "tools/ui-smoke/smoke.mjs", "data/team_extras/", "data/player_extras/", "data/maps/", "data/draft.json", "data/portal_outcomes.json", "data/players_slim_*.json", "data/team_history.json", "data/offseason_2027.json", "pipeline: scripts/12, 24, 28, 29, utils/store.py, tests/test_export_contract.py, tests/test_offseason_2027.py, docs/FORMULAS.md, ALTERNATIVES.md, PIPELINE_INVARIANTS.md"],
+  },
+  {
     id: "v4.45-offseason-step-fewer-hand-offs",
     version: "v4.45",
     date: "2026-12-29",
