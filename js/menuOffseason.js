@@ -56,9 +56,21 @@ function menuPoolCareer(x) {
   }).join("");
 }
 
+const MENU_DEMAND_DRIVER = { production: "his play", pedigree: "recruiting", unproven: "unproven" };   // v4.52: what drives a demand reading
+
+// v4.52: a demand cell, shared by the Portal and the Board: the chance he lands at a Power school (pipeline script 30), with what
+// drives it said only when it is not his own play. `demand` is the file's players map; a dash when he has no reading.
+function menuDemandCell(demand, x) {
+  const r = x.player_id && demand ? demand[String(x.player_id)] : null;
+  if (!r) return '<span class="m-demand trio-na" title="No reading: not linked to a roster">—</span>';
+  const pct = v => Math.round(v * 100);
+  const tip = `Where players like him landed, 2021-2026: a Power school ${pct(r[0])}%, Group of Five ${pct(r[1])}%, no FBS school ${pct(r[2])}%. Driven by ${MENU_DEMAND_DRIVER[r[3]]}.`;
+  return `<span class="m-demand" title="${_esc(tip)}"><b>${pct(r[0])}%</b>${r[3] !== "production" ? `<small>${_esc(MENU_DEMAND_DRIVER[r[3]])}</small>` : ""}</span>`;
+}
+
 // One portal entrant: rank in the list, name and class year, position, from → to (logos are links only through the row, which opens
 // his card when he has one, else the team he left), the day he entered, his rating to date.
-function menuPoolRow(d, x, i) {
+function menuPoolRow(d, x, i, demand) {
   const from = x.from_team_id != null ? menuTeamById(d, x.from_team_id) : null;
   const to = x.to_team_id != null ? menuTeamById(d, x.to_team_id) : null;
   const dest = x.player_id ? menuPlayerPath(x.player_id, x.from_team_id) : from ? menuTeamPath(from.id) : null;
@@ -66,11 +78,11 @@ function menuPoolRow(d, x, i) {
   const side = (t, name, empty) => t ? `${teamMark(t, "m-row-mark")}<span>${_esc(t.school)}</span>` : `<span class="${name ? "" : "m-note"}">${_esc(name || empty)}</span>`;
   return `<button class="m-row m-row--pool" type="button" data-nav${dest ? ` data-to="${dest}"${toSeason}` : ""} title="Entered ${_esc(x.portal_date || "")}">
       <span class="m-rank">${i + 1}</span>
-      <span class="m-pname">${_esc(x.name)}${x.class_year ? ` <small>yr ${x.class_year}</small>` : ""}</span>
+      <span class="m-pname m-pname--two"><b>${_esc(x.name)}</b><small>${x.class_year ? `yr ${x.class_year} · ` : ""}entered ${menuPoolDate(x.portal_date)}</small></span>
       <span class="m-pos">${posBadge(x.position_group || x.position)}</span>
       <span class="m-pool-move">${side(from, x.from_school, "?")}${to || x.to_school ? `<i>→</i>${side(to, x.to_school, "")}` : ""}</span>
-      <span class="m-num">${menuPoolDate(x.portal_date)}</span>
       <span class="m-pool-career">${menuPoolCareer(x)}</span>
+      ${menuDemandCell(demand, x)}
       <span class="m-rating">${menuPoolPill(x)}</span></button>`;
 }
 
@@ -79,7 +91,7 @@ function menuPoolView(ctx) {
   const q = _menuPoolQuery.trim().toLowerCase();
   const shown = ctx.pool.filter(x => !q || [x.name, x.from_school, x.to_school].some(s => String(s || "").toLowerCase().includes(q)));
   return {
-    rows: shown.slice(0, 300).map((x, i) => menuPoolRow(ctx.d, x, i)).join("") || `<p class="m-empty">Nobody matches${q ? ` "${_esc(_menuPoolQuery.trim())}"` : ""}.</p>`,
+    rows: shown.slice(0, 300).map((x, i) => menuPoolRow(ctx.d, x, i, ctx.demand)).join("") || `<p class="m-empty">Nobody matches${q ? ` "${_esc(_menuPoolQuery.trim())}"` : ""}.</p>`,
     count: `${shown.length.toLocaleString()} of ${ctx.pool.length.toLocaleString()}`,
   };
 }
@@ -90,33 +102,40 @@ menuRouter.register("portal27", {
   crumb: () => "RECRUITING › PORTAL",
   offseasonOf: r => `#/portal${r.params.length ? `/${r.params.join("/")}` : ""}`,
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })),
-                  active: ctx.pos || "ALL", go: id => menuRouter.go(`#/portal/${id}/${ctx.status || "all"}`) }),
+                  active: ctx.pos || "ALL", go: id => menuRouter.go(`#/portal/${id}/${ctx.status || "all"}${ctx.sort === "demand" ? "/demand" : ""}`) }),
   async render(ctx) {
-    const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
+    const [O, d, demand] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null)]);
     ctx.d = d; ctx.team = menuMyTeam(d); _menuPoolWeek = d.live?.through_week ?? null;
+    ctx.demand = demand?.players || null;
+    const sortBy = ctx.sort = ctx.params[2] === "demand" && ctx.demand ? "demand" : "rating";
+    const p4 = x => (x.player_id && ctx.demand?.[String(x.player_id)]?.[0]) ?? -1;
     if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
     const pos = ctx.pos = CONFIG.FILTER_POSITIONS.includes(ctx.params[0]) ? ctx.params[0] : "ALL";      // the past portal's tabs share the address
     ctx.status = ["all", "open", "committed"].includes(ctx.params[1]) ? ctx.params[1] : "all";
     ctx.pool = O.pool
       .filter(x => pos === "ALL" || (x.position_group && matchesPosition(x.position_group, pos)))
       .filter(x => ctx.status === "all" || (ctx.status === "committed") === (x.to_team_id != null || !!x.to_school))
-      .sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
+      .sort((a, b) => (sortBy === "demand" ? p4(b) - p4(a) : 0) || (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
     const P = O.portal, view = menuPoolView(ctx);
-    const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${id}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
+    const tail = sortBy === "demand" ? "/demand" : "";
+    const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${id}${tail}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
+    const sort = (id, label) => `<button class="m-chip${sortBy === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal/${pos}/${ctx.status}${id === "demand" ? "/demand" : ""}"${sortBy === id ? ' aria-current="true"' : ""}>${label}</button>`;
     return `<div class="m-facts m-viewbar"><span><b>${P.entries.toLocaleString()}</b> entries</span><span>${P.from_fbs.toLocaleString()} from FBS</span>
         <span>${P.rated_2026.toLocaleString()} rated in ${CONFIG.CURRENT_SEASON}</span><span>${P.committed_to_fbs.toLocaleString()} committed to an FBS team</span><span class="m-note">through ${menuPoolDate(P.latest_entry)}</span></div>
       <section class="m-panel m-list" aria-label="${MENU_NEXT} transfer portal">
-        <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}
+        <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}${ctx.demand ? `<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Best rated")}${sort("demand", "Most wanted")}` : ""}
           <input class="m-input" id="m-oq" type="search" placeholder="Search a player or a school" aria-label="Search the ${MENU_NEXT} portal" autocomplete="off" value="${_esc(_menuPoolQuery)}" data-nav>
           <span class="m-count" id="m-ocount" aria-live="polite">${view.count}</span></div>
-        <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span title="The school he is leaving, and where he has committed once he has">FROM → TO</span><span>ENTERED</span><span title="His ratings in earlier seasons, the five most recent">EARLIER</span><span>${CONFIG.CURRENT_SEASON}</span></div>
+        <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span title="The school he is leaving, and where he has committed once he has">FROM → TO</span><span title="His ratings in earlier seasons, the five most recent">EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span></div>
         <div id="m-orows">${view.rows}</div>
       </section>
       <p class="m-foot">Every entry in the ${MENU_NEXT} portal so far, best ${CONFIG.CURRENT_SEASON} rating first (the first 300 shown; search to find the rest).
         The rating is what he earned in ${CONFIG.CURRENT_SEASON} to date, at the school he is leaving; a dash is a player with no ${CONFIG.CURRENT_SEASON} rating
         (FCS, unlinked or barely played), not a zero. Earlier shows his last five seasons before ${CONFIG.CURRENT_SEASON} in the ratings, wherever he played
-        (point at one for the school and games). No ${MENU_NEXT} rating or projection exists yet. A row opens his card.</p>
-      <div class="m-linkrow">${menuGo("library", "How this file is built", "#/methods/offseason-2027", { compact: true })}</div>`;
+        (point at one for the school and games). ${ctx.demand ? `Demand is his chance of landing at a Power school, from where 2021-2026 entrants
+        like him landed; it runs a few points low (more entrants land each year) and it is not a price. ` : ""}No ${MENU_NEXT} rating or projection exists yet.
+        A row opens his card.</p>
+      <div class="m-linkrow">${menuGo("library", "How this file is built", "#/methods/offseason-2027", { compact: true })}${ctx.demand ? menuGo("library", "How demand is read", "#/methods/portal-demand", { compact: true }) : ""}</div>`;
   },
   mount(stage, ctx) {
     const q = stage.querySelector("#m-oq");

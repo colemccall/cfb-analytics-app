@@ -8,7 +8,6 @@
 const BOARD_STORE = "cfb-board";   // localStorage: { team_id: [key, ...] }, the last list per school
 const BOARD_MAX = 40;              // targets one list holds; a longer address is unwieldy to share
 let _boardPos = "ALL", _boardQuery = "", _boardStatus = "open", _boardSort = "rating";
-const BOARD_DRIVER = { production: "his play", pedigree: "recruiting", unproven: "unproven" };
 
 // A portal entry's key on a list: his player id when he is linked, else his name and the school he left, folded to letters and digits.
 function boardKey(x) {
@@ -95,14 +94,9 @@ function boardNeedsHtml(needs) {
   </tbody></table></div>`;
 }
 
-// v4.52: his demand cell: the chance he lands at a Power school (pipeline script 30), and what drives it. A dash when he has no
-// reading (not linked to a ${CONFIG.CURRENT_SEASON} roster).
+// v4.52: his demand cell (menuDemandCell, shared with the Portal).
 function boardDemand(ctx, x) {
-  const r = x.player_id ? ctx.demand[String(x.player_id)] : null;
-  if (!r) return '<span class="m-demand trio-na" title="No reading: not linked to a roster">—</span>';
-  const tip = `Where players like him landed, 2021-2026: a Power school ${Math.round(r[0] * 100)}%, Group of Five ${Math.round(r[1] * 100)}%, no FBS school ${Math.round(r[2] * 100)}%. Driven by ${BOARD_DRIVER[r[3]]}.`;
-  // What drives it is said only when it is not his own play, the usual case (1,018 of 1,928), so the column is not a repeated label.
-  return `<span class="m-demand" title="${_esc(tip)}"><b>${Math.round(r[0] * 100)}%</b>${r[3] !== "production" ? `<small>${_esc(BOARD_DRIVER[r[3]])}</small>` : ""}</span>`;
+  return menuDemandCell(ctx.demand, x);
 }
 
 // One portal row on the board: his card (or the school he left) behind the name, the move, his ratings, and the add or remove button.

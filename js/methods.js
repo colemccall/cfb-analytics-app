@@ -917,6 +917,7 @@ it lets the model see how selected its own training population is.`,
       { label: "Consequence of half-stretching the spread", value: "decline is under-called at every level — 66% projected to decline at 90+, against 81% historically" },
       { label: "Interrupted careers are treated more generously, not less", value: "mean projected change +6.06 vs +3.55 for clean careers" },
       { label: "OL", value: "not projected at all — 2,902 rows carry no rating of ours (provenance not_projected); until 2026-10-27 they also carried EA's opinion" },
+      { label: "Movers, provisional (v4.52): the 2026 projection against 2026 ratings to date, 6+ games", value: "844 who changed schools: model 6.76, carry-forward 8.93; 1,899 who stayed: 6.55 against 9.56. Intervals over-cover (87.6% and 90.7%) and the projection runs 2.1 to 2.7 low; ratings to date are not final, so scripts/validate_projection_movers.py --final repeats it after the season closes" },
     ],
     limits: `The model does not know who a player played FOR, that he transferred, or where he
       transferred to. It knows who he played AGAINST, because EDGE is opponent-adjusted per game.
@@ -943,6 +944,7 @@ it lets the model see how selected its own training population is.`,
     ],
     changelog: [
       { version: "v4.5", change: "Intervals are per position rather than per family; the reliability-scaled version was built first and rejected on coverage." },
+      { version: "v4.52", change: "A transfer-only check (scripts/validate_projection_movers.py), the gate the portal Board's 2027 projection must pass; provisional on ratings to date. Season-close order in docs/RUNBOOK_SEASON_CLOSE.md." },
     ],
     source: "docs/HOW_PROJECTIONS_WORK.md",
   },

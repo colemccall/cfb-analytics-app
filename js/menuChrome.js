@@ -35,6 +35,11 @@ menuChrome.build = function (root) {
       <button class="m-brand" type="button" data-nav data-app="front" data-to="#/apps" aria-label="CFB Analytics: all apps"><span class="m-brand-mark" aria-hidden="true">CFB</span><span class="m-brand-name">CFB Analytics</span></button>
       <nav class="m-appsnav" id="m-appsnav" aria-label="Apps"></nav>
       <div class="m-appbar-end">
+        <div class="m-season" id="m-season" role="group" aria-label="Season">
+          <button class="m-step" type="button" data-nav data-step="1" aria-label="Previous season">◀</button>
+          <span class="m-season-label" id="m-season-label"></span>
+          <button class="m-step" type="button" data-nav data-step="-1" aria-label="Next season">▶</button>
+        </div>
         <button class="m-iconbtn" id="m-mode" type="button" data-nav></button>
         <button class="m-iconbtn" id="m-more" type="button" data-nav data-nav-more aria-haspopup="dialog">All pages</button>
       </div>
@@ -44,11 +49,6 @@ menuChrome.build = function (root) {
       <div class="m-titles">
         <div class="m-crumb" id="m-crumb"></div>
         <h1 class="m-title" id="m-title">Home</h1>
-      </div>
-      <div class="m-season" id="m-season">
-        <button class="m-step" type="button" data-nav data-step="1" aria-label="Previous season">◀</button>
-        <span class="m-season-label" id="m-season-label"></span>
-        <button class="m-step" type="button" data-nav data-step="-1" aria-label="Next season">▶</button>
       </div>
       <nav class="m-nav" id="m-nav" aria-label="Pages"></nav>
     </div>
@@ -104,8 +104,10 @@ menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
   this.el.crumb.textContent = menuCrumbForApp(crumb, route);
   this.el.crumb.hidden = menuCrumbRepeats(this.el.crumb.textContent, title, this.hereLabels || []);
   this.el.season.hidden = season == null;
-  this.el["season-label"].textContent = season == null ? "" :
-    `${season}${menuIsOffseason(season) ? " · OFFSEASON" : !CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? " · PROJECTED" : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
+  // v4.52: the tag is its own span, so a phone's app bar can show the year alone (the tag stays in the tooltip).
+  const tag = season == null ? "" : menuIsOffseason(season) ? "OFFSEASON" : !CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? "PROJECTED" : "";
+  this.el["season-label"].innerHTML = season == null ? "" : `${season}${tag ? `<span class="m-season-tag"> · ${tag}</span>` : ""}`;
+  this.el["season-label"].title = season == null ? "" : `${season}${tag ? ` ${tag.toLowerCase()}` : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
   // v4.46: the arrows stop at the ends, and ▶ on the newest season of a screen with no offseason view says where the offseason is.
   if (season != null) {
     const [oldest, newest] = menuRouter.seasonRange();

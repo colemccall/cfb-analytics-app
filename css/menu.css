@@ -154,7 +154,6 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 }
 .m-banner { grid-column: 1; grid-row: 1; margin-right: 0.9rem; }
 .m-titles { grid-column: 2; grid-row: 1; min-width: 0; }
-.m-season { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 1rem; }
 .m-nav { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 0.1rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--m-line); }
 .m-nav[hidden] { display: none; }
 .m-banner {
@@ -173,16 +172,17 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
   font-size: clamp(1.45rem, 2.4vw, 2rem); line-height: 1.1; letter-spacing: 0.03em; margin: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* v4.52: the season stepper sits in the app bar with the site's other controls: the season is the whole site's, not one screen's. */
 .m-season {
-  display: flex; align-items: center; gap: 0.2rem; padding: 0.1rem; color: var(--m-text);
+  display: flex; align-items: center; gap: 0.2rem; padding: 0.1rem; color: var(--m-text); height: 2.1rem;
   border: 1px solid var(--m-line); border-radius: 6px; background: var(--m-panel-bot);
 }
 .m-season[hidden] { display: none; }
 .m-season-label {
   font-family: var(--font-display); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
-  font-size: var(--fs-md); min-width: 7.5rem; text-align: center;
+  font-size: var(--fs-sm); min-width: 7.5rem; white-space: nowrap; text-align: center;
 }
-.m-step { background: transparent; border: 0; width: 2rem; height: 2rem; color: var(--m-muted); font-size: var(--fs-sm); border-radius: 4px; }
+.m-step { background: transparent; border: 0; width: 1.9rem; height: 1.9rem; color: var(--m-muted); font-size: var(--fs-sm); border-radius: 4px; }
 .m-step:hover { color: var(--m-text); background: var(--m-bg-0); }
 .m-step[aria-disabled="true"] { opacity: 0.35; cursor: default; }
 .m-step[aria-disabled="true"]:hover { background: transparent; color: var(--m-muted); }
@@ -930,7 +930,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-start .tier-rows { margin: 0.5rem 0 0.8rem; }
 
 /* ── The next offseason (v4.42, hub plan phase 5): the portal list, the class, a team's outlook. ── */
-.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(9rem, 1fr) 3.2rem minmax(0, 1.2fr) 4.2rem 12rem 3.6rem; column-gap: 0.7rem; }
+.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(9rem, 1fr) 3.2rem minmax(0, 1.2fr) 12rem 4.2rem 3.6rem; column-gap: 0.7rem; }   /* v4.52: the entry date moved under the name; DEMAND took its column */
 .m-pool-career { display: flex; gap: 0.35rem; justify-content: flex-end; align-items: end; }
 .m-yrb { display: grid; justify-items: center; gap: 2px; }
 .m-yrb i { font-style: normal; font-size: var(--fs-label); letter-spacing: 0.04em; color: var(--m-muted); line-height: 1; }
@@ -971,6 +971,10 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-board-pick { display: flex; align-items: center; gap: 0.6rem; }
 .m-board-pick select { min-width: 12rem; }
 .m-rowhead.m-row--board, .m-row--board { grid-template-columns: 3.2rem minmax(10rem, 1fr) 12rem 4.8rem 3.6rem 5.4rem; column-gap: 0.7rem; }
+.m-pname--two { display: grid; min-width: 0; line-height: 1.25; }        /* v4.52: name, then class year and entry date */
+.m-pname--two b, .m-pname--two small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-pname--two b { font-weight: 600; }
+.m-pname--two small { color: var(--m-muted); }
 .m-demand { display: grid; justify-items: center; line-height: 1.15; }      /* v4.52: P(Power) and what drives it */
 .m-demand b { font-family: var(--font-display); font-weight: 800; }
 .m-demand small { font-size: var(--fs-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--m-muted); }
@@ -1014,7 +1018,8 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-connects li > span:last-child { grid-column: 1 / -1; color: var(--m-muted); }
   .m-mark { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   /* v4.39: on a phone the five places move to a bar along the bottom (thumb reach), and the app bar keeps the brand and the buttons. */
-  .m-appbar { padding: 0 1rem; height: 3rem; gap: 0.6rem; }
+  .m-appbar { padding: 0 0.75rem; height: 3rem; gap: 0.4rem; }
+  .m-appbar-end { gap: 0.35rem; }   /* v4.52: the season stepper shares the phone's app bar */
   .m-brand-name { display: none; }
   .m-appsnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; justify-content: space-around; gap: 0; height: 3.4rem;
     background: var(--m-panel-bot); border-top: 1px solid var(--m-line); }
@@ -1024,6 +1029,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-toast { bottom: 4.4rem; }
   .m-header { padding: 0.45rem 1rem 0; }
   .m-season-label { min-width: 3.4rem; }
+  .m-season-tag { display: none; }     /* v4.52: the app bar on a phone holds the year alone; the tag is in its tooltip and the page says it */
   .m-title { font-size: 1.35rem; white-space: normal; }   /* a long name takes two lines rather than an ellipsis */
   .m-banner { margin-right: 0.6rem; }
   .m-banner::before { height: 2.2rem; }
@@ -1144,3 +1150,4 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-list .m-row--portal > :nth-child(7) { display: block; }              /* a team's Transfers: HOME is a .m-pmeta, which the phone rule hid from the row only */
   .m-list .m-rowhead.m-row--prospect > span:nth-child(4) { display: block; }  /* STARS: the phone rule hid it from the header only */
 }
+@media (min-width: 901px) and (max-width: 1240px) { .m-brand-name { display: none; } .m-appbar { gap: 0.8rem; padding: 0 1.4rem; } }   /* v4.52: with the season stepper in the app bar, the wordmark gives way below 1240px so every app stays in view */

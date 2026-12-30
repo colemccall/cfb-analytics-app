@@ -33,6 +33,50 @@
 
 const CHANGES = [
   {
+    id: "v4.53-portal-demand-stepper-projection-check",
+    version: "v4.53",
+    date: "2026-12-30",
+    title: "Demand on the Portal page; the season stepper moves to the app bar; a transfer-only check of the projection; the season-close runbook",
+    summary: `Owner, 2026-12-30: "add the portla page, work on the 2027 projection, mvoe the season selector where it should be, then help me
+      explore NIL soruce".
+      Portal. Recruiting › Portal in the offseason gains the Demand column and a Most wanted sort, shared with the Board (menuDemandCell). To make
+      room, the entry date moved under the name (class year · entered Dec 28) and the ENTERED column went; names now sit on their own line, so
+      1 of 300 truncates at 1024 px (219 did with the date beside the name).
+      Season stepper. It sat in each screen's title row; it now sits in the app bar with Light and All pages, because the season is the
+      whole site's setting, not one screen's. It saves no row (the title row's height is the team disc and the title). Below 1240 px the
+      wordmark gives way so all five apps stay in view; on a phone the stepper shows the year alone (the tag is in its tooltip) and the
+      bar's spacing tightens, so All pages is not clipped (it was by 3 px).
+      2027 projection. It cannot be built yet: the ratings store has no rated 2026 rows (the site's 2026 is the live rating), so the
+      season-close chain has to run first, after the title game. Written as docs/RUNBOOK_SEASON_CLOSE.md. What can be measured now was:
+      the plan requires the Board's projection to beat carry-forward for players who change schools. scripts/validate_projection_movers.py
+      judges the published 2026 projection against 2026 ratings to date: movers 6.76 against 8.93, stayers 6.55 against 9.56. Provisional,
+      and its intervals over-cover (87.6%), so the check is repeated on final ratings before anything ships.`,
+    motivation: `The owner's four asks; the projection one answered with what can be measured before the season ends.`,
+    did: [
+      { what: "Portal: Demand column, Best rated / Most wanted (#/portal/{pos}/{status}/demand), date under the name, two-line name cell", why: "Owner: demand on the Portal page.", cost: "The ENTERED column is gone; the date is still on every row." },
+      { what: "Season stepper in the app bar; wordmark hidden 901-1240 px; year-only label and tighter spacing on a phone", why: "Owner: the selector where it should be.", cost: "On a phone the OFFSEASON / PROJECTED tag is in the tooltip only." },
+      { what: "scripts/validate_projection_movers.py; METHODS projection evidence and changelog; HOW_PROJECTIONS_WORK.md mirror", why: "The Board's projection gate, measurable now.", cost: "None." },
+      { what: "docs/RUNBOOK_SEASON_CLOSE.md (pipeline)", why: "No season-close order existed.", cost: "None." },
+    ],
+    tried: [
+      { what: "The stepper beside the page row", result: "Same height as the title row; it reads as one screen's control", verdict: "rejected" },
+      { what: "A provisional 2027 projection from live 2026 ratings", result: "Not built: the model trains on finished seasons, and 2026's last games are not played", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Portal names truncated at 1024 px (of 300)", before: "219 with the date beside the name", after: "1" },
+      { label: "Phone app bar (375 px)", before: "All pages clipped by 3 px", after: "fits (9 px to spare)" },
+      { label: "Projection, movers (844)", before: "unmeasured", after: "model 6.76, carry-forward 8.93, coverage 87.6% (provisional)" },
+    ],
+    gates: [
+      { check: "pytest", result: "777 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "99/99 (227 s)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 194/194; registry: no new warning)" },
+    ],
+    unfixed: `No 2027 projection: it waits for the season-close chain after the title game and for the movers check on final ratings. The projection's intervals over-cover against ratings to date; whether that is the comparison or the model is unsettled. Demand still reads live 2026 ratings; moving it to finished ratings needs its test re-run. No NIL source: options are being compared with the owner, nothing downloaded.`,
+    methods: ["projection", "portal-demand"],
+    files: ["js/menuOffseason.js", "js/menuBoard.js", "js/menuChrome.js", "css/menu.css", "js/methods.js", "js/config.js", "menu.html", "pipeline: scripts/validate_projection_movers.py, docs/RUNBOOK_SEASON_CLOSE.md, docs/HOW_PROJECTIONS_WORK.md"],
+  },
+  {
     id: "v4.52-portal-demand",
     version: "v4.52",
     date: "2026-12-30",
