@@ -85,12 +85,24 @@ function menuCrumbForApp(crumb, route) {
   return steps.filter((s, i) => s !== steps[i - 1]).join(" › ");
 }
 
+// v4.51 (declutter): true when every step of a breadcrumb is already on screen: its first the app the app bar underlines, each
+// other a page a bar underlines or the title. "RECRUITING › BOARD" under an underlined Recruiting and Board says nothing; a step
+// that names something no bar shows ("DYNASTY › PLAYER" on a card) keeps the breadcrumb.
+function menuCrumbRepeats(text, title, hereLabels) {
+  const parts = String(text || "").split(" › ").filter(Boolean);
+  if (!parts.length) return true;
+  const apps = MENU_BAR_APPS.map(a => a[1].toUpperCase());
+  const seen = new Set([...hereLabels, String(title || "").toUpperCase()]);
+  return parts.every((p, i) => (i === 0 && apps.includes(p)) || seen.has(p));
+}
+
 // Draws the header from a description: { title, crumb, team, season }. `team` is a
 // team row with a colour; its banner is the block in the top-left corner.
 menuChrome.setHeader = function ({ title, crumb, team, season, route }) {
   this.drawNav(route, team);
   this.el.title.textContent = title;
   this.el.crumb.textContent = menuCrumbForApp(crumb, route);
+  this.el.crumb.hidden = menuCrumbRepeats(this.el.crumb.textContent, title, this.hereLabels || []);
   this.el.season.hidden = season == null;
   this.el["season-label"].textContent = season == null ? "" :
     `${season}${menuIsOffseason(season) ? " · OFFSEASON" : !CONFIG.LIVE_SEASONS.includes(season) && isProjectedSeason(season) ? " · PROJECTED" : ""}`;   // v4.38: no "IN PROGRESS" (owner, 2026-12-29: the season is nearly over and the to-date marks already say so)
@@ -132,9 +144,9 @@ const MENU_APPS = {
     subs: { "#/players": [["Leaders", "#/players", ["players"]], ["Talent vs Production", "#/scatter", ["scatter"]], ["Where They're From", "#/map", ["map"]]] } },
   whatif: { label: "What If", title: "College Football What If", file: "whatif.html", start: "#/whatif/start", screens: ["whatif"],
     pages: [["What If", "#/whatif/start", ["whatif"]], ["Real rankings", "#/rankings", [], null, "season"]] },
-  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal", screens: ["recruiting", "portal", "portal27", "class27", "portal-results"],
+  recruiting: { label: "Recruiting & Portal", title: "CFB Analytics · Recruiting & Portal", file: "recruiting.html", start: "#/portal", screens: ["board", "recruiting", "portal", "portal27", "class27", "portal-results"],
     // v4.45: the 2027 offseason is these pages one season step forward, not pages of its own.
-    pages: [["Portal", "#/portal", ["portal"]], ["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
+    pages: [["Portal", "#/portal", ["portal"]], ["Board", "#/board", ["board"]], ["Classes", "#/recruiting", ["recruiting"], r => r.params[0] !== "prospects"], ["Prospects", "#/recruiting/prospects", ["recruiting"], r => r.params[0] === "prospects"],
             ["Portal Results", "#/portal-results", ["portal-results"]]] },
 };
 const MENU_APP_ORDER = ["dynasty", "season", "whatif", "recruiting"];
@@ -164,10 +176,11 @@ function menuAppFor(route, pathApp = menuAppOfPath()) {
 }
 
 // v4.45: whether a page belongs in the rows for the season being viewed: always, except in the offseason season, where only a page
-// one of whose screens has an offseason view is listed.
+// one of whose screens has an offseason view is listed. v4.51: a page whose screens all exist only in the offseason is the reverse.
 function menuPageInSeason(ids) {
-  if (!menuIsOffseason(MENU.season)) return true;
-  return (ids || []).some(id => menuScreens[id] && menuScreens[id].offseason);
+  const has = key => (ids || []).some(id => menuScreens[id] && menuScreens[id][key]);
+  if (!menuIsOffseason(MENU.season)) return !(ids || []).length || (ids || []).some(id => !(menuScreens[id] && menuScreens[id].offseasonOnly));
+  return has("offseason") || has("offseasonOnly");          // v4.51: an offseason-only page (Board) is listed in the offseason alone
 }
 
 // The pages of a list as { label, to, here, app }.
@@ -237,6 +250,7 @@ menuChrome.drawNav = function (route, team) {
     return `<button class="m-appbtn m-appbtn--${id}${id === place ? " is-here" : ""}" type="button" data-nav data-app="${id === "library" ? "front" : id}" data-to="${to}"${id === place ? ' aria-current="page"' : ""}><i class="m-appdot" aria-hidden="true"></i>${_esc(label)}</button>`;
   }).join("");
   const { top, sub } = this.bars(app, route, team);
+  this.hereLabels = [...top, ...sub].filter(p => p.here).map(p => String(p.label).toUpperCase());   // v4.51: menuCrumbRepeats reads these
   this.el.nav.hidden = !top.length;
   this.el.nav.innerHTML = top.map(p => menuNavButton(p, "m-navbtn")).join("");
   const bar = this.el.subnav;

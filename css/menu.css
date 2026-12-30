@@ -930,9 +930,12 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-start .tier-rows { margin: 0.5rem 0 0.8rem; }
 
 /* ── The next offseason (v4.42, hub plan phase 5): the portal list, the class, a team's outlook. ── */
-.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(0, 1fr) 3.6rem minmax(0, 1.4fr) 4.2rem 10rem 3.6rem; }
-.m-pool-career { display: flex; gap: 0.55rem; justify-content: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.m-pool-career i { font-style: normal; color: var(--m-muted); }
+.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(9rem, 1fr) 3.2rem minmax(0, 1.2fr) 4.2rem 12rem 3.6rem; column-gap: 0.7rem; }
+.m-pool-career { display: flex; gap: 0.35rem; justify-content: flex-end; align-items: end; }
+.m-yrb { display: grid; justify-items: center; gap: 2px; }
+.m-yrb i { font-style: normal; font-size: var(--fs-label); letter-spacing: 0.04em; color: var(--m-muted); line-height: 1; }
+.m-yrb .ovr-badge { min-width: 2.1rem; padding: 0.1rem 0.3rem; }
+.m-nr { background: transparent; border: 1px dashed var(--m-line); color: var(--m-muted); }
 .m-pool-move { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: var(--fs-sm); }
 .m-pool-move > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-pool-move i { font-style: normal; color: var(--m-muted); }
@@ -951,6 +954,24 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-resid { font-weight: 700; }
 .m-resid.is-up { color: var(--m-app-recruiting); }   /* green, with its own light-mode value */
 .m-resid.is-down { color: var(--m-accent); }
+
+/* v4.51: Recruiting › Board, the offseason school workbench */
+.m-board { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem; align-items: start; }
+.m-board-side { display: grid; gap: 1rem; }
+.m-board-pick { display: flex; align-items: center; gap: 0.6rem; }
+.m-board-pick select { min-width: 12rem; }
+.m-rowhead.m-row--board, .m-row--board { grid-template-columns: 3.2rem minmax(10rem, 1fr) 12rem 3.6rem 5.4rem; column-gap: 0.7rem; }
+.m-row--board { display: grid; align-items: center; gap: 0.5rem; }
+.m-row--board.is-on { box-shadow: inset 3px 0 0 var(--m-app-recruiting); }
+.m-board-who { display: grid; text-align: left; background: transparent; border: 0; color: inherit; padding: 0; cursor: pointer; min-width: 0; }
+.m-board-who b, .m-board-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-board-who small { color: var(--m-muted); display: flex; align-items: center; gap: 0.35rem; }
+.m-board-move { white-space: nowrap; }
+.m-board-add { justify-self: end; }
+.m-row--target { grid-template-columns: 2rem minmax(0, 1fr) auto auto; }
+.m-board-needs td.is-up { color: var(--m-app-recruiting); font-weight: 700; }
+.m-board-needs td.is-down { color: var(--m-accent); font-weight: 700; }
+.m-board-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--m-line); border-radius: 6px; }
 .m-rowhead.m-row--poll, .m-row--poll { grid-template-columns: 2.4rem minmax(0, 1fr) 4rem 4rem 3.6rem; }   /* v4.46: Rankings › Polls */
 .m-rowhead.m-row--r27, .m-row--r27 { grid-template-columns: 3.2rem minmax(0, 1fr) 5rem 3.6rem; }   /* v4.45: a roster in the offseason season */
 .m-outlook-facts { gap: 0.6rem 2rem; }
@@ -969,6 +990,9 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-lead, .m-start-grid { grid-template-columns: minmax(0, 1fr); }
   .m-outlook { grid-template-columns: minmax(0, 1fr); }
   .m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 1.6rem minmax(0, 1fr) 3.2rem 3.4rem; }
+  .m-board { grid-template-columns: minmax(0, 1fr); }
+  .m-rowhead.m-row--board, .m-row--board { grid-template-columns: 2.6rem minmax(0, 1fr) 3.4rem 4.6rem; }
+  .m-row--board > :nth-child(3), .m-rowhead.m-row--board > :nth-child(3) { display: none; }
   .m-row--pool > :nth-child(4), .m-row--pool > :nth-child(5), .m-row--pool > :nth-child(6), .m-rowhead.m-row--pool > :nth-child(4), .m-rowhead.m-row--pool > :nth-child(5), .m-rowhead.m-row--pool > :nth-child(6) { display: none; }
   .m-apps, .m-steps { grid-template-columns: minmax(0, 1fr); }
   .m-appcard, .m-startstep { padding: 0.75rem 0.8rem 0.7rem; gap: 0.4rem; }
@@ -1107,3 +1131,4 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-list .m-row--portal > :nth-child(7) { display: block; }              /* a team's Transfers: HOME is a .m-pmeta, which the phone rule hid from the row only */
   .m-list .m-rowhead.m-row--prospect > span:nth-child(4) { display: block; }  /* STARS: the phone rule hid it from the header only */
 }
+@media (min-width: 901px) and (max-width: 1360px) { .m-board { grid-template-columns: minmax(0, 1fr); } .m-board-side { order: -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }   /* v4.51: the list needs the width; the side goes above it */

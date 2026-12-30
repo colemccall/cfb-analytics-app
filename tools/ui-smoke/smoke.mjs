@@ -566,6 +566,56 @@ check("menu: v4.47 light screens: the landing, This Week, Standings and a roster
   return null;
 });
 
+check("menu: v4.51 the Board: offseason only, add and remove keep the scroll, the list survives a reload, a shared link does not overwrite it", async ctx => {
+  const page = await openMenuIn(ctx, "#/board/68", NEXT_SEASON);
+  await waitCount(page, "#m-board-rows .m-row--board", 20);
+  const tabs = (await page.locator(".m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
+  assert(tabs.includes("BOARD"), `the offseason's pages are ${tabs}`);
+  assert((await page.locator("#m-season-label").innerText()).startsWith(`${NEXT_SEASON}`), "the Board is not in the offseason season");
+  // Add two from far down the list: the list stays where it was, and the side and the count follow.
+  const stage = page.locator(".m-stage");
+  await stage.evaluate(el => { el.scrollTop = 900; });
+  // Buttons already on screen, clicked in the page: Playwright's own click scrolls its target into view first.
+  const keys = await page.evaluate(() => [...document.querySelectorAll("#m-board-rows .m-board-add")]
+    .filter(b => { const r = b.getBoundingClientRect(); return r.top > 250 && r.bottom < innerHeight - 20; }).slice(0, 2).map(b => b.dataset.board));
+  assert(keys.length === 2, "no two Add buttons on screen after scrolling");
+  for (const k of keys) await page.evaluate(key => document.querySelector(`#m-board-rows [data-board="${key}"]`).click(), k);
+  assert(Math.abs(await stage.evaluate(el => el.scrollTop) - 900) < 40, "adding a player moved the list");
+  assert((await page.locator("#m-board-n").innerText()).trim() === "2", "the count is not 2");
+  assert(await page.locator("#m-board-side .m-row--target").count() === 2, "the target list does not have the two players");
+  assert(page.url().endsWith(`/68/${keys.join("~")}`), `the address does not carry the list: ${page.url()}`);
+  const listed = await page.evaluate(() => [...document.querySelectorAll(".m-board-needs tbody td:nth-child(5)")].reduce((n, td) => n + (Number(td.textContent) || 0), 0));
+  assert(listed === 2, `the by-position LIST column adds to ${listed}`);
+  await page.reload();
+  await waitCount(page, "#m-board-side .m-row--target", 2);
+  // A link carrying another list shows it, says so, and leaves the kept list alone until asked.
+  await page.evaluate(k => { location.hash = `#/board/68/${k}`; }, keys[0]);
+  await page.waitForSelector("#m-board-note", { timeout: 10000 });
+  assert((await page.evaluate(() => JSON.parse(localStorage.getItem("cfb-board"))["68"].length)) === 2, "a shared link overwrote the kept list");
+  await page.locator("[data-board-mine]").click();
+  assert(await page.locator("#m-board-side .m-row--target").count() === 2, "Back to mine did not restore the list");
+  // No arrow and no "uncommitted" for a player still in the portal (owner, 2026-12-30).
+  assert(!(await page.locator("#m-board-rows").innerText()).match(/uncommitted/i), "the Board says uncommitted");
+  // The Board is not a page in a played season.
+  const p2 = await openMenuIn(ctx, "#/portal", CURRENT);
+  await waitCount(p2, "button.m-row--portal", 5);
+  const t2 = (await p2.locator(".m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase());
+  assert(!t2.includes("BOARD"), `the Board is listed in ${CURRENT}: ${t2}`);
+  return page;
+});
+
+check("menu: v4.51 a breadcrumb that only repeats the underlined app and page is hidden; one naming something else is kept", async ctx => {
+  for (const hash of ["#/rankings", "#/team/68/roster", "#/portal"]) {
+    const page = await openMenuIn(ctx, hash, CURRENT);
+    await page.waitForTimeout(1500);
+    assert(await page.locator("#m-crumb").isHidden(), `${hash} still shows its breadcrumb`);
+  }
+  const page = await openMenuIn(ctx, "#/home", CURRENT);
+  const ok = await page.evaluate(() => menuCrumbRepeats("SEASON › THIS WEEK", "x", ["THIS WEEK"]) && !menuCrumbRepeats("DYNASTY › PLAYER", "Jo Smith", ["OVERVIEW"]));
+  assert(ok, "menuCrumbRepeats does not keep a step no bar shows");
+  return page;
+});
+
 check("menu: v4.48-v4.49 a team page and its roster read their own files: no whole schedule, photo map, live player list or weekly file", async ctx => {
   const heavy = /\/data\/(schedules_\d+|headshots|live_players_\d+|weekly_teams_\d+)\.json/;
   for (const [hash, ready] of [["#/team/68", "#m-weekly .m-tl"], ["#/team/68/roster", "button.m-row--roster"], ["#/home", "#m-stories .m-story"]]) {
@@ -641,17 +691,17 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   assert(/recruiting\.html$/.test(new URL(page.url()).pathname), "the portal is not in Recruiting");
   assert((await page.locator("#m-season-label").innerText()).startsWith(`${NEXT_SEASON}`), "the season stepper does not show the next season");
   const rows = (await page.locator(".m-nav .m-navbtn").allInnerTexts()).map(t => t.toUpperCase()).join("|");
-  assert(rows === "PORTAL|CLASSES|PROSPECTS", `Recruiting's pages are ${rows}`);
+  assert(rows === "PORTAL|BOARD|CLASSES|PROSPECTS", `Recruiting's pages are ${rows}`);
   assert(await page.locator("button.m-row--pool").count() === Math.min(300, O.pool.length), "the portal list is not the file's entries (first 300)");
   assert((await page.locator("#m-ocount").innerText()).includes(O.pool.length.toLocaleString()), "the count does not match the file");
   // Best rating first, and a missing rating is a dash, never a zero.
   const top = [...O.pool].filter(x => x.rating_2026 != null).sort((a, b) => b.rating_2026 - a.rating_2026)[0];
   assert((await page.locator("button.m-row--pool .m-pname").first().innerText()).startsWith(top.name), "the list does not start with the best-rated entrant");
-  // v4.50: the Earlier column is his last three seasons in the file, rounded, labelled by year.
+  // v4.50-v4.51: the Earlier column is his last five seasons in the file, each a badge under its year.
   const sorted = [...O.pool].sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
   const at = sorted.slice(0, 300).findIndex(x => (x.career || []).some(r => r[1] != null));
   assert(at >= 0, "no listed entrant has an earlier rated season");
-  const want = sorted[at].career.slice(-3).map(r => `’${String(r[0]).slice(2)} ${r[1] == null ? "—" : Math.round(r[1])}`).join(" ");
+  const want = sorted[at].career.slice(-5).map(r => `’${String(r[0]).slice(2)} ${r[1] == null ? (r[4] === "withheld" ? "NR" : "—") : Math.round(r[1])}`).join(" ");
   const got = (await page.locator("button.m-row--pool .m-pool-career").nth(at).innerText()).replace(/\s+/g, " ").trim();
   assert(got === want, `the Earlier column shows "${got}", the file says "${want}"`);
   await page.locator("#m-oq").fill(top.name);

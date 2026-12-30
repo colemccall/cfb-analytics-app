@@ -145,7 +145,9 @@ menuRouter.stepSeason = function (step) {
 // further, into the offseason (CONFIG.OFFSEASON_SEASONS).
 menuRouter.seasonRange = function () {
   const def = this.current && menuScreens[this.current.id];
-  return [CONFIG.FIRST_SEASON, def && def.offseason ? Math.max(CONFIG.CURRENT_SEASON, ...CONFIG.OFFSEASON_SEASONS) : CONFIG.CURRENT_SEASON];
+  const off = Math.max(CONFIG.CURRENT_SEASON, ...CONFIG.OFFSEASON_SEASONS);
+  if (def && def.offseasonOnly) return [off, off];          // v4.51: a screen that exists only in the offseason (Recruiting › Board)
+  return [CONFIG.FIRST_SEASON, def && def.offseason ? off : CONFIG.CURRENT_SEASON];
 };
 
 // A visible, retryable error: role=alert text and a Retry button that renders the route again
@@ -171,10 +173,11 @@ menuRouter.render = async function () {
     return this.render();
   }
   // A screen with no offseason view shows the current season instead; one with a view shows that view in the offseason season.
+  // v4.51: a screen that exists only in the offseason (offseasonOnly) opens in it.
   if (menuIsOffseason(MENU.season)) {
     if (def && def.offseason) def = menuScreens[def.offseason];
-    else { MENU.season = CONFIG.CURRENT_SEASON; menuSaveState(); }
-  }
+    else if (!(def && def.offseasonOnly)) { MENU.season = CONFIG.CURRENT_SEASON; menuSaveState(); }
+  } else if (def && def.offseasonOnly) { MENU.season = Math.max(...CONFIG.OFFSEASON_SEASONS); menuSaveState(); }
   // v4.45: each history entry remembers the season it was drawn in, so Back from a player's card (a current-season screen) to a
   // team's offseason view returns to the offseason. What If's own entries ({ wi: true }) keep their mark.
   try {

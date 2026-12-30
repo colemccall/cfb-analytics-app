@@ -33,6 +33,56 @@
 
 const CHANGES = [
   {
+    id: "v4.51-board-badges-declutter",
+    version: "v4.51",
+    date: "2026-12-30",
+    title: "Recruiting › Board, a school's 2027 target list; earlier seasons as rating badges; no arrow for uncommitted players; breadcrumbs that repeat the bars are hidden; today's portal",
+    summary: `Owner, 2026-12-30: "lets proceed with the portla market plan and the hub overhaul together"; then "i hate how the earlier ratings are
+      visaulzied for transfers. lets try to use badges ... up to 5 additonal badges, right justified"; then "if they are uncommitted, no need to have
+      an arrow and uncommited ... also start the portla havrst scirpt again".
+      Board (docs/PLAN_2027_PORTAL_MARKET.md §2b). In the offseason season only, Recruiting gains a Board page: pick a school, go through the portal
+      (its own players left out), add players to a target list, and see the school by position: back, left, in (transfers and class), on the list,
+      net. The list is the address (#/board/{team}/{key~key}), so a link shares it; the browser keeps the last list per school, and a link with
+      another list says so and keeps yours until asked. Adding updates the row, the side and the count in place, so the portal list keeps its scroll.
+      The one computed thing is the level move per player: Power, Group of Five or FCS, Power being the earned rating's higher tier, the same 68 teams
+      as SEC, Big Ten, Big 12, ACC and Notre Dame in 2026. No rating, price, demand or projection is on the page.
+      Earlier is now up to five rating badges, each under its year, right-aligned, on the Portal and the Board; a lineman's withheld season is an NR
+      badge, not a dash. An uncommitted player shows the school he is leaving and nothing else; the arrow and destination appear once he commits.
+      Declutter: a breadcrumb is hidden when every step of it is the underlined app, an underlined page or the title. That is every screen measured,
+      and it bought 1 to 8 px each, less than the 15 px the v4.39 plan estimated, because the title row's height is set by the team banner and the
+      season stepper beside it.
+      Portal. Script 28's online run returned the cached 2026-12-29 rows and froze them as 2026-12-30: the API cache has no expiry. That snapshot was
+      set aside (not deleted) and the script now always skips the cache for its cycle. Today: 2,939 entries (+125), 1,980 from FBS, 1,929 linked,
+      4 committed.`,
+    motivation: `The plan's first buildable step, and the owner's two readability calls on the portal list.`,
+    did: [
+      { what: "js/menuBoard.js: the board screen; offseasonOnly screens in the router (open in the offseason season, stepper fixed there) and the page rows (listed only then)", why: "A school workbench from data on disk.", cost: "One more page under Recruiting in the offseason; none in a played season." },
+      { what: "menuPoolCareer: up to five ovrPill badges with the year above; NR for a withheld lineman; Earlier column 12rem (five badges) on the Portal and the Board", why: "Owner: badges, up to five, right-aligned.", cost: "From → To is about 25 px narrower at 1024 px; long names truncate as before." },
+      { what: "Portal: no arrow or 'uncommitted' before a commitment", why: "Owner request.", cost: "None." },
+      { what: "menuCrumbRepeats: the breadcrumb is hidden when it repeats the bars and the title", why: "Hub declutter, plan §7.", cost: "None: no screen measured had a breadcrumb naming something not already on screen." },
+      { what: "scripts/28_offseason_2027.py adds its cycle to CFB_REFRESH_YEARS on an online run", why: "A cached second-day run froze stale rows under a new date.", cost: "Two API requests a run, as intended." },
+      { what: "Guide page-board; offseason-2027 METHODS changelog and FORMULAS.md; smoke checks for the Board (offseason only, scroll kept, reload, shared link) and the breadcrumb rule", why: "The site explains the new page.", cost: "None." },
+    ],
+    tried: [
+      { what: "Redrawing the whole screen after each Add", result: "Reset the list to the top (900 px to 0 measured).", verdict: "rejected" },
+      { what: "A Move column of its own on the Board", result: "Squeezed the name to 'Kari…' at 1024 px; the move now reads in the line under the name.", verdict: "rejected" },
+      { what: "Levels from a hard-coded conference list", result: "The earned rating already groups the power teams; the two agree on all 68 in 2026, and the tier follows realignment without an edit.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Content start at 1024x768 (10 screens)", before: "148-200 px with breadcrumb", after: "148-199 px: 1-8 px saved each" },
+      { label: "Board at 1024x768", before: "n/a", after: "0 of 200 rows overflow; no sideways scroll; at 375 px, 0 of 50" },
+      { label: "Portal file, 2026-12-30", before: "2,814 entries (the cached 12-29 rows)", after: "2,939 entries, 1,929 linked" },
+    ],
+    gates: [
+      { check: "pytest", result: "770 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "99/99 (219 s), two new checks" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 193/193; registry: no new warning)" },
+    ],
+    unfixed: `The Board has no demand reading, projection or NIL figure: the demand score is the plan's next step and must beat two baselines out of sample first; NIL waits for a source the owner approves. The target list is kept in one browser. The breadcrumb change bought almost nothing; the header's height is the banner and the stepper, and moving the stepper into the top bar is the larger lever, not attempted. The stale 2026-12-30 snapshot is in the session scratchpad, not in data/raw.`,
+    methods: ["offseason-2027"],
+    files: ["js/menuBoard.js", "js/menuOffseason.js", "js/menuRouter.js", "js/menuChrome.js", "js/guide.js", "js/methods.js", "js/config.js", "css/menu.css", "menu.html", "tools/ui-smoke/smoke.mjs", "data/offseason_2027.json", "data/offseason_2027_head.json", "pipeline: scripts/28_offseason_2027.py, docs/FORMULAS.md"],
+  },
+  {
     id: "v4.50-portal-earlier-seasons",
     version: "v4.50",
     date: "2026-12-30",

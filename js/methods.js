@@ -2119,6 +2119,7 @@ scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped
     ],
     changelog: [{ version: "v4.38", change: "New: the 2027 portal pool, the 2027 class and per-team offseason counts." },
                 { version: "v4.46", change: "A name held twice on one roster is linked when both rows share a position group (6 of 7); also_ids lists the other copies; --offline rebuilds from the newest frozen day." },
+                { version: "v4.51", change: "Recruiting › Board reads this file: per school, back / left / in by position, and a level move per player (Power, Group of Five, FCS: the earned rating's two tiers, identical to SEC, Big Ten, Big 12, ACC and Notre Dame in 2026, 68 teams). Script 28 now always skips the API cache for the cycle: a second day's run had returned the first day's rows." },
                 { version: "v4.50", change: "Each linked entry carries career, its earlier seasons 2020-2025 (1,119 of 1,824 have one; 1.74 seasons each); the Portal's Earlier column shows the last three. One pre-2020 clash dropped: an FAU player id with 2016-2019 and 2024-2025 rows." }],
     source: "scripts/28_offseason_2027.py; data/offseason_2027.json; data/raw/portal_2027/; tests/test_offseason_2027.py",
   },
