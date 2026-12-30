@@ -739,7 +739,8 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   // v4.56: its depth chart: no portal entrant and nobody past a fifth year on it, fourth-years flagged, the incoming class added.
   await page.evaluate(() => { location.hash = "#/team/13/depth"; });
   await waitCount(page, ".m-group .m-drow", 5);
-  const off = await page.locator(".m-group .m-drow .m-pname b").allInnerTexts();
+  const off = await page.locator(".m-group .m-drow .m-dname").allInnerTexts();
+  assert(off.length > 0 && off.every(n => n.trim() && !/^[A-Z]{1,3}\n/.test(n)), "the depth chart's names did not read");
   const leftNames = new Set(left.map(x => x.name));
   const oldNames = new Set(roster.filter(p => p.class_year >= 5).map(p => p.name));
   assert(!off.some(n => leftNames.has(n.trim()) || oldNames.has(n.trim())), "a portal entrant or a fifth-year+ is on the 2027 depth chart");
@@ -747,6 +748,11 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   const recruitsOff = await page.locator(".m-group .m-drow small", { hasText: "freshman" }).count();
   assert(!cls || recruitsOff > 0, "no incoming recruit on the 2027 offense");
   assert(await page.locator(".m-depth-flag").count() > 0 === roster.some(p => p.class_year === 4 && !leftNames.has(p.name)), "fourth-years are not flagged");
+  // v4.58: a draft-eligible offensive player above 85 is a draft or transfer candidate.
+  const offGroups = new Set(["QB", "RB", "WR", "TE"]);
+  const cands = roster.filter(p => p.class_year >= 3 && p.class_year <= 4 && (p.live_rating ?? -1) > 85 && offGroups.has(p.position_group) && !leftNames.has(p.name)).map(p => p.name);
+  const shown = await page.locator(".m-drow", { has: page.locator(".m-depth-flag", { hasText: "draft or transfer candidate" }) }).locator(".m-dname").allInnerTexts();
+  assert(cands.every(n => shown.some(s => s.trim() === n)) && shown.length === cands.length, `candidates ${cands.join(", ")} shown as ${shown.join(", ")}`);
   // A screen with no offseason view (Rankings) shows the current season; the old outlook address lands on the Overview.
   await page.evaluate(() => menuRouter.open("season", "#/rankings"));
   await waitCount(page, "button.m-row--rank", 10);

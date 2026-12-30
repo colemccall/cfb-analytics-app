@@ -33,6 +33,42 @@
 
 const CHANGES = [
   {
+    id: "v4.58-depth-chart-draft-candidates",
+    version: "v4.58",
+    date: "2026-12-30",
+    title: "2027 depth chart: draft-eligible players rated above 85 marked as draft or transfer candidates",
+    summary: `Owner, 2026-12-30: "if the player is draft eligible and over an 85, flag as a probable transfer or draft candidate in the 2027 depth
+      chart view". Draft-eligible is a third or fourth year (three seasons out of high school; fifth-years are already off the chart); the 85
+      is his 2026 rating to date, the number the 2026 pages show. Measured first: of 1,178 such player-seasons 2021-2025, 46.7% were back at
+      the school the next season, 28.3% were drafted, 12.6% transferred and 12.5% left with no recorded pick, against 59.1% back below 85.
+      So the mark says "draft or transfer candidate", not "probable": 53% leaving is barely more than half, and the tooltip carries the
+      numbers. It replaces the fourth-year "may not be back" mark on the same row. 138 players carry it on 2026 rosters.`,
+    motivation: `The owner's request.`,
+    did: [
+      { what: "MENU_DRAFT_YEAR / MENU_DRAFT_RATING and the candidate mark in menuDepth27Rows / menuDepth27Row; group heads count candidates", why: "The request.", cost: "None." },
+      { what: "scripts/research/draft_candidate_outcomes.py", why: "The measurement behind the tooltip, rerunnable.", cost: "None." },
+      { what: "Smoke: every draft-eligible offensive player above 85 not in the portal carries the mark, and no one else", why: "Guard the rule.", cost: "None." },
+      { what: "Depth-chart names in their own element (.m-dname); the v4.56 smoke assertion read avatar initials with each name", why: "Its \"no portal entrant or fifth-year on the chart\" test compared \"DR\\nDylan Riley\" with \"Dylan Riley\", so it could not fail; it now reads names alone, and passes.", cost: "None." },
+    ],
+    tried: [
+      { what: "Label it \"probable\"", result: "53.3% of past candidates left: more likely than not, but only just", verdict: "rejected" },
+      { what: "Remove candidates from the chart", result: "46.7% were back", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Draft-eligible 85+, next season (2021-2025, n=1,178)", before: "-", after: "back 46.7%, drafted 28.3%, transferred 12.6%, gone 12.5%" },
+      { label: "Draft-eligible below 85 (n=14,332)", before: "-", after: "back 59.1%, drafted 1.7%, transferred 18.2%, gone 21.0%" },
+      { label: "Candidates on 2026 rosters", before: "-", after: "138" },
+    ],
+    gates: [
+      { check: "pytest", result: "791 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "100/100 (299 s)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 202/202; registry: no new warning)" },
+    ],
+    unfixed: `Draft links cover 82.5% of picks, so the drafted share is a floor. Class year from a first FBS season can read too young. The 85 is on the live 2026 rating, which runs above the finished one. Underclassmen who declare early are not distinguished from seniors. The mark is on the depth chart only, not the 2027 Roster or the Portal.`,
+    methods: ["depth-chart-2027"],
+    files: ["js/menuOffseason.js", "js/methods.js", "tools/ui-smoke/smoke.mjs", "pipeline: scripts/research/draft_candidate_outcomes.py, docs"],
+  },
+  {
     id: "v4.57-conferences-every-season-teams-years",
     version: "v4.57",
     date: "2026-12-30",

@@ -2096,6 +2096,7 @@ prospects    = matched recruits sorted by national_rank, first 400`,
     ],
     formula: `back      = roster - portal entrants (by id, also_ids, else name) - {class_year >= 5}
 flagged   = back with class_year == 4                              ("may not be back")
+candidate = back with class_year 3 or 4 and live 2026 rating > 85  ("draft or transfer candidate"; replaces the fourth-year mark, v4.58)
 arriving  = portal entries with to_team_id == team  +  class.teams[team].players
 group     = DEPTH_SLOTS_MENU unit; recruit position OT/IOL -> OL, others as listed; ATH and LS: no group
 order     = projection 2027 if any, else live 2026 rating, best first; then the rest by composite grade, then stars
@@ -2115,14 +2116,19 @@ class shown = 2027's (2026 class year + 1; FR for a recruit)`,
     evidence: [
       { label: "Boise State, 2026-12-30", value: "114 on the 2026 roster: 20 in the portal, 14 fifth-year or more removed, 81 back (with 4th-years flagged), 16 recruits arriving" },
       { label: "Return rate by class year, 2016-2025 rosters", value: "FR 77.5%, SO 77.0%, JR 75.3%, SR 63.9%, 5th 42.8%, 6th 23.1%" },
+      { label: "Draft-eligible (3rd/4th year) and rated above 85, next season, 2021-2025 (scripts/research/draft_candidate_outcomes.py)", value: "n=1,178: back 46.7%, drafted 28.3%, transferred 12.6%, gone with no recorded pick 12.5%; below 85: back 59.1%, drafted 1.7%" },
+      { label: "Candidates on 2026 rosters", value: "138 draft-eligible players rated above 85 to date (68 of them fourth-years)" },
     ],
-    limits: `**Not an official depth chart and not a 2027 roster.** No source holds depth data; the order is the ratings'. Graduation, the
+    limits: `**A candidate is a coin flip, not a departure:** 46.7% of past candidates were back. Draft links cover 82.5% of picks, so some of
+      the 12.5% "gone" were drafted unlinked. Class year from a first FBS season is a floor, so some eligible players read as too young. The
+      85 is on the 2026 rating to date, which runs about 2.8 above the same season rated as finished. **Not an official depth chart and not a 2027 roster.** No source holds depth data; the order is the ratings'. Graduation, the
       draft, players who quit and the rest of the portal window are not known, so the chart is thinner than the team will be in places
       and fuller in others. The fifth-year rule is an assumption. Recruits and offensive linemen have no number and are ordered by
       recruiting grade only. A recruit listed as an athlete or long snapper is not placed in a group (the page counts them). Portal
       commitments are only those CFBD records (4 on 2026-12-30).`,
     changelog: [
       { version: "v4.56", change: "Added: the Depth Chart steps to 2027." },
+      { version: "v4.58", change: "Draft-eligible players rated above 85 marked as draft or transfer candidates." },
     ],
   },
   {
