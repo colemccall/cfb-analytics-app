@@ -72,7 +72,7 @@ function menuNoRatingWhy(p, season) {
 // for the season, or only this filter matched nobody. `filtered` is the message for the last.
 function menuEmptyRosterWhy(all, team, filtered) {
   if (all.length) return filtered;
-  if (dataFailed(`rosters_${MENU.season}.json`)) return "The roster file did not load. Use Retry.";
+  if (dataFailed(rosterFile(team && team.id, MENU.season))) return "The roster file did not load. Use Retry.";
   return `No roster is on file for ${team ? team.school : "this team"} in ${MENU.season}.`;
 }
 
@@ -286,7 +286,7 @@ menuRouter.register("player", {
     if (!p && rows.length) p = rows[rows.length - 1];     // a link to a season he has no row in: his latest season
     ctx.d = d;
     if (!p) {
-      const failed = dataFailures().filter(f => f.file === playerCardFile(pid) || f.file === `rosters_${MENU.season}.json`);
+      const failed = dataFailures().filter(f => f.file === playerCardFile(pid) || f.file === rosterFile(parseInt(ctx.params[1]) || MENU.teamId, MENU.season));
       return menuErrorPanel(failed.length
         ? `His data did not load (${failed.map(f => `${f.file}: ${f.message}`).join(", ")}).`
         : `He is not on the ${MENU.season} roster and has no ratings row in any season.`, true);

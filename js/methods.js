@@ -2066,7 +2066,7 @@ prospects    = matched recruits sorted by national_rank, first 400`,
       class. Nothing in the file is a 2027 rating or projection: those come after the title game, once a transfer term has passed its backtest.`,
     inputs: [
       { name: "Portal", source: "CFBD /player/portal?year=2027, through utils/api_client (cached); the raw rows frozen daily to data/raw/portal_2027/{date}.json, never rewritten", coverage: "2,814 entries; 2,556 dated in December 2026" },
-      { name: "2026 rosters", source: "data/rosters_2026.json (the app export): player_id, name, position group, class year, live_rating, live_status", coverage: "every FBS team" },
+      { name: "2026 rosters", source: "data/rosters/2026/{team_id}.json (the app export; rosters_2026.json until v4.44): player_id, name, position group, class year, live_rating, live_status", coverage: "every FBS team" },
       { name: "2027 class", source: "CFBD /recruiting/players?year=2027", coverage: "3,437 recruits, 3,234 committed (2,820 to FBS schools)" },
       { name: "Return rates", source: "rosters_2023 to rosters_2026: who on one season's roster is on any FBS roster the next", coverage: "47,735 player-seasons" },
     ],

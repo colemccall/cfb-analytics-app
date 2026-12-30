@@ -1,7 +1,7 @@
 // menuScreensRatings.js — two screens brought into the menu from the classic site (v4.25): a team's Ratings page (the breakdown, the
 // offensive line rated as a unit, the team's per-game numbers) and the talent-versus-production scatter.
 //
-// Both read files the site already ships (team_ratings.json through fetchTeams, team_stats_{season}.json, the season's player file)
+// Both read files the site already ships (team_ratings/{season}.json through fetchTeams, team_stats_{season}.json, the season's player file)
 // and invent nothing: a number the data does not hold is a dash, never a zero, and a withheld one says why.
 //
 // Must never contain: fetch calls (dataLoader.js owns those) or routing logic.

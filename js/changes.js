@@ -33,6 +33,48 @@
 
 const CHANGES = [
   {
+    id: "v4.44-hub-phase-4-per-screen-files",
+    version: "v4.44",
+    date: "2026-12-29",
+    title: "Hub overhaul phase 4, first pass: a team page downloads 2.7 MB instead of 18.7, because rosters, team ratings and the live players are split into the pieces a screen draws",
+    summary: `Phase 4 of docs/PLAN_2026-12_HUB_OVERHAUL.md ("a screen loads only what it draws"). Measured first, on a cold visit at 1280×800 (tools/ui-smoke/measure_loads.mjs): every screen paid a 6.6 MB base before drawing anything. It fetched team_ratings.json (3.5 MB, every season, to use one) and live_2026.json (1.8 MB, of which 1.6 MB was a player list no header uses), and a team page, a roster or a player card also fetched the league's rosters_2026.json (11.1 MB) to draw one team. Three exports are now written as pieces:
+      - rosters/{season}/{team_id}.json, about 80 KB a team, for 19 seasons;
+      - team_ratings/{season}.json, 0.16 MB for 2026;
+      - live_{season}.json without its player list (0.13 MB), with the list in live_players_{season}.json, fetched only by This Week, The Season, the weekly panels and Players.
+      utils/store.py is the only writer (write_app_rosters, write_app_team_ratings, write_app_live), used by scripts 12, 17 and refresh_earned. Each writer removes the whole file it replaces, so the app cannot read a stale whole file beside fresh pieces, and data/ did not grow (648.8 MB before and after). The existing files were converted once by scripts/split_app_exports.py, which read every piece set back and compared it with its whole file before deleting it. Scripts 19, 21, 22 and 28, validate_playoff_markers and the tests read through store.read_app_*, which put the whole back together, so every contract check still judges the whole export.`,
+    motivation: `Owner, 2026-12-29: performance matters more than results issues. The plan's targets: This Week ≤ 2 MB parsed (it was 19.5), a team page ≤ 1 MB (it was 10.9), data/ not larger.`,
+    did: [
+      { what: "utils/store.py: write_app_rosters / read_app_rosters, write_app_team_ratings / read_app_team_ratings, write_app_live / read_app_live", why: "One place owns the app's file layout; persistence stays in store.py.", cost: "Scripts and tests that read these files must go through the readers; a raw json.load of the old name now fails." },
+      { what: "Script 12 writes rosters and team ratings through the store writers; scripts 17 and refresh_earned write the app's live copy through write_app_live (the pipeline's computed/live_{season}.json stays whole)", why: "The writers are the single source; nothing has to remember to split.", cost: "None measured." },
+      { what: "scripts/split_app_exports.py: a one-time conversion of the files on disk, verified piece by piece against the whole", why: "Re-running scripts 12 and 17 would also rewrite every other export. This changes only the layout, and the check proves it changed nothing else.", cost: "A script that has done its job; it is safe to re-run and does nothing once the files are split." },
+      { what: "App: fetchTeams reads team_ratings/{season}.json; fetchTeamRoster reads rosters/{season}/{team}.json (rosterFile names it for the roster error messages); fetchLive is the head and fetchLivePlayers the list, used by This Week's top players, The Season's best players and the weekly panels (which now copy the head rather than change the cached one)", why: "Each screen asks for the piece it draws.", cost: "A team's page makes one more small request per team viewed. A visit that browses many teams downloads each one's file, but 40 teams still come to less than the old single file." },
+      { what: "Script 22 freezes the snapshot from the computed live file, byte-identical to the app's old one (checked with cmp)", why: "A snapshot must hold the players; the app's copy no longer does.", cost: "None." },
+      { what: "Contract: TestPerScreenFiles (no whole file beside its pieces; no player list in the app's live file; every team file under 400 KB and every season file holding only its season; every rated current-season team has a roster file) and a store round-trip test; the smoke fault-injection checks target rosters/2026/68.json", why: "The layout is part of the seam between the repos.", cost: "None." },
+      { what: "PIPELINE_INVARIANTS.md and the app README describe the pieces", why: "The docs named files that no longer exist.", cost: "None." },
+    ],
+    tried: [
+      { what: "Keeping the whole files for the pipeline and adding the pieces beside them", result: "data/ would grow by about 140 MB (19 roster seasons, the ratings, the live players), against the plan's 'data/ not larger', and a run of one writer without the other would leave a stale copy the app could read.", verdict: "rejected" },
+      { what: "Re-exporting with scripts 12 and 17 to produce the new layout", result: "Rewrites every export from the computed state, so a layout change would also carry any drift in that state. The conversion script changes the layout alone and proves it.", verdict: "rejected" },
+      { what: "Slim player files for This Week and Players (the open backlog item)", result: "Not attempted in this pass: it needs a decision about which fields each screen keeps, and it is where the remaining weight is.", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "A team's page (#/team/13), cold", before: "18.7 MB, 9 files", after: "2.7 MB, 9 files" },
+      { label: "Roster / a player card", before: "18.0 MB / 18.0 MB", after: "1.9 MB / 1.9 MB" },
+      { label: "Landing page / Rankings / Standings", before: "7.8 / 7.3 / 6.6 MB", after: "2.8 / 2.3 / 1.6 MB" },
+      { label: "This Week (#/home) / Players", before: "26.8 / 25.6 MB", after: "23.5 / 20.6 MB: players_2025.json (14.5 MB) and players_2026.json (18.0 MB) remain" },
+      { label: "data/ on disk", before: "648.8 MB", after: "648.8 MB" },
+      { label: "Plan targets", before: "This Week ≤ 2 MB, team page ≤ 1 MB", after: "Not met: 23.5 MB and 2.7 MB. A team page's floor is now schedules, team_history, power_games, weekly_teams and headshots (2.3 MB together), each a whole-league file used for one team" },
+    ],
+    gates: [
+      { check: "pytest", result: "746 passed, 1 failed: the known recruiting-basis test (open since v4.20). +5 tests (TestPerScreenFiles 4, the store round trip 1)" },
+      { check: "UI smoke (full)", result: "91/94 (245 s). Failing: team weekly chart grade markers, player weekly table rows, whatif.html tour timeout, all three since before v4.38" },
+      { check: "node --check, doc-check (174/174), registry, prose", result: "pass" },
+    ],
+    unfixed: `The plan's two targets are not met. This Week still fetches the whole 2025 player file (14.5 MB), trajectory.json (2.8 MB) and recruiting_roi.json (1.8 MB), and Players fetches players_2026.json (18.0 MB): the slim/detail split of the player files is the next step. Five whole-league files (schedules, team_history, power_games, weekly_teams, headshots: 2.3 MB) still load for any team screen. The pipeline's computed/ copies are unchanged and still whole. No HTTP compression is assumed in these numbers; on GitHub Pages gzip makes every figure smaller but leaves the ratios.`,
+    methods: [],
+    files: ["pipeline utils/store.py", "pipeline scripts/12_export_frontend_json.py, 17_live_season.py, refresh_earned.py, 19, 21, 22, 28, validate_playoff_markers.py, split_app_exports.py", "pipeline tests (contract, store, headshots, earned, results, weekly, v1)", "pipeline docs/PIPELINE_INVARIANTS.md", "js/dataLoader.js", "js/menuWeekly.js", "js/menuScreensPages.js", "js/menuScreensTeam.js", "js/methods.js", "README.md", "data/ (rosters/, team_ratings/, live_players_2026.json)", "tools/ui-smoke/smoke.mjs", "tools/ui-smoke/measure_loads.mjs"],
+  },
+  {
     id: "v4.43-hub-phase-6-no-controller",
     version: "v4.43",
     date: "2026-12-29",

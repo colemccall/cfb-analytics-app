@@ -379,6 +379,7 @@ menuRouter.register("season", {
     const d = await menuTeams(MENU.season);
     ctx.team = menuMyTeam(d); ctx.d = d;
     const live = d.live;
+    const livePlayers = live ? await fetchLivePlayers(MENU.season) : [];      // v4.44: the live file's players are their own file
     const hs = await fetchHeadshots();
     const histories = await fetchTeamHistories();
     const moves = menuYearOverYear(d, histories, MENU.season);
@@ -410,7 +411,7 @@ menuRouter.register("season", {
     }
     const movers = [...live.teams].filter(t => t.change != null).sort((a, b) => b.change - a.change);
     const mv = t => `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(t.team_id)}"><span class="m-rank"></span><span class="m-pname">${_esc(t.school)}</span><span class="m-num">${t.wins}-${t.losses}</span><span class="m-num">${t.change > 0 ? "▲" : "▼"} ${Math.abs(t.change).toFixed(1)}</span></button>`;
-    const bestP = [...live.players].sort((a, b) => b.overall_rating - a.overall_rating).slice(0, 10);
+    const bestP = [...livePlayers].sort((a, b) => b.overall_rating - a.overall_rating).slice(0, 10);
     const val = live.validation?.summary;
     return `<div class="m-split m-split--roster">
       <section class="m-panel">

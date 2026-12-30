@@ -193,7 +193,8 @@ function menuPlayerPostRows(live, pid, sched, lastRow) {
 async function menuFillWeeklyPlayer(el, p, team, pid) {
   const head = '<h3 class="m-h3">Week by week</h3>';
   try {
-    const [wk, sched, live] = await Promise.all([fetchWeeklyPlayers(MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchLive(MENU.season)]);
+    const [wk, sched, liveHead, livePlayers] = await Promise.all([fetchWeeklyPlayers(MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchLive(MENU.season), fetchLivePlayers(MENU.season)]);
+    const live = liveHead ? { ...liveHead, players: livePlayers } : null;     // v4.44: the players are their own file; the cached head is not changed
     if (!el.isConnected) return;
     if (!wk) { el.innerHTML = `${head}<p class="m-empty">${dataFailed(`weekly_players_${MENU.season}.json`) ? "The weekly file did not load. Use Retry." : "No week-by-week file for this season."}</p>`; return; }
     const rows = wk.players[String(pid)] || [];
@@ -282,7 +283,8 @@ function menuGamesTabHtml(p, games, sched, weeks, pg, live = null, pid = null) {
 // Fills a player card's Games tab: the team's game log, the schedule and his weekly rows, then the tables.
 async function menuFillGames(el, p, team, pid, pg) {
   try {
-    const [log, sched, wk, live] = await Promise.all([fetchGameLog(team ? team.id : null, MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchWeeklyPlayers(MENU.season), fetchLive(MENU.season)]);
+    const [log, sched, wk, liveHead, livePlayers] = await Promise.all([fetchGameLog(team ? team.id : null, MENU.season), team ? fetchTeamSchedule(team.id, MENU.season) : [], fetchWeeklyPlayers(MENU.season), fetchLive(MENU.season), fetchLivePlayers(MENU.season)]);
+    const live = liveHead ? { ...liveHead, players: livePlayers } : null;
     if (!el.isConnected) return;
     if (!log) { el.innerHTML = dataFailed(`gamelog_${MENU.season}_${team ? team.id : 0}.json`) ? '<p class="m-empty" role="alert">The game log did not load. Use Retry.</p>' : '<p class="m-empty">No game log is on file for this team.</p>'; return; }
     const games = (log.players || {})[String(pid)] || [];

@@ -913,7 +913,7 @@ check("menu: the defensive depth chart groups CB and S inside DB and lists up to
 check("menu: a player rated on two games says so on his card", async ctx => {
   // any player the live file has on two games: a named fixture ages out when he plays a third
   const probe = await openMenu(ctx, "#/home");
-  const two = await probe.evaluate(async y => (await (await fetch(`data/live_${y}.json`)).json()).players
+  const two = await probe.evaluate(async y => (await (await fetch(`data/live_players_${y}.json`)).json()).players
     .find(p => p.games_played === 2 && p.rating_basis === "production" && !["K", "P"].includes(p.position_group)), CURRENT);
   await probe.close();
   assert(two, "the live file has no player on two games");
@@ -959,11 +959,11 @@ const quiet = page => page.problems.filter(p => !/^HTTP \d+/.test(p));
 
 check("menu: a roster file that fails to load shows a banner and Retry, and Retry recovers", async ctx => {
   let mode = "500";
-  await faultRoute(ctx, /\/data\/rosters_2026\.json/, () => mode);
+  await faultRoute(ctx, /\/data\/rosters\/2026\/68\.json/, () => mode);
   const page = await openMenu(ctx, "#/roster");
   await page.waitForSelector(".m-error--banner", { timeout: 30000 });
   const banner = await page.locator(".m-error--banner").first().innerText();
-  assert(banner.includes("rosters_2026.json") && /HTTP 500/.test(banner), `banner: ${banner}`);
+  assert(banner.includes("rosters/2026/68.json") && /HTTP 500/.test(banner), `banner: ${banner}`);
   const empty = await page.locator(".m-rbody .m-empty").innerText();
   assert(/did not load/i.test(empty), `the empty state does not say the file failed: "${empty}"`);
   assert(await page.locator(".m-row").count() === 0, "rows were drawn from a file that failed");
@@ -1018,7 +1018,7 @@ check("menu: a player's career fills in from his one file, and a failed file lea
 
 check("menu: a matched player's card shows his ESPN photo in a fixed frame, and a player without one shows his initials", async ctx => {
   const hs = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "headshots.json"), "utf8"));
-  const roster = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "rosters_2026.json"), "utf8"))["68"];
+  const roster = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "rosters", "2026", "68.json"), "utf8"));
   const withPhoto = roster.find(p => hs.players[String(p.player_id)]);
   const without = roster.find(p => !hs.players[String(p.player_id)]);
   assert(withPhoto && without, "no matched and unmatched Nevada player to test with");
@@ -1053,7 +1053,7 @@ check("menu: top players on the home page and a team page carry photos (initials
 
 check("menu: a photo that fails to load is removed and the initials stay; no photo is requested when headshots are off", async ctx => {
   const hs = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "headshots.json"), "utf8"));
-  const roster = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "rosters_2026.json"), "utf8"))["68"];
+  const roster = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "rosters", "2026", "68.json"), "utf8"));
   const withPhoto = roster.find(p => hs.players[String(p.player_id)]);
   await ctx.route(/espncdn\.com/, r => r.abort());
   const page = await openMenu(ctx, `#/player/${withPhoto.player_id}/68`);
@@ -1066,7 +1066,7 @@ check("menu: a photo that fails to load is removed and the initials stay; no pho
 });
 
 check("menu: a slow roster file shows its rows when it arrives, with no error", async ctx => {
-  await faultRoute(ctx, /\/data\/rosters_2026\.json/, () => "slow");
+  await faultRoute(ctx, /\/data\/rosters\/2026\/68\.json/, () => "slow");
   const page = await openMenu(ctx, "#/roster");
   await waitCount(page, ".m-row", 10);
   assert(!(await page.locator(".m-error").count()), "a slow file was reported as an error");
@@ -1075,7 +1075,7 @@ check("menu: a slow roster file shows its rows when it arrives, with no error", 
 });
 
 check("menu: a roster file that does not exist says so, and is not shown as a failure", async ctx => {
-  await faultRoute(ctx, /\/data\/rosters_2026\.json/, () => "404");
+  await faultRoute(ctx, /\/data\/rosters\/2026\/68\.json/, () => "404");
   const page = await openMenu(ctx, "#/roster");
   await page.waitForSelector(".m-rbody .m-empty", { timeout: 30000 });
   assert(/no roster is on file/i.test(await page.locator(".m-rbody .m-empty").innerText()), "no 'no roster on file' message");
@@ -1085,10 +1085,10 @@ check("menu: a roster file that does not exist says so, and is not shown as a fa
 });
 
 check("menu: rows and cards with missing fields render with no undefined, NaN or null text", async ctx => {
-  const roster = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "rosters_2026.json"), "utf8"))["68"];
+  const roster = JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "rosters", "2026", "68.json"), "utf8"));
   const ids = roster.slice(0, 5).map(r => r.player_id);
-  await faultRoute(ctx, /\/data\/rosters_2026\.json/, () => j => {
-    const r = j["68"];
+  await faultRoute(ctx, /\/data\/rosters\/2026\/68\.json/, () => j => {
+    const r = j;                       // v4.44: the file is team 68's roster alone
     r[0].name = null; r[1].position_group = null;
     Object.assign(r[2], { height_in: null, weight_lbs: null, hometown_state: null, class_year: null, stars: null });
     Object.assign(r[3], { overall_rating: null, live_rating: null, rating_prev: null });
@@ -1116,13 +1116,13 @@ check("menu: every rostered player's card and every position tab render, across 
   const SEASONS = [2026, 2025, 2021, 2016, 2008], TEAMS = [68, 13, 52];
   const totals = { cards: 0, rosters: 0, bad: [] };
   for (const season of SEASONS) {
-    const res = await page.evaluate(async ({ season, teams }) => {
+    // The smallest roster of the season stands in for a small program (v4.44: read from the per-team files on disk).
+    const dir = path.join(APP_ROOT, "data", "rosters", String(season));
+    const smallest = fs.existsSync(dir) ? fs.readdirSync(dir).map(f => [Number(f.replace(".json", "")), JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).length]).sort((a, b) => a[1] - b[1])[0]?.[0] : null;
+    const res = await page.evaluate(async ({ season, teams, smallest }) => {
       MENU.season = season;
       const out = { cards: 0, rosters: 0, bad: [], noRating: 0, noStats: 0 };
-      const rosters = await _load(`rosters_${season}.json`);
-      // The smallest roster of the season stands in for a small program.
-      const smallest = Object.entries(rosters || {}).sort((a, b) => a[1].length - b[1].length)[0];
-      for (const team of [...teams, smallest ? Number(smallest[0]) : null].filter(Boolean)) {
+      for (const team of [...teams, smallest].filter(Boolean)) {
         const roster = await fetchTeamRoster(team, season);
         MENU.teamId = team;
         for (const pos of ["ALL", ...CONFIG.FILTER_POSITIONS]) {
@@ -1148,7 +1148,7 @@ check("menu: every rostered player's card and every position tab render, across 
         }
       }
       return out;
-    }, { season, teams: TEAMS });
+    }, { season, teams: TEAMS, smallest });
     totals.cards += res.cards; totals.rosters += res.rosters; totals.bad.push(...res.bad);
   }
   console.log(`      crawl: ${totals.cards} cards, ${totals.rosters} roster tabs, ${totals.bad.length} problems`);
@@ -1374,7 +1374,7 @@ const WEEKLY = (() => {
   try {
     const dir = path.join(APP_ROOT, "data");
     const wp = JSON.parse(fs.readFileSync(path.join(dir, "weekly_players_2026.json"), "utf8"));
-    const live = JSON.parse(fs.readFileSync(path.join(dir, "live_2026.json"), "utf8"));
+    const live = JSON.parse(fs.readFileSync(path.join(dir, "live_players_2026.json"), "utf8"));      // v4.44: the players are split out
     const weeks = wp.weeks.length;
     const team = new Map(live.players.map(p => [String(p.player_id), p.team_id]));
     const pid = Object.keys(wp.players).find(id => wp.players[id].length === weeks && team.has(id));
@@ -1510,7 +1510,7 @@ check("menu: before week 8 a season being played ranks nobody on its games: Rank
 });
 
 check("menu: a finished season's earned panel counts the bowls, and its playoff picture does not", async ctx => {
-  const rows = Object.values(JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "team_ratings.json"), "utf8"))).filter(r => r.season === PLAYED && r.earned_rating != null);
+  const rows = Object.values(JSON.parse(fs.readFileSync(path.join(APP_ROOT, "data", "team_ratings", `${PLAYED}.json`), "utf8"))).filter(r => r.season === PLAYED && r.earned_rating != null);
   const top = k => rows.slice().sort((a, b) => b[k] - a[k])[0].school;
   const page = await openMenuIn(ctx, "#/rankings/pre/top/earned", PLAYED);
   await waitCount(page, "button.m-row--rank", 20);

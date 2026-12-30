@@ -117,10 +117,12 @@ async function fetchRecruitingRoi() {
 // ---------------------------------------------------------------------------
 // Teams
 // ---------------------------------------------------------------------------
+// v4.44 (hub plan phase 4): the team ratings are one file per season, team_ratings/{season}.json (0.1-0.2 MB), where every
+// screen used to fetch every season's rows (team_ratings.json, 3.5 MB) to use one season's.
 async function fetchTeams(season = CONFIG.CURRENT_SEASON) {
   const [teams, teamRatings, history] = await Promise.all([
     _load("teams.json"),
-    _load("team_ratings.json"),
+    _load(`team_ratings/${season}.json`),
     _load("team_history.json"),
   ]);
   if (!teams) return [];
@@ -186,10 +188,14 @@ async function fetchTeams(season = CONFIG.CURRENT_SEASON) {
 // ---------------------------------------------------------------------------
 // Team roster
 // ---------------------------------------------------------------------------
+// v4.44 (hub plan phase 4): one file per team, rosters/{season}/{team_id}.json (about 80 KB), where a team page used to fetch
+// the league's (rosters_{season}.json, 11.1 MB for 2026) to draw one team. [] for a team or season with no file.
+function rosterFile(teamId, season = CONFIG.CURRENT_SEASON) {
+  return `rosters/${season}/${teamId}.json`;
+}
 async function fetchTeamRoster(teamId, season = CONFIG.CURRENT_SEASON) {
-  const rosters = await _load(`rosters_${season}.json`);
-  if (!rosters) return [];
-  return rosters[String(teamId)] || [];
+  if (teamId == null) return [];
+  return (await _load(rosterFile(teamId, season))) || [];
 }
 
 // ---------------------------------------------------------------------------
@@ -218,9 +224,18 @@ async function fetchRecruiting(year) {
 // The season-in-progress file written by script 17: teams and players rated on the
 // games played so far, beside their preseason projections. null for a season with
 // no live file (CONFIG.LIVE_SEASONS), without a request.
+// v4.44 (hub plan phase 4): without its player list (0.1 MB), which every screen fetched for the teams (1.8 MB with it); the
+// players are fetchLivePlayers'.
 async function fetchLive(season = CONFIG.CURRENT_SEASON) {
   if (!CONFIG.LIVE_SEASONS.includes(Number(season))) return null;
   return _load(`live_${season}.json`);
+}
+
+// The players of the season-in-progress file (live_players_{season}.json): [{ player_id, name, team, team_id,
+// position_group, overall_rating, ... }], or [] for a season with no live file.
+async function fetchLivePlayers(season = CONFIG.CURRENT_SEASON) {
+  if (!CONFIG.LIVE_SEASONS.includes(Number(season))) return [];
+  return ((await _load(`live_players_${season}.json`)) || {}).players || [];
 }
 
 // The week-by-week files written by script 17b for a season being played: weekly_teams_{season}.json
@@ -303,9 +318,9 @@ async function fetchTeamStats(season = CONFIG.CURRENT_SEASON) {
 // position_group, rating, live }; team_id is null for a played season (that file names the school only). [] when
 // the season has neither file.
 async function fetchTopPlayers(season = CONFIG.CURRENT_SEASON) {
-  const live = await fetchLive(season);
-  if (live && live.players) {
-    return live.players.filter(p => p.overall_rating != null).map(p => ({
+  const livePlayers = await fetchLivePlayers(season);
+  if (livePlayers.length) {
+    return livePlayers.filter(p => p.overall_rating != null).map(p => ({
       id: p.player_id, name: p.name, team: p.team, team_id: p.team_id, position_group: p.position_group, rating: p.overall_rating, live: true }));
   }
   const byPos = await _load(`ratings_by_position_${season}.json`);
