@@ -30,6 +30,14 @@ if (MENU_DOOR) { try { history.replaceState(history.state, "", `${MENU_APPS[MENU
 
 const MENU = { season: CONFIG.CURRENT_SEASON, teamId: null };
 
+// v4.54: does a projection that predicts `predicts` belong on a screen showing `season`? On the season it is for (v4.25), and on the
+// season it is made from while the season it predicts is only an offseason: there is no 2027 card or This Week to show it on, and
+// every place it appears names the season it predicts.
+function menuProjectionFits(predicts, season) {
+  const p = Number(predicts ?? CONFIG.CURRENT_SEASON), s = Number(season);
+  return p === s || (p === s + 1 && menuIsOffseason(p));
+}
+
 // v4.45: true for the season after the current one while it is only an offseason (CONFIG.OFFSEASON_SEASONS).
 function menuIsOffseason(season = MENU.season) {
   return (CONFIG.OFFSEASON_SEASONS || []).includes(Number(season));

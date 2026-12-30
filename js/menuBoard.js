@@ -112,6 +112,7 @@ function boardRow(ctx, x, on) {
       <span class="m-pool-career">${menuPoolCareer(x)}</span>
       ${boardDemand(ctx, x)}
       <span class="m-rating">${menuPoolPill(x)}</span>
+      ${menuProjCell(x)}
       <button class="m-chip m-board-add" type="button" data-nav data-board="${_esc(boardKey(x))}" aria-pressed="${on}">${on ? "Remove" : "Add"}</button></div>`;
 }
 
@@ -164,7 +165,8 @@ menuRouter.register("board", {
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })), active: _boardPos,
                   go: id => { _boardPos = id; menuRouter.render(); } }),
   async render(ctx) {
-    const [O, d, demand] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null)]);
+    const [O, d, demand, nil] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null), fetchNilReference().catch(() => null)]);
+    _menuNil = nil;
     ctx.d = d; ctx.O = O; ctx.demand = demand?.players || {}; _menuPoolWeek = d.live?.through_week ?? null;
     if (!O) return `<section class="m-panel"><p class="m-empty">The ${MENU_NEXT} offseason file is not on disk (pipeline script 28 writes it).</p></section>`;
     const id = Number(ctx.params[0]) || MENU.teamId || null;
@@ -201,7 +203,7 @@ menuRouter.register("board", {
           <div class="m-filterbar">${chip("open", "Uncommitted")}${chip("all", "Everyone")}<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Best rated")}${demand ? sort("demand", "Most wanted") : ""}
             <input class="m-input" id="m-board-q" type="search" placeholder="Search a player or a school" aria-label="Search the portal" autocomplete="off" value="${_esc(_boardQuery)}" data-nav>
             <span class="m-count" id="m-board-count" aria-live="polite">${view.count}</span></div>
-          <div class="m-rowhead m-row--board"><span>POS</span><span>PLAYER</span><span>EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span><span></span></div>
+          <div class="m-rowhead m-row--board"><span>POS</span><span>PLAYER</span><span>EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span><span title="His projected rating for ${MENU_NEXT}, from his career so far">${MENU_NEXT} PROJ</span><span></span></div>
           <div id="m-board-rows">${view.rows}</div>
         </section>
         <aside class="m-board-side" id="m-board-side">${side.html}

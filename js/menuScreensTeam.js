@@ -302,9 +302,10 @@ menuRouter.register("player", {
     const moves = (await fetchPlayerTransfers())[String(pid)] || [];
     const hs = await fetchHeadshots(p.team_id, season);
     // The overview also carries what the classic modal had: where his production score sits among his position, the Engine D
-    // projection (only for the season it is FOR, v4.25) and the players most like him in any era.
+    // projection (for the season it is FOR, v4.25, or the season it is made from while the next is an offseason, v4.54) and the
+    // players most like him in any era.
     const traj = tab === "overview" ? await fetchTrajectory() : null;
-    const tRow = traj && Number(traj.meta.predicts_season ?? CONFIG.CURRENT_SEASON) === Number(season) ? traj.rows.find(r => String(r.player_id) === String(pid)) || null : null;
+    const tRow = traj && menuProjectionFits(traj.meta.predicts_season, season) ? traj.rows.find(r => String(r.player_id) === String(pid)) || null : null;
     const similar = tab === "overview" && !isProjectedSeason(season) ? (await fetchSimilarPlayers(season))[String(p.player_season_id)] || [] : [];
     const edgePct = tab === "overview" ? await menuEdgePercent(season, p) : null;
     ctx.projectionRow = tRow;

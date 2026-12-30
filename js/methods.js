@@ -918,6 +918,8 @@ it lets the model see how selected its own training population is.`,
       { label: "Interrupted careers are treated more generously, not less", value: "mean projected change +6.06 vs +3.55 for clean careers" },
       { label: "OL", value: "not projected at all — 2,902 rows carry no rating of ours (provenance not_projected); until 2026-10-27 they also carried EA's opinion" },
       { label: "Movers, provisional (v4.52): the 2026 projection against 2026 ratings to date, 6+ games", value: "844 who changed schools: model 6.76, carry-forward 8.93; 1,899 who stayed: 6.55 against 9.56. Intervals over-cover (87.6% and 90.7%) and the projection runs 2.1 to 2.7 low; ratings to date are not final, so scripts/validate_projection_movers.py --final repeats it after the season closes" },
+      { label: "Movers, final (v4.54): the 2026 projection against 2026 rated as a finished season (games through Dec 27), 6+ games", value: "2,743 players: model 7.96, carry-forward 9.76, 80% coverage 79.8%. 844 who changed schools: 8.60 against 10.10, coverage 74.5% (under, by 5.5 points); 1,899 who stayed: 7.67 against 9.61, coverage 82.1%. The provisional figures above were against ratings to date, which run 2.8 higher on average" },
+      { label: "The 2027 projection (v4.54), from 2026 rated as a finished season", value: "5,904 players; the held-out 2023-24 gate: offence 8.08 against carry-forward 9.05 (coverage 78.8%), defence 8.51 against 9.62 (77.9%). 931 of the 1,164 rated 2027 portal entrants have one; the rest are linemen, kickers, punters or careers too short" },
     ],
     limits: `The model does not know who a player played FOR, that he transferred, or where he
       transferred to. It knows who he played AGAINST, because EDGE is opponent-adjusted per game.
@@ -945,6 +947,7 @@ it lets the model see how selected its own training population is.`,
     changelog: [
       { version: "v4.5", change: "Intervals are per position rather than per family; the reliability-scaled version was built first and rejected on coverage." },
       { version: "v4.52", change: "A transfer-only check (scripts/validate_projection_movers.py), the gate the portal Board's 2027 projection must pass; provisional on ratings to date. Season-close order in docs/RUNBOOK_SEASON_CLOSE.md." },
+      { version: "v4.54", change: "2026 rated as a finished season in the store (scripts 06, 07, 10, 11, games through Dec 27); the 2027 projection run from it and shown on the Portal and the Board. The movers check on those ratings passes (8.60 against 10.10); its 80% intervals cover 74.5% for movers." },
     ],
     source: "docs/HOW_PROJECTIONS_WORK.md",
   },
@@ -2181,6 +2184,51 @@ scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.js
     ],
     changelog: [{ version: "v4.46", change: "New: polls, lines, weather, coaches, expected wins, returning production, the draft, WEPA and success, the home-state map." }],
     source: "scripts/29_export_extras.py; data/team_extras/, data/player_extras/, data/maps/, data/draft.json",
+  },
+  {
+    id: "nil-reference",
+    group: "research",
+    title: "Pay reference: what players at a position and level were paid in 2026, from the College Sports Commission",
+    summary: `The Demand tooltip on the Portal and the Board adds one sentence: what players at his position were paid in revenue share in
+      2026 at the level he most likely lands, Power or Group of Five. It is the middle half of those paid anything, from the College
+      Sports Commission's public report. It is a cohort's range, never his price: the report names no athlete, school or deal, so no
+      per-player figure can be built from it or checked against it.`,
+    inputs: [
+      { label: "School Revenue Share Compensation Report (CAPS)", source: "collegesportscommission.org, read in a browser 2026-12-30 (the page draws its tables with JavaScript and offers no file); frozen in data/raw/nil/csc_football_2026-12-30.json", coverage: "football payments made or scheduled 2026-01-01 to 2026-12-31; 12 position groups x A4 / non-A4 FBS / FCS, with and without unpaid players; 10th to 90th percentiles; a percentile is withheld for a small cohort" },
+      { label: "NIL Go Payments Compensation Report", source: "the same site, same day", coverage: "football third-party NIL deals cleared 2026-01-01 to 2026-11-30, full contracted amounts, same groups; stored, not shown" },
+      { label: "His most likely landing level", source: "portal demand (script 30)", coverage: "Power if P(Power) >= P(Group of Five), else Group of Five" },
+    ],
+    formula: `position  = ours -> CSC: QB Quarterback, RB Running Back, WR Wide Receiver, TE Tight End, OL Offensive Lineman,
+            DL and EDGE Defensive Lineman, LB Linebacker, CB S DB Defensive Back, K Kicker, P Punter
+level     = A4 if P(Power) >= P(Group of Five) else G5
+shown     = revenue_share[position][level].without_zero: p25 - p75, and p50
+scripts/31_nil_reference.py -> data/nil_reference.json (9.6 KB)`,
+    reality: `As stated. CSC's A4 is the ACC, Big Ten, Big 12 and SEC; our Power level also counts Notre Dame, which CSC's report does not
+      place. The NIL Go figures are in the file and on no screen: they are contracted totals over deals of different lengths, so a
+      range of them mixes one-year and multi-year money.`,
+    why: `Owner, 2026-12-29: NIL budgets and estimates of what each portal player is seeking. Owner, 2026-12-30: "try all the sources you
+      have, except on3, but get what you can". This is the only source of actual payments by position and level we found; the
+      per-player version it seems to invite is not buildable (below).`,
+    evidence: [
+      { label: "Power vs Group of Five, revenue share, paid players, median", value: "quarterbacks $200,000 (n=263) against $47,000 (n=188); defensive linemen $155,500 (910) against $28,000 (633); defensive backs $114,000 (1,170) against $24,000 (776)" },
+      { label: "Share of rostered players paid any revenue share", value: "A4 quarterbacks 263 of 370 (71%); non-A4 FBS 188 of 326 (58%); FCS 74 of 502 (15%)" },
+      { label: "Top of the market, A4 quarterbacks paid", value: "90th percentile $1,637,000; cleared NIL deals for A4 quarterbacks, 90th percentile $1,052,428 (n=207)" },
+    ],
+    alternatives: [
+      { label: "A per-player estimate of what he is seeking", status: "rejected", note: "No per-player payments exist in any source we hold, so it could not be tested, and a number that cannot show its evidence does not ship. Demand (where players like him landed) is the tested stand-in." },
+      { label: "On3 NIL valuations", status: "rejected", note: "Owner, 2026-12-30: excluded. Its terms page also refused an automated read." },
+      { label: "Knight-Newhouse school finances, as each school's budget", status: "rejected", note: "Its raw download requires a registration form with personal details (the owner's step, not ours), its terms allow non-commercial use with credit, and its latest year (fiscal 2025) predates revenue sharing: FBS public schools reported $52.93M of it in total. Revisit with fiscal 2026." },
+      { label: "The revenue-sharing cap as each school's budget", status: "rejected", note: "About $20.5M for 2025-26 is a ceiling for every school's athletics, not what any school spends on football; it would show the same number on 136 boards." },
+    ],
+    limits: `**Not his price, and not a school's budget.** It is what everyone at his position and level was paid; two players at the same
+      position differ by more than the range. **Revenue share only on screen**; NIL deals are stored but not shown. **A snapshot**: the
+      report "may be updated", and the file is the tables as read on 2026-12-30. **CSC's positions are what schools reported**: an EDGE a
+      school lists as a linebacker is in CSC's linebacker cohort, and we map every EDGE to defensive line. **Notre Dame** is Power for
+      us and unplaced in CSC's A4. **Never in a rating** (standing decision).`,
+    changelog: [
+      { version: "v4.54", change: "Added: the CSC football tables frozen, parsed by script 31, one sentence in the Demand tooltip." },
+    ],
+    source: "cfb-analytics-pipeline/docs/FORMULAS.md",
   },
   {
     id: "portal-demand",

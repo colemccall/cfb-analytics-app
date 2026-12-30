@@ -33,6 +33,59 @@
 
 const CHANGES = [
   {
+    id: "v4.54-finished-2026-projection-2027-pay-reference",
+    version: "v4.54",
+    date: "2026-12-30",
+    title: "2026 rated as a finished season; the 2027 projection on the Portal and the Board; a pay reference from the College Sports Commission",
+    summary: `Owner, 2026-12-30: "try to base final ratings on games played in 2026. we are so close to final, we should get a grat picture.
+      id love to see projections come through" and "try all the soruces you have, except on3, but get what you can".
+      Finished 2026. Scripts 06, 07, 10 and 11 rated 2026 the way a finished season is rated (no in-season pace scaling), from every game on
+      disk, bowls through Dec 27: 11,810 player ratings, distribution gate passed. Against the live ratings to date, for the 4,416 players
+      with 6+ games: correlation 0.912, 2.81 lower on average, 31% differ by more than 5. Its level matches the finished seasons before it:
+      every position's mean within 1.3 points of its 2022-2025 means (live 2026 ran 2.7 to 9.8 points above them). The site's 2026 numbers
+      stay the live ones: switching them is about 20 places in 10 files, and the season's last games are still to be played.
+      2027 projection. Script 15 projected 2027 from it: 5,904 players. Both gates hold (held-out 2023-24: offence 8.08 against carry-forward
+      9.05, coverage 78.8%; defence 8.51 against 9.62, 77.9%). The transfer check, on the 2026 projection against finished 2026: movers 8.60
+      against 10.10 (it was provisional at 6.76 against 8.93), coverage 74.5%. Script 28 carries each entrant's projection on his portal
+      row (33 KB; trajectory.json is 2.8 MB), and a 2027 PROJ column follows his 2026 rating on the Portal and the Board: 931 of the 1,164
+      rated entrants. An offseason season counts as projected in ovrPill (it has no other ratings), so the number is hatched without a badge on every row; PROJECTED_SEASONS is unchanged, because the contract suite holds it equal to the seasons with a player file.
+      Pay. The College Sports Commission's two football reports (revenue share and NIL deals, 12 positions x 3 levels) were read in a
+      browser, frozen, and parsed by script 31. The Demand tooltip now says what players at his position were paid at the level he most
+      likely lands. Knight-Newhouse needs a personal registration to download and predates revenue sharing; On3 is excluded by the owner.`,
+    motivation: `The owner's two asks: ratings from games played, the projection through; every pay source but On3.`,
+    did: [
+      { what: "Ratings store: 2026 rated as finished (06, 07, 10, 11); 2027 projected (15). Store backed up first (scratchpad, 147 MB)", why: "Owner: final ratings from games played; projections through.", cost: "The store's 2026 and the site's live 2026 differ by 2.81 on average until the site switches." },
+      { what: "scripts/validate_projection_movers.py --store: actuals from the finished store before export", why: "The final transfer check could not wait for the export.", cost: "None." },
+      { what: "Script 28: proj on each linked portal row when trajectory.json predicts the cycle; portal.projected count", why: "The Portal and the Board need five fields, not 2.8 MB.", cost: "offseason_2027.json +33 KB." },
+      { what: "Portal and Board: 2027 PROJ column (menuProjCell); phone shows it beside the 2026 rating; ovrPill treats an offseason season as projected", why: "Owner: a 2027 projection for portal players.", cost: "One more column; the Portal grid is 4.6rem wider." },
+      { what: "menuProjectionFits: a 2026 player card and This Week's breakout story show the 2027 projection, titled 2027, while 2027 is an offseason", why: "v4.25 showed a projection only on the season it is for; no 2027 card or This Week exists, so the projection had nowhere to appear and two smoke checks failed.", cost: "A 2026 card now carries a next-season panel; it is titled with the season it predicts." },
+      { what: "data/raw/nil/csc_football_2026-12-30.json; scripts/31_nil_reference.py -> data/nil_reference.json; the Demand tooltip's pay sentence", why: "Owner: NIL sources, all but On3.", cost: "None on screen beyond the tooltip." },
+    ],
+    tried: [
+      { what: "Switch the site's 2026 player numbers to the finished ratings now", result: "About 20 call sites in 10 files branch on LIVE_SEASONS / PROJECTED_SEASONS; the title game is unplayed, so it would be redone", verdict: "blocked" },
+      { what: "Script 16 for 2027 (a projected roster)", result: "There is no 2027 roster to project; the per-player projection is what the Board needs", verdict: "rejected" },
+      { what: "Load trajectory.json on the Portal", result: "2.8 MB for 931 rows", verdict: "rejected" },
+      { what: "Add 2027 to CONFIG.PROJECTED_SEASONS", result: "The contract suite holds it equal to the manifest, which lists seasons with a player file; 2027 has none", verdict: "rejected" },
+      { what: "A per-player NIL estimate", result: "No per-player payments exist to test it against", verdict: "rejected" },
+      { what: "Knight-Newhouse school finances", result: "Download requires a personal registration; fiscal 2025 shows $52.93M of revenue share across FBS publics", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "Finished vs live 2026, 4,416 players with 6+ games", before: "live only", after: "r 0.912, finished 2.81 lower, 31.0% differ by 5+" },
+      { label: "Transfer check, movers (844)", before: "provisional 6.76 vs 8.93 (ratings to date)", after: "8.60 vs 10.10, coverage 74.5% (finished)" },
+      { label: "2027 PROJ on the Portal's top 300", before: "none", after: "297" },
+      { label: "Board (Boise State) rows with a projection", before: "none", after: "198 of 201" },
+    ],
+    gates: [
+      { check: "pytest", result: "785 passed, 0 failed (the contract suite caught story_sources.json stale and PROJECTED_SEASONS out of step with the manifest; both fixed)" },
+      { check: "UI smoke (full)", result: "99/99 (232 s)" },
+      { check: "validate_ratings.py --season 2026", result: "distribution gate passed (12 positions)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 196/196; registry: no new warning)" },
+    ],
+    unfixed: `The site still shows live 2026 numbers; the finished ratings are the projection's base only, and the two differ by 2.81 on average, so a row can read 2026 81 and 2027 PROJ 76 from a finished 78 (the tooltip gives the 78). The movers' intervals under-cover (74.5%). The finished run is through Dec 27 and has to be redone after the title game. No 2027 team projection (no 2027 roster). No pay figure per player or per school; the NIL deal figures are stored and not shown. Demand still reads live 2026 ratings (runbook step 6, a written case first). A "Best projected" sort was not added.`,
+    methods: ["projection", "nil-reference", "portal-demand"],
+    files: ["js/menuOffseason.js", "js/menuBoard.js", "js/dataLoader.js", "js/config.js", "js/ui.js", "js/menuRouter.js", "js/menuScreensTeam.js", "js/menuStorylines.js", "css/menu.css", "js/methods.js", "menu.html", "data/offseason_2027.json", "data/story_sources.json", "data/trajectory.json", "data/trajectory_detail.json", "data/nil_reference.json", "pipeline: scripts/28_offseason_2027.py, scripts/31_nil_reference.py, scripts/validate_projection_movers.py, data/raw/nil/, docs"],
+  },
+  {
     id: "v4.53-portal-demand-stepper-projection-check",
     version: "v4.53",
     date: "2026-12-30",

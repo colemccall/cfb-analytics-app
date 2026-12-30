@@ -930,7 +930,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-start .tier-rows { margin: 0.5rem 0 0.8rem; }
 
 /* ── The next offseason (v4.42, hub plan phase 5): the portal list, the class, a team's outlook. ── */
-.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(9rem, 1fr) 3.2rem minmax(0, 1.2fr) 12rem 4.2rem 3.6rem; column-gap: 0.7rem; }   /* v4.52: the entry date moved under the name; DEMAND took its column */
+.m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 2.4rem minmax(9rem, 1fr) 3.2rem minmax(0, 1.2fr) 12rem 4.2rem 3.6rem 4.6rem; column-gap: 0.7rem; }   /* v4.52: the entry date moved under the name; DEMAND took its column */
 .m-pool-career { display: flex; gap: 0.35rem; justify-content: flex-end; align-items: end; }
 .m-yrb { display: grid; justify-items: center; gap: 2px; }
 .m-yrb i { font-style: normal; font-size: var(--fs-label); letter-spacing: 0.04em; color: var(--m-muted); line-height: 1; }
@@ -970,7 +970,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-board-needs td, .m-board-needs thead th { text-align: center; padding-left: 0.25rem; padding-right: 0.25rem; }
 .m-board-pick { display: flex; align-items: center; gap: 0.6rem; }
 .m-board-pick select { min-width: 12rem; }
-.m-rowhead.m-row--board, .m-row--board { grid-template-columns: 3.2rem minmax(10rem, 1fr) 12rem 4.8rem 3.6rem 5.4rem; column-gap: 0.7rem; }
+.m-rowhead.m-row--board, .m-row--board { grid-template-columns: 3.2rem minmax(10rem, 1fr) 12rem 4.8rem 3.6rem 4.6rem 5.4rem; column-gap: 0.7rem; }
 .m-pname--two { display: grid; min-width: 0; line-height: 1.25; }        /* v4.52: name, then class year and entry date */
 .m-pname--two b, .m-pname--two small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-pname--two b { font-weight: 600; }
@@ -1006,9 +1006,9 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-row--poll > :nth-child(4) { display: none; }
   .m-lead, .m-start-grid { grid-template-columns: minmax(0, 1fr); }
   .m-outlook { grid-template-columns: minmax(0, 1fr); }
-  .m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 1.6rem minmax(0, 1fr) 3.2rem 3.4rem; }
+  .m-rowhead.m-row--pool, .m-row--pool { grid-template-columns: 1.6rem minmax(0, 1fr) 3.2rem 3.2rem 3.2rem; }   /* v4.54: + the projection */
   .m-board-side { grid-template-columns: minmax(0, 1fr); }
-  .m-rowhead.m-row--board, .m-row--board { grid-template-columns: 2.6rem minmax(0, 1fr) 3.4rem 4.6rem; }
+  .m-rowhead.m-row--board, .m-row--board { grid-template-columns: 2.6rem minmax(0, 1fr) 3.2rem 3.2rem 4.6rem; }   /* v4.54: + the projection */
   .m-row--board > :nth-child(3), .m-rowhead.m-row--board > :nth-child(3), .m-row--board > :nth-child(4), .m-rowhead.m-row--board > :nth-child(4) { display: none; }
   .m-row--pool > :nth-child(4), .m-row--pool > :nth-child(5), .m-row--pool > :nth-child(6), .m-rowhead.m-row--pool > :nth-child(4), .m-rowhead.m-row--pool > :nth-child(5), .m-rowhead.m-row--pool > :nth-child(6) { display: none; }
   .m-apps, .m-steps { grid-template-columns: minmax(0, 1fr); }

@@ -285,6 +285,12 @@ async function fetchPortalDemand(cycle = CONFIG.CURRENT_SEASON + 1) {
   return _load(`portal_demand_${cycle}.json`);
 }
 
+// v4.54: pipeline script 31's pay reference, the College Sports Commission's football percentiles by position and level (A4, G5,
+// FCS) for revenue-share payments and cleared NIL deals: { _meta, revenue_share, nil_go }. Anonymised cohorts, never a player's price.
+async function fetchNilReference() {
+  return _load("nil_reference.json");
+}
+
 // v4.47: the same file's counts without the pool and the class lists (script 28 writes it beside): { cycle, generated_at, portal,
 // class: { committed_fbs }, teams }. 18 KB, for the landing page, which read the 1.2 MB file for two counts and a team's line.
 async function fetchOffseasonHead(cycle = CONFIG.CURRENT_SEASON + 1) {

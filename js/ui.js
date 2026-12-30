@@ -49,7 +49,9 @@ function ovrPill(rating, { label = "", projected = false, season = null, source 
   if (rating == null && NOT_RATED_POSITIONS[pos]) return notRatedNote(pos);
   // `why` is the reason there is no number, in the tooltip, so a blank is never unexplained.
   if (rating == null) return `<span class="text-muted"${why ? ` title="${_esc(why)}"` : ""}>—</span>`;
-  const fromSeason = season != null && isProjectedSeason(season);
+  // v4.54: an offseason season (CONFIG.OFFSEASON_SEASONS) has no ratings but projections, so it is a projected season here too. It is
+  // not in PROJECTED_SEASONS, which the contract suite holds equal to the seasons with a player file on disk.
+  const fromSeason = season != null && (isProjectedSeason(season) || (CONFIG.OFFSEASON_SEASONS || []).includes(Number(season)));
   const isProj = projected || fromSeason;
   const v = Math.round(rating);
   const c = ratingColor(v);

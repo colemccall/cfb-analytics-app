@@ -30,7 +30,26 @@ function menuPoolPill(x) {
   if (x.rating_2026 == null) return '<span class="trio-na" title="No rating this season: an FCS or unlinked player, or too few games to rate">—</span>';
   return livePill({ live_rating: x.rating_2026, live_games: x.games_2026, live_through_week: _menuPoolWeek ?? "the latest" });
 }
-let _menuPoolWeek = null;       // the week this season's ratings run through, for the pill's tooltip; set by each screen's render
+let _menuPoolWeek = null;
+
+const MENU_PROJ_LABEL = { breakout: "a breakout", decline: "a decline", steady: "steady", bounceback: "a return to an earlier peak" };   // v4.54
+
+// v4.54: his projection for the coming season (script 15 from the finished 2026, carried on his portal row by script 28 as
+// [predicted, low, high, from_rating, label, confidence]), drawn as a projected rating. Script 15 projects no lineman, kicker or
+// punter, and nobody without a rated 2026; the dash says which. The tooltip carries the 80% range, the rating it starts from
+// (his 2026 computed as a finished season, which can differ from the rating to date beside it) and that the move is not modelled.
+function menuProjCell(x) {
+  const r = x.proj;
+  if (!r) {
+    const why = ["OL", "K", "P"].includes(x.position_group) ? "No projection: the model projects no linemen, kickers or punters"
+      : x.rating_2026 == null ? `No projection: no ${CONFIG.CURRENT_SEASON} rating to project from` : "No projection: too little career to project from";
+    return `<span class="m-rating m-proj27"><span class="trio-na" title="${_esc(why)}">—</span></span>`;
+  }
+  const [v, lo, hi, from, label, conf] = r;
+  const tip = `${MENU_NEXT} projection ${Math.round(v)}${lo != null ? `, 80% range ${Math.round(lo)}-${Math.round(hi)}` : ""}${label ? `: ${MENU_PROJ_LABEL[label] || label}` : ""}`
+    + `${conf ? `, ${conf} confidence` : ""}. From his ${CONFIG.CURRENT_SEASON} rated as a finished season (${Math.round(from)}). Where he goes next is not in it.`;
+  return `<span class="m-rating m-proj27">${ovrPill(v, { season: MENU_NEXT, label: tip })}</span>`;
+}       // the week this season's ratings run through, for the pill's tooltip; set by each screen's render
 
 // "Dec 28" from "2026-12-28", without a time zone shift.
 function menuPoolDate(iso) {
@@ -58,13 +77,26 @@ function menuPoolCareer(x) {
 
 const MENU_DEMAND_DRIVER = { production: "his play", pedigree: "recruiting", unproven: "unproven" };   // v4.52: what drives a demand reading
 
+let _menuNil = null;            // v4.54: the pay reference (fetchNilReference), set by each screen's render
+
+// v4.54: one sentence for a demand tooltip: what CSC says players at his position were paid in revenue share in 2026 at the level he
+// most likely lands (Power or Group of Five), the middle half of those paid anything. A cohort's range, not his price; "" with no file.
+function menuPayRange(x, r) {
+  const ref = _menuNil, pos = ref && ref._meta.position_map[x.position_group];
+  const level = r[0] >= r[1] ? "A4" : "G5";
+  const c = pos && ref.revenue_share[pos]?.[level]?.without_zero;
+  if (!c || c.p25 == null || c.p75 == null) return "";
+  const k = v => v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1000)}K`;
+  return ` ${level === "A4" ? "Power" : "Group of Five"} ${pos.toLowerCase()}s paid revenue share in 2026: middle half ${k(c.p25)}-${k(c.p75)}, median ${k(c.p50)} (College Sports Commission, all such players, not his price).`;
+}
+
 // v4.52: a demand cell, shared by the Portal and the Board: the chance he lands at a Power school (pipeline script 30), with what
 // drives it said only when it is not his own play. `demand` is the file's players map; a dash when he has no reading.
 function menuDemandCell(demand, x) {
   const r = x.player_id && demand ? demand[String(x.player_id)] : null;
   if (!r) return '<span class="m-demand trio-na" title="No reading: not linked to a roster">—</span>';
   const pct = v => Math.round(v * 100);
-  const tip = `Where players like him landed, 2021-2026: a Power school ${pct(r[0])}%, Group of Five ${pct(r[1])}%, no FBS school ${pct(r[2])}%. Driven by ${MENU_DEMAND_DRIVER[r[3]]}.`;
+  const tip = `Where players like him landed, 2021-2026: a Power school ${pct(r[0])}%, Group of Five ${pct(r[1])}%, no FBS school ${pct(r[2])}%. Driven by ${MENU_DEMAND_DRIVER[r[3]]}.${menuPayRange(x, r)}`;
   return `<span class="m-demand" title="${_esc(tip)}"><b>${pct(r[0])}%</b>${r[3] !== "production" ? `<small>${_esc(MENU_DEMAND_DRIVER[r[3]])}</small>` : ""}</span>`;
 }
 
@@ -83,7 +115,8 @@ function menuPoolRow(d, x, i, demand) {
       <span class="m-pool-move">${side(from, x.from_school, "?")}${to || x.to_school ? `<i>→</i>${side(to, x.to_school, "")}` : ""}</span>
       <span class="m-pool-career">${menuPoolCareer(x)}</span>
       ${menuDemandCell(demand, x)}
-      <span class="m-rating">${menuPoolPill(x)}</span></button>`;
+      <span class="m-rating">${menuPoolPill(x)}</span>
+      ${menuProjCell(x)}</button>`;
 }
 
 // The portal list for the current filters: position (the tab), status (the chips) and the search box.
@@ -104,8 +137,8 @@ menuRouter.register("portal27", {
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })),
                   active: ctx.pos || "ALL", go: id => menuRouter.go(`#/portal/${id}/${ctx.status || "all"}${ctx.sort === "demand" ? "/demand" : ""}`) }),
   async render(ctx) {
-    const [O, d, demand] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null)]);
-    ctx.d = d; ctx.team = menuMyTeam(d); _menuPoolWeek = d.live?.through_week ?? null;
+    const [O, d, demand, nil] = await Promise.all([menuOffseason(), menuTeams(CONFIG.CURRENT_SEASON), fetchPortalDemand(MENU_NEXT).catch(() => null), fetchNilReference().catch(() => null)]);
+    ctx.d = d; ctx.team = menuMyTeam(d); _menuPoolWeek = d.live?.through_week ?? null; _menuNil = nil;
     ctx.demand = demand?.players || null;
     const sortBy = ctx.sort = ctx.params[2] === "demand" && ctx.demand ? "demand" : "rating";
     const p4 = x => (x.player_id && ctx.demand?.[String(x.player_id)]?.[0]) ?? -1;
@@ -126,7 +159,7 @@ menuRouter.register("portal27", {
         <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}${ctx.demand ? `<span class="m-filtersep" aria-hidden="true"></span>${sort("rating", "Best rated")}${sort("demand", "Most wanted")}` : ""}
           <input class="m-input" id="m-oq" type="search" placeholder="Search a player or a school" aria-label="Search the ${MENU_NEXT} portal" autocomplete="off" value="${_esc(_menuPoolQuery)}" data-nav>
           <span class="m-count" id="m-ocount" aria-live="polite">${view.count}</span></div>
-        <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span title="The school he is leaving, and where he has committed once he has">FROM → TO</span><span title="His ratings in earlier seasons, the five most recent">EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span></div>
+        <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span title="The school he is leaving, and where he has committed once he has">FROM → TO</span><span title="His ratings in earlier seasons, the five most recent">EARLIER</span><span title="The chance he lands at a Power school, from where 2021-2026 entrants like him landed">DEMAND</span><span>${CONFIG.CURRENT_SEASON}</span><span title="His projected rating for ${MENU_NEXT}, from his career so far">${MENU_NEXT} PROJ</span></div>
         <div id="m-orows">${view.rows}</div>
       </section>
       <p class="m-foot">Every entry in the ${MENU_NEXT} portal so far, best ${CONFIG.CURRENT_SEASON} rating first (the first 300 shown; search to find the rest).

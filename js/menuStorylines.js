@@ -42,10 +42,12 @@ const MENU_STORIES = [
       evidence: `${deltaChip(best.performance_residual, { title: "Actual SP+ minus SP+ expected from three-year recruiting talent" })} <span class="m-note">SP+ against the talent expectation${best.performance_percentile != null ? `, ${Math.round(best.performance_percentile)}th percentile` : ""}</span>`,
       to: team ? menuTeamPath(team.id) : "#/research/team-performance", more: ["Every team graded", "#/research/team-performance"] }];
   },
-  // The model's boldest projection against his cohort (Engine D), for the season it projects.
-  async (d, season) => {
+  // The model's boldest projection against his cohort (Engine D), for the season it projects (or, v4.54, the season it is made from
+  // while the next is an offseason; the label names the season it predicts).
+  async (d, season0) => {
     const traj = (await fetchStorySources()).trajectory;
-    if (!traj.rows.length || Number(traj.meta.predicts_season ?? CONFIG.CURRENT_SEASON) !== season) return [];
+    if (!traj.rows.length || !menuProjectionFits(traj.meta.predicts_season, season0)) return [];
+    const season = Number(traj.meta.predicts_season ?? CONFIG.CURRENT_SEASON);
     const calls = traj.rows.filter(r => r.trajectory_label === "breakout" && (r.current_ovr || 0) >= 60 && r.vs_cohort != null).sort((a, b) => b.vs_cohort - a.vs_cohort);
     const top = calls[0];
     if (!top) return [];
