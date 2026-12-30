@@ -96,7 +96,7 @@ function menuRosterHead(p, season, opts = {}) {
   const lead = menuLeadRating(p);
   const leadVal = p.live_rating ?? p.overall_rating ?? p.rating_prev;
   const leadCap = p.live_rating != null ? "TO DATE" : p.overall_rating != null ? (isProjectedSeason(season) ? "PROJ" : "OVR") : p.rating_prev != null ? String(season - 1) : "";
-  const teamBtn = opts.team ? `<button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(opts.team.id)}">${teamMark(opts.team, "m-row-mark")} ${_esc(opts.team.school)}</button>` : "";
+  const teamBtn = opts.team ? `<button class="m-chip" type="button" data-nav data-to="${menuTeamPath(opts.team.id)}">${teamMark(opts.team, "m-row-mark")} ${_esc(opts.team.school)}</button>` : "";
   return `<div class="m-rhead${opts.photo ? " m-rhead--card" : ""}">
       ${opts.photo || ""}
       <div class="m-rhead-pos">${posBadge(p.position_group)}</div>
@@ -117,9 +117,6 @@ function menuRosterHead(p, season, opts = {}) {
 menuRouter.register("roster", {
   title: ctx => (ctx.team ? ctx.team.school : "Roster"),
   crumb: () => "TEAM › ROSTER",
-  prompts: () => [{ action: "move", label: "Move" }, { action: "select", label: "Player card" },
-                  { action: "tabs", label: "Position" }, { action: "alt", label: `Sort: ${MENU_ROSTER_SORTS[_menuRosterSort].label}` },
-                  { action: "back", label: "Back" }],
   tabs: ctx => ({ items: _menuPositionTabs(), active: ctx.params[0] || "ALL",
                   go: id => menuRouter.go(menuTeamPath(ctx.route.teamId, "roster", id)) }),
   async render(ctx) {
@@ -138,7 +135,7 @@ menuRouter.register("roster", {
     const head = (col, label, cls = "") => `<button class="m-th${cls}${sort.col === col ? " is-sorted" : ""}" type="button" tabindex="-1" data-col="${col}">${label}${sort.col === col ? " ▾" : ""}</button>`;
     const ratingHeads = trio ? head("live", "RATING", " m-th--c") : head("proj", "OVR", " m-th--c");
     const rows = sorted.map((p, i) => `
-      <button class="m-row m-row--roster" type="button" data-nav data-nav-group="roster" data-pid="${p.player_id}" data-to="${menuPlayerPath(p.player_id, team && team.id)}">
+      <button class="m-row m-row--roster" type="button" data-nav data-pid="${p.player_id}" data-to="${menuPlayerPath(p.player_id, team && team.id)}">
         <span class="m-rank">${i + 1}</span>
         <span class="m-pname">${menuAvatar(p.player_id, p.name, ctx.hs)}${_esc(p.name || "—")}</span>
         <span class="m-pos">${posBadge(p.position_group)}</span>
@@ -171,11 +168,6 @@ menuRouter.register("roster", {
       const i = MENU_ROSTER_SORTS.findIndex(x => x.col === b.dataset.col);
       if (i >= 0) { _menuRosterSort = i; menuRouter.render(); }
     }));
-    ctx.cleanups.push(menuInput.on("alt", () => {
-      _menuRosterSort = (_menuRosterSort + 1) % MENU_ROSTER_SORTS.length;
-      menuRouter.render();
-      return true;
-    }));
   },
 });
 
@@ -184,8 +176,6 @@ menuRouter.register("roster", {
 menuRouter.register("depth", {
   title: ctx => (ctx.team ? ctx.team.school : "Depth Chart"),
   crumb: () => "TEAM › DEPTH CHART",
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Player card" },
-            { action: "tabs", label: "Unit" }, { action: "back", label: "Back" }],
   tabs: ctx => ({ items: Object.keys(DEPTH_SLOTS_MENU).map(u => ({ id: u, label: u })),
                   active: ctx.params[0] || "Offense", go: id => menuRouter.go(menuTeamPath(ctx.route.teamId, "depth", id)) }),
   async render(ctx) {
@@ -204,7 +194,7 @@ menuRouter.register("depth", {
       const unrated = rows.length && rows.every(p => menuLeadRating(p) == null);
       const mixed = members && members.length > 1;      // DL holds DE, DT and EDGE; DB holds CB, S and DB: each keeps his own tag
       const list = rows.slice(0, n).map((p, i) => `
-        <button class="m-drow" type="button" data-nav data-nav-group="depth-${g}" data-pid="${p.player_id}" data-to="${menuPlayerPath(p.player_id, team && team.id)}">
+        <button class="m-drow" type="button" data-nav data-list="depth-${g}" data-pid="${p.player_id}" data-to="${menuPlayerPath(p.player_id, team && team.id)}">
           <span class="m-slot">${i + 1}</span><span class="m-pname">${menuAvatar(p.player_id, p.name, ctx.hs)}${_esc(p.name || "—")}${mixed ? ` <small class="m-ptag" title="Listed position">${_esc(p.position || p.position_group || "")}</small>` : ""}</span>
           ${menuRatingCells(p, MENU.season).join("")}
         </button>`).join("");
@@ -229,7 +219,7 @@ function menuNoStatsWhy(p) {
   return "No stats are recorded for him in this season's data.";
 }
 
-// The three sections of a player card, switched with the tab strip (LB / RB).
+// The three sections of a player card, switched with the tab strip.
 const MENU_CARD_TABS = [{ id: "overview", label: "Overview" }, { id: "stats", label: "Stats" }, { id: "career", label: "Career" }];
 
 // The tabs for the season on screen: a season with game logs (CONFIG.GAMELOG_SEASONS) adds Games, between Overview and Stats.
@@ -273,7 +263,6 @@ async function menuFillProjection(el, t) {
 menuRouter.register("player", {
   title: ctx => ctx.player?.name || "Player",
   crumb: () => "PLAYER",
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }, { action: "tabs", label: "Section" }, { action: "back", label: "Back" }],
   tabs: ctx => ({ items: menuCardTabs(), active: menuCardTabs().some(t => t.id === ctx.params[2]) ? ctx.params[2] : "overview",
                   go: id => menuRouter.go(`#/player/${ctx.params[0]}/${ctx.params[1] || 0}/${id}`) }),
   async render(ctx) {
@@ -338,7 +327,7 @@ menuRouter.register("player", {
       body = `${trio ? ratingTrioStrip(p, season) : `<section class="m-panel"><div class="m-big">${ovrPill(p.overall_rating, { season, source: p.projection_source, why: menuNoRatingWhy(p, season) })}</div>${p.overall_rating == null ? `<p class="m-note">${_esc(menuNoRatingWhy(p, season))}</p>` : ""}</section>`}
         <div class="m-split m-split--card">
           <section class="m-panel"><h3 class="m-h3">${season} at a glance</h3><div class="m-stats">${tiles || none}</div>
-            <button class="m-chip m-chip--more" type="button" data-nav data-nav-group="links" data-to="#/player/${pid}/${ctx.params[1] || 0}/stats">Every stat →</button></section>
+            <button class="m-chip m-chip--more" type="button" data-nav data-to="#/player/${pid}/${ctx.params[1] || 0}/stats">Every stat →</button></section>
           <section class="m-panel"><h3 class="m-h3">How this rating is built</h3>
             ${menuWhyBlock(p, rows)}${menuEdgeStrip(edgePct, p, season)}
             <p class="m-note">${trio
@@ -349,8 +338,8 @@ menuRouter.register("player", {
         ${menuArchetypeBars(p) ? `<section class="m-panel">${menuArchetypeBars(p)}</section>` : ""}
         ${tRow ? menuProjectionPanel(tRow, traj.meta) : ""}
         <section class="m-panel m-career"><h3 class="m-h3">Rating history</h3>${careerFailed ? failedNote : menuRatingHistory(rows, p, season)}
-          <div class="m-linkrow">${team ? `<button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(team.id)}">${teamMark(team, "m-row-mark")} ${_esc(team.school)} →</button>` : ""}
-            <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/players/${encodeURIComponent(pg)}">Best ${_esc(pg)} →</button></div></section>
+          <div class="m-linkrow">${team ? `<button class="m-chip" type="button" data-nav data-to="${menuTeamPath(team.id)}">${teamMark(team, "m-row-mark")} ${_esc(team.school)} →</button>` : ""}
+            <button class="m-chip" type="button" data-nav data-to="#/players/${encodeURIComponent(pg)}">Best ${_esc(pg)} →</button></div></section>
         ${moves.length ? `<section class="m-panel"><h3 class="m-h3">Transfer path</h3>${menuTransferPath(moves, d.teams)}</section>`
           : dataFailed("player_transfers.json") ? '<section class="m-panel"><h3 class="m-h3">Transfer path</h3><p class="m-empty">The transfer file did not load. Use Retry.</p></section>' : ""}
         ${menuSimilarPanel(similar)}`;

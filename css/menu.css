@@ -136,7 +136,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 }
 .m-appbtn:hover { color: var(--m-text); }
 .m-appbtn.is-here { color: var(--m-text); border-bottom-color: var(--m-dot); }
-.m-appbtn.is-selected { color: var(--m-text); background: var(--m-bg-0); }
+
 .m-appdot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--m-dot); flex: none; }
 .m-appbtn--dynasty, .m-go--dynasty { --m-dot: var(--m-app-dynasty); }
 .m-appbtn--season, .m-go--season { --m-dot: var(--m-app-season); }
@@ -145,7 +145,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 .m-appbtn--library, .m-go--library { --m-dot: var(--m-app-library); }
 .m-appbar-end { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
 .m-iconbtn { height: 2.1rem; padding: 0 0.8rem; background: transparent; border: 1px solid var(--m-line); border-radius: 6px; color: var(--m-muted); font-weight: 600; font-size: var(--fs-sm); white-space: nowrap; }
-.m-iconbtn:hover, .m-iconbtn.is-selected { color: var(--m-text); border-color: var(--m-text); }
+.m-iconbtn:hover { color: var(--m-text); border-color: var(--m-text); }
 
 /* ── The screen's header: the team's disc and stripe, the breadcrumb and title, the season stepper; the app's pages under them ── */
 .m-header {
@@ -184,7 +184,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 }
 .m-step { background: transparent; border: 0; width: 2rem; height: 2rem; color: var(--m-muted); font-size: var(--fs-sm); border-radius: 4px; }
 .m-step:hover { color: var(--m-text); background: var(--m-bg-0); }
-.m-step.is-selected { background: var(--m-text); color: var(--m-bg-0); }
+
 
 /* The app's pages (and on a team's screen, the team's pages): one row, the page you are on underlined in the app's colour. */
 .m-navbtn, .m-subbtn {
@@ -194,7 +194,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 .m-navbtn:first-child { padding-left: 0; }
 .m-navbtn:hover, .m-subbtn:hover { color: var(--m-text); }
 .m-navbtn.is-here, .m-subbtn.is-here { color: var(--m-text); border-bottom-color: var(--m-app); }
-.m-navbtn.is-selected, .m-subbtn.is-selected { color: var(--m-text); background: var(--m-panel-bot); border-bottom-color: var(--m-app); }
+
 
 /* ── A second row of pages: the pages under the one you are on (Players: Leaders, Talent vs Production), or a team's pages on a
    team screen outside Dynasty, with the way into Dynasty at the end. ── */
@@ -225,12 +225,7 @@ body.menu-body { display: block; margin: 0; background: var(--bg); }
 }
 .m-tab:hover { color: var(--m-text); }
 .m-tab.is-active { color: var(--m-text); background: var(--m-panel-top); border-color: var(--m-app); box-shadow: inset 0 0 0 1px var(--m-app); }
-.m-tab.is-selected:not(.is-active) { color: var(--m-text); border-color: var(--m-text); }
-.m-bumper {
-  align-self: center; min-width: 2.2rem; height: 1.6rem; padding: 0 0.4rem; margin: 0 0.4rem;
-  font-weight: 800; font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--m-bg-0); background: var(--m-muted); border: 0; border-radius: 5px;
-}
+
 
 /* ── Stage: where a screen lives ─────────────────────────────────────────── */
 .m-stage { overflow: auto; padding: 1.1rem 2rem 1rem; outline: none; }

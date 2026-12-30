@@ -63,7 +63,6 @@ function menuRegisterReader(id, def) {
   menuRouter.register(id, {
     title: def.title,
     crumb: () => def.crumb,
-    prompts: [{ action: "move", label: "Entries" }, { action: "page", label: "Scroll" }, { action: "back", label: "Back" }],
     async render(ctx) {
       ctx.team = menuMyTeam(await menuTeams(MENU.season));
       const groups = def.groups();
@@ -73,10 +72,10 @@ function menuRegisterReader(id, def) {
       const items = groups.flatMap(g => g.items);
       ctx.first = ctx.params[0] || (items.find(shown) || items[0])?.id;
       const list = groups.map(g => `<div class="m-readgroup">${_esc(g.label)}</div>${g.items.map(it => `
-        <button class="m-row m-row--read${it.id === ctx.first ? " is-open" : ""}" type="button" data-nav data-nav-group="read" data-eid="${_esc(it.id)}"${it.tag ? ` data-tag="${_esc(it.tag)}"` : ""}${shown(it) || it.id === ctx.first ? "" : " hidden"}>
+        <button class="m-row m-row--read${it.id === ctx.first ? " is-open" : ""}" type="button" data-nav data-eid="${_esc(it.id)}"${it.tag ? ` data-tag="${_esc(it.tag)}"` : ""}${shown(it) || it.id === ctx.first ? "" : " hidden"}>
           <span class="m-pname">${_esc(it.label)}${it.badge ? ` <span class="m-readbadge">${_esc(it.badge)}</span>` : ""}</span>${it.sub ? `<span class="m-pmeta">${_esc(it.sub)}</span>` : ""}</button>`).join("")}`).join("");
       const bar = filters ? `<div class="m-readfilter" role="group" aria-label="Show entries">${filters.map(f => `
-        <button class="m-chip m-chip--tiny${f.id === filter ? " is-view" : ""}" type="button" data-nav data-nav-group="readfilter" data-filter="${_esc(f.id)}" aria-pressed="${f.id === filter}">${_esc(f.label)} <small>${f.count}</small></button>`).join("")}</div>` : "";
+        <button class="m-chip m-chip--tiny${f.id === filter ? " is-view" : ""}" type="button" data-nav data-filter="${_esc(f.id)}" aria-pressed="${f.id === filter}">${_esc(f.label)} <small>${f.count}</small></button>`).join("")}</div>` : "";
       return `<div class="m-split m-split--read">
         <section class="m-panel m-list m-readlist" aria-label="${_esc(def.title)} entries">${bar}${list}</section>
         <section class="m-panel m-reader" id="m-reader" tabindex="-1" aria-live="polite"></section>
@@ -117,8 +116,6 @@ function menuRegisterReader(id, def) {
       });
       stage.querySelectorAll("[data-filter]").forEach(b => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
       stage.querySelectorAll("[data-eid]").forEach(b => b.addEventListener("click", () => show(b.dataset.eid)));
-      ctx.cleanups.push(menuInput.on("pageDown", () => { host.scrollBy({ top: host.clientHeight * 0.85 }); return true; }));
-      ctx.cleanups.push(menuInput.on("pageUp", () => { host.scrollBy({ top: -host.clientHeight * 0.85 }); return true; }));
       if (ctx.first) await show(ctx.first);
     },
     prefer: () => ".m-row--read.is-open",
@@ -261,7 +258,7 @@ function menuPlayersView(ctx) {
   const sorted = menuSortPlayers(list, sort).slice(0, MENU_PLAYERS_SHOWN);
   ctx.players = sorted;
   const rows = sorted.map((p, i) => `
-      <button class="m-row m-row--player" type="button" data-nav data-nav-group="players" data-pid="${p.id}" data-tid="${p.team_id}" data-to="${menuPlayerPath(p.id, p.team_id)}">
+      <button class="m-row m-row--player" type="button" data-nav data-pid="${p.id}" data-tid="${p.team_id}" data-to="${menuPlayerPath(p.id, p.team_id)}">
         <span class="m-rank">${i + 1}</span>
         <span class="m-pname">${menuAvatar(p.id, p.name, ctx.hs)}${_esc(p.name || "—")}</span>
         <span class="m-pos">${posBadge(p.position_group)}</span>
@@ -274,15 +271,13 @@ function menuPlayersView(ctx) {
   return {
     rows: rows || `<p class="m-empty">No players match${on.length ? ` (${_esc(on.join(", "))}; press the buttons above or clear the box to change it)` : ""}${f.min && hasTrio(ctx.all[0] || {}) ? ". In a season being played only an earned-to-date rating counts toward the floor" : ""}.</p>`,
     count: `${sorted.length.toLocaleString()} of ${list.length.toLocaleString()}`,
-    foot: `${ctx.week != null ? `Ratings as they stood after week ${ctx.week}, from the games through it (the weekly replay); the small number beside each is the change from then to today. ` : ""}The top ${sorted.length.toLocaleString()} of ${list.length.toLocaleString()} matching players, sorted by ${sort.label.toLowerCase()}. Use the Sort button in the bar below${menuInput.device === "pad" ? " (X)" : ""} to change the sort. Offensive linemen are not rated, so they are listed only when you search for one.`,
+    foot: `${ctx.week != null ? `Ratings as they stood after week ${ctx.week}, from the games through it (the weekly replay); the small number beside each is the change from then to today. ` : ""}The top ${sorted.length.toLocaleString()} of ${list.length.toLocaleString()} matching players, sorted by ${sort.label.toLowerCase()}. Use the Sort button beside the filters, or a column heading, to change the sort. Offensive linemen are not rated, so they are listed only when you search for one.`,
   };
 }
 
 menuRouter.register("players", {
   title: "Players & Leaders",
   crumb: () => "LEAGUE › PLAYERS",
-  prompts: () => [{ action: "move", label: "Move" }, { action: "select", label: "Player card" }, { action: "tabs", label: "Position" },
-                  { action: "alt", label: `Sort: ${MENU_ROSTER_SORTS[_menuPlayersSort].label}` }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
   tabs: ctx => ({ items: _menuPositionTabs(), active: ctx.params[0] || "ALL", go: id => menuRouter.go(`#/players/${id}${ctx.week != null ? `/w${ctx.week}` : ""}`) }),
   async render(ctx) {
     ctx.team = menuMyTeam(await menuTeams(MENU.season));
@@ -299,8 +294,8 @@ menuRouter.register("players", {
     if (ctx.week != null && !wp) ctx.week = null;
     if (ctx.week != null) ctx.all = menuPlayersAsOf(ctx.all, wp, ctx.week);
     const pos0 = ctx.params[0] || "ALL";
-    const weekChips = wk ? wk.weeks.map(w => `<button class="m-chip${ctx.week === w ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="#/players/${pos0}/w${w}"${ctx.week === w ? ' aria-current="true"' : ""} title="As it stood after week ${w}">W${w}</button>`).join("")
-      + `<button class="m-chip${ctx.week == null ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="#/players/${pos0}"${ctx.week == null ? ' aria-current="true"' : ""} title="Today's ratings">CURRENT</button>` : "";
+    const weekChips = wk ? wk.weeks.map(w => `<button class="m-chip${ctx.week === w ? " is-view" : ""}" type="button" data-nav data-to="#/players/${pos0}/w${w}"${ctx.week === w ? ' aria-current="true"' : ""} title="As it stood after week ${w}">W${w}</button>`).join("")
+      + `<button class="m-chip${ctx.week == null ? " is-view" : ""}" type="button" data-nav data-to="#/players/${pos0}"${ctx.week == null ? ' aria-current="true"' : ""} title="Today's ratings">CURRENT</button>` : "";
     const f = _menuPlayersFilter;
     ctx.confs = [...new Set(ctx.all.map(p => p.conference).filter(Boolean))].sort();
     if (f.conf && !ctx.confs.includes(f.conf)) f.conf = "";          // a conference that did not exist that season
@@ -309,10 +304,10 @@ menuRouter.register("players", {
     return `${weekChips ? `<div class="m-facts m-viewbar" role="group" aria-label="Week"><span class="m-viewlabel">WEEK</span>${weekChips}</div>` : ""}
       <section class="m-panel m-list" aria-label="Players">
         <div class="m-filterbar">
-          <input class="m-input" id="m-pq" type="search" placeholder="Search a player or a team" aria-label="Search players and teams" autocomplete="off" value="${_esc(f.q)}" data-nav data-nav-group="filters">
-          <button class="m-chip" id="m-pconf" type="button" data-nav data-nav-group="filters" title="Press to step through the conferences">Conference: ${_esc(f.conf || "all")}</button>
-          <button class="m-chip" id="m-pmin" type="button" data-nav data-nav-group="filters" title="Press to step through the minimum ratings">Rating: ${f.min ? f.min + "+" : "any"}</button>
-          <button class="m-chip" id="m-psort" type="button" data-nav data-nav-group="filters" title="Press to step through the sort orders">Sort: ${_esc(MENU_ROSTER_SORTS[_menuPlayersSort].label)}</button>
+          <input class="m-input" id="m-pq" type="search" placeholder="Search a player or a team" aria-label="Search players and teams" autocomplete="off" value="${_esc(f.q)}" data-nav>
+          <button class="m-chip" id="m-pconf" type="button" data-nav title="Press to step through the conferences">Conference: ${_esc(f.conf || "all")}</button>
+          <button class="m-chip" id="m-pmin" type="button" data-nav title="Press to step through the minimum ratings">Rating: ${f.min ? f.min + "+" : "any"}</button>
+          <button class="m-chip" id="m-psort" type="button" data-nav title="Press to step through the sort orders">Sort: ${_esc(MENU_ROSTER_SORTS[_menuPlayersSort].label)}</button>
           <span class="m-count" id="m-pcount" aria-live="polite">${view.count}</span>
         </div>
         <div class="m-rowhead m-row--player"><span>#</span><span>PLAYER</span><span>POS</span><span>TEAM</span><span>CL</span>${head}</div>
@@ -340,7 +335,6 @@ menuRouter.register("players", {
     stage.querySelector("#m-psort").addEventListener("click", () => { _menuPlayersSort = (_menuPlayersSort + 1) % MENU_ROSTER_SORTS.length; menuRouter.render(); });
     // Escape in the search box leaves the box (and keeps what was typed) instead of leaving the screen.
     ctx.cleanups.push(menuInput.on("back", () => { if (document.activeElement === q) { q.blur(); return true; } return false; }));
-    ctx.cleanups.push(menuInput.on("alt", () => { _menuPlayersSort = (_menuPlayersSort + 1) % MENU_ROSTER_SORTS.length; menuRouter.render(); return true; }));
   },
   prefer: () => ".m-row--player",
 });
@@ -381,7 +375,6 @@ function menuCircleGames(d) {
 menuRouter.register("season", {
   title: "The Season",
   crumb: () => "NEWS › SEASON",
-  prompts: [{ action: "move", label: "Move" }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     ctx.team = menuMyTeam(d); ctx.d = d;
@@ -393,7 +386,7 @@ menuRouter.register("season", {
     // Games to circle are the ones still to play: only a season in progress or not yet played has any (a finished season's unplayed
     // rows are games that were never scored, not games to circle).
     const circle = live || projected ? menuCircleGames(d) : [];
-    const moveRow = m => `<button class="m-row m-row--moves" type="button" data-nav data-nav-group="season-moves" data-to="${menuTeamPath(m.team.id)}">
+    const moveRow = m => `<button class="m-row m-row--moves" type="button" data-nav data-to="${menuTeamPath(m.team.id)}">
         <span class="m-rank"></span><span class="m-pname">${teamMark(m.team, "m-row-mark")} ${_esc(m.team.school)}</span>
         <span class="m-rating">${ovrPill(m.then, { label: `Team rating, ${MENU.season - 1}`, season: MENU.season - 1 })}</span>
         <span class="m-rating">${ovrPill(m.now, { label: `Team rating, ${MENU.season}`, season: MENU.season })}</span>
@@ -402,7 +395,7 @@ menuRouter.register("season", {
         <div class="m-rowhead m-row--moves"><span></span><span>BIGGEST CHANGES SINCE ${MENU.season - 1}</span><span>${MENU.season - 1}</span><span>${MENU.season}${projected ? " PROJ" : ""}</span><span>CHANGE</span></div>
         ${[...moves.slice(0, 8), ...moves.slice(-8)].map(moveRow).join("")}
       </section><p class="m-foot">${projected ? `The ${MENU.season} column is the preseason projection, built from each roster's projected players, against what the team earned in ${MENU.season - 1}.` : `Team rating in ${MENU.season} against ${MENU.season - 1}, both earned.`} Movement is mostly roster turnover: who left, who arrived, and who developed.</p>` : "";
-    const circleRow = c => `<button class="m-row m-row--circle" type="button" data-nav data-nav-group="season-circle" data-to="#/game/${c.g.game_id}/${c.home.id}">
+    const circleRow = c => `<button class="m-row m-row--circle" type="button" data-nav data-to="#/game/${c.g.game_id}/${c.home.id}">
         <span class="m-rank">W${c.g.week ?? "—"}</span><span class="m-pmeta">${_esc(String(c.g.game_date || "").slice(5, 10))}</span>
         <span class="m-pname">${_esc(c.away.school)} <small>${c.g.neutral_site ? "vs" : "at"}</small> ${_esc(c.home.school)}</span>
         <span class="m-rating">${ovrPill(c.a, { label: `${c.away.school}, team rating`, season: MENU.season })}</span>
@@ -416,7 +409,7 @@ menuRouter.register("season", {
       return `<section class="m-panel"><p class="m-empty">${MENU.season} ${projected ? "has not been played: every rating is a projection." : "is a finished season; see Rankings for the final order."}</p></section>${movesPanel}${circlePanel}`;
     }
     const movers = [...live.teams].filter(t => t.change != null).sort((a, b) => b.change - a.change);
-    const mv = t => `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="season-teams" data-to="${menuTeamPath(t.team_id)}"><span class="m-rank"></span><span class="m-pname">${_esc(t.school)}</span><span class="m-num">${t.wins}-${t.losses}</span><span class="m-num">${t.change > 0 ? "▲" : "▼"} ${Math.abs(t.change).toFixed(1)}</span></button>`;
+    const mv = t => `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(t.team_id)}"><span class="m-rank"></span><span class="m-pname">${_esc(t.school)}</span><span class="m-num">${t.wins}-${t.losses}</span><span class="m-num">${t.change > 0 ? "▲" : "▼"} ${Math.abs(t.change).toFixed(1)}</span></button>`;
     const bestP = [...live.players].sort((a, b) => b.overall_rating - a.overall_rating).slice(0, 10);
     const val = live.validation?.summary;
     return `<div class="m-split m-split--roster">
@@ -428,7 +421,7 @@ menuRouter.register("season", {
       </section>
       <aside class="m-panel m-detail">
         <h3 class="m-h3">Best players to date</h3>
-        ${bestP.map((p, i) => `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="season-players" data-to="${menuPlayerPath(p.player_id, p.team_id)}"><span class="m-rank">${i + 1}</span><span class="m-pname">${menuAvatar(p.player_id, p.name, hs)}${_esc(p.name)} <small>${_esc(p.position_group)} · ${_esc(p.team)}</small></span><span class="m-num">${Math.round(p.overall_rating)}</span><span class="m-num">${p.change == null ? "" : (p.change > 0 ? "▲" : "▼") + Math.abs(p.change).toFixed(0)}</span></button>`).join("")}
+        ${bestP.map((p, i) => `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuPlayerPath(p.player_id, p.team_id)}"><span class="m-rank">${i + 1}</span><span class="m-pname">${menuAvatar(p.player_id, p.name, hs)}${_esc(p.name)} <small>${_esc(p.position_group)} · ${_esc(p.team)}</small></span><span class="m-num">${Math.round(p.overall_rating)}</span><span class="m-num">${p.change == null ? "" : (p.change > 0 ? "▲" : "▼") + Math.abs(p.change).toFixed(0)}</span></button>`).join("")}
         <p class="m-note">To-date ratings are earned so far, rescaled to full-season pace, and provisional. ${val ? `Back-tested on ${val.through_week ? "2025 cut at week " + val.through_week : "2025"}: the rescaled number ran about ${Math.round((1 - val.median_ratio_paced) * -100)}% above where players ended up (median ratio ${val.median_ratio_paced}).` : ""}</p>
       </aside>
     </div>${circlePanel}${movesPanel}`;
@@ -441,7 +434,6 @@ menuRouter.register("season", {
 menuRouter.register("team-history", {
   title: ctx => (ctx.team ? `${ctx.team.school} History` : "History"),
   crumb: () => "TEAM › HISTORY",
-  prompts: [{ action: "move", label: "Move" }, { action: "back", label: "Back" }],
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     const team = menuViewTeam(ctx, d);
@@ -449,7 +441,7 @@ menuRouter.register("team-history", {
     const hist = team ? await fetchTeamHistory(team.id) : [];
     if (!hist.length) return '<section class="m-panel"><p class="m-empty">No history on file for this team.</p></section>';
     const rows = hist.map(h => `<div class="m-row m-row--hist" role="row">
-        <span class="m-rank">${h.season}</span><span class="m-pmeta">${h.conference ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="links" data-to="#/standings/${encodeURIComponent(h.conference)}">${_esc(h.conference)}</button>` : ""}</span>
+        <span class="m-rank">${h.season}</span><span class="m-pmeta">${h.conference ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-to="#/standings/${encodeURIComponent(h.conference)}">${_esc(h.conference)}</button>` : ""}</span>
         <span class="m-num">${h.wins == null ? "—" : `${h.wins}-${h.losses}`}</span>
         <span class="m-rating">${h.overall_rating == null ? "—" : ovrPill(h.overall_rating, { season: h.season, label: `Team rating, ${h.season}` })}</span>
         <span class="m-num">${h.offense_rating == null ? "—" : Math.round(h.offense_rating)}</span>

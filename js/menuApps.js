@@ -28,9 +28,9 @@ function menuGuide(id) {
 function menuAppCard(app, pages, now) {
   const A = MENU_APPS[app], g = (menuGuide("the-apps").apps || []).find(a => a.app === app) || {};
   const name = (MENU_BAR_APPS.find(a => a[0] === app) || [, A.label])[1];
-  const link = ([label, to]) => `<button class="m-applink" type="button" data-nav data-nav-group="app-${app}" data-app="${app}" data-to="${_esc(to)}">${_esc(label)}</button>`;
+  const link = ([label, to]) => `<button class="m-applink" type="button" data-nav data-app="${app}" data-to="${_esc(to)}">${_esc(label)}</button>`;
   return `<section class="m-panel m-appcard m-go--${app}" aria-label="${_esc(name)}">
-      <button class="m-apphead" type="button" data-nav data-nav-group="app-${app}" data-app="${app}" data-to="${_esc(A.start)}">
+      <button class="m-apphead" type="button" data-nav data-app="${app}" data-to="${_esc(A.start)}">
         <span class="m-appname"><i class="m-appdot"></i>${_esc(name)}</span><span class="m-appopen">Open →</span></button>
       <p class="m-appq">${_esc(g.question || "")}</p>
       <p class="m-appnow" data-now="${app}">${now}</p>
@@ -78,7 +78,6 @@ menuRouter.register("apps", {
   title: "Home",
   crumb: () => "",
   banner: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }, { action: "season", label: "Year" }],
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     const mine = menuMyTeam(d);
@@ -88,7 +87,7 @@ menuRouter.register("apps", {
     const cards = MENU_APP_ORDER.map(app => menuAppCard(app, app === "dynasty" ? dynastyPages : MENU_APP_CARDS[app], now[app])).join("");
     const live = d.live && d.live.through_week ? `results through week ${d.live.through_week}` : "";
     const top = ranked.slice(0, 5).map((t, i) => menuHomeTeamRow(t, i + 1, d)).join("");
-    const library = MENU_LIBRARY_PAGES.slice(1).map(([label, to]) => `<button class="m-textlink" type="button" data-nav data-nav-group="library" data-to="${to}">${_esc(label)}</button>`).join("");
+    const library = MENU_LIBRARY_PAGES.slice(1).map(([label, to]) => `<button class="m-textlink" type="button" data-nav data-to="${to}">${_esc(label)}</button>`).join("");
     return `<div class="m-front">
       <section class="m-lead">
         <div class="m-lead-main">
@@ -96,10 +95,10 @@ menuRouter.register("apps", {
           <h2 class="m-lead-h">Every FBS team and player, rated on what they did.</h2>
           <p class="m-lead-p">Four apps over one set of numbers. Follow a team and every app starts from it.</p>
           <div class="m-lead-cta">
-            <button class="m-btn m-btn--primary" type="button" data-nav data-nav-group="hero" data-app="dynasty" data-to="${mine ? menuTeamPath(mine.id) : "#/team-select"}">${mine ? `Open ${_esc(mine.school)}` : "Pick your team"} →</button>
-            <button class="m-btn" type="button" data-nav data-nav-group="hero" data-to="#/start">New here? Start here</button></div></div>
+            <button class="m-btn m-btn--primary" type="button" data-nav data-app="dynasty" data-to="${mine ? menuTeamPath(mine.id) : "#/team-select"}">${mine ? `Open ${_esc(mine.school)}` : "Pick your team"} →</button>
+            <button class="m-btn" type="button" data-nav data-to="#/start">New here? Start here</button></div></div>
         <section class="m-panel m-hp m-lead-top" aria-label="Top five"><h3 class="m-h3">Top 5 · ${MENU.season}</h3>${top || '<p class="m-empty">No rankings for this season.</p>'}
-          <button class="m-textlink" type="button" data-nav data-nav-group="hero" data-app="season" data-to="#/rankings">Full rankings →</button></section>
+          <button class="m-textlink" type="button" data-nav data-app="season" data-to="#/rankings">Full rankings →</button></section>
       </section>
       ${mine ? menuFrontMine(d, mine) : ""}
       <div class="m-apps">${cards}</div>
@@ -119,18 +118,17 @@ menuRouter.register("start", {
   title: "Start Here",
   crumb: () => "LIBRARY › START HERE",
   banner: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }],
   async render() {
     const d = await menuTeams(MENU.season);
     const mine = menuMyTeam(d);
     const apps = menuGuide("the-apps"), tiers = menuGuide("tiers"), marks = menuGuide("marks"), around = menuGuide("getting-around");
     const name = id => (MENU_BAR_APPS.find(a => a[0] === id) || [, id])[1];
-    const full = id => `<button class="m-textlink" type="button" data-nav data-nav-group="start-more" data-to="#/guide/${id}">The full entry in How It Works →</button>`;
+    const full = id => `<button class="m-textlink" type="button" data-nav data-to="#/guide/${id}">The full entry in How It Works →</button>`;
     const step = (a, i) => {
       const go = a.app === "dynasty" && mine ? [`Open ${mine.school}`, menuTeamPath(mine.id)] : a.go;
       return `<section class="m-panel m-startstep m-go--${a.app}"><span class="m-startstep-n">${i + 1}</span><span class="m-go-app"><i class="m-appdot"></i>${_esc(name(a.app))}</span>
         <h3 class="m-startstep-h">${_esc(a.question)}</h3><p>${_esc(a.what)}</p>
-        <button class="m-btn" type="button" data-nav data-nav-group="steps" data-app="${a.app}" data-to="${_esc(go[1])}">${_esc(go[0])} →</button></section>`;
+        <button class="m-btn" type="button" data-nav data-app="${a.app}" data-to="${_esc(go[1])}">${_esc(go[0])} →</button></section>`;
     };
     const connect = c => `<li><span class="m-go-app m-go--${c.from}"><i class="m-appdot"></i>${_esc(name(c.from))}</span><span class="m-arrow">→</span>
         <span class="m-go-app m-go--${c.to}"><i class="m-appdot"></i>${_esc(name(c.to))}</span><span>${_esc(c.via)}</span></li>`;

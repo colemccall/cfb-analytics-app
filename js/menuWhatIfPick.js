@@ -27,7 +27,7 @@ function whatIfIdeas(d, m) {
 
 // The ready-made scenarios as cards. A click opens the window with the result already swapped.
 function whatIfIdeasHtml(d, m) {
-  return whatIfIdeas(d, m).map(({ g, loser, winner, was, now }) => `<button class="m-wi-card" type="button" data-nav data-nav-group="wi-ideas" data-game="${g.key}" data-flip>
+  return whatIfIdeas(d, m).map(({ g, loser, winner, was, now }) => `<button class="m-wi-card" type="button" data-nav data-game="${g.key}" data-flip>
       <span class="m-wi-cardline">${_wiMark(d, loser)}<b>${_wiName(d, loser)} beats ${_wiName(d, winner)}</b></span>
       <small>${_wiWhenLong(g)} · lost ${Math.min(g.hs, g.as)}–${Math.max(g.hs, g.as)}</small><strong>#${was} → #${now}</strong></button>`).join("");
 }
@@ -43,7 +43,7 @@ function whatIfMatches(t, q) {
 function whatIfTeamsHtml(d, m) {
   const q = _whatIfPick.q.trim().toLowerCase();
   const teams = d.teams.filter(t => m.base.has(t.id) && whatIfMatches(t, q)).sort((a, b) => m.base.get(b.id) - m.base.get(a.id));
-  return teams.map(t => `<button class="m-tile${t.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-nav-group="wi-teams" data-to="#/whatif/${t.id}"${t.color ? ` style="--m-team:${_esc(t.color)}"` : ""}>
+  return teams.map(t => `<button class="m-tile${t.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-to="#/whatif/${t.id}"${t.color ? ` style="--m-team:${_esc(t.color)}"` : ""}>
       ${teamMark(t, "m-tile-mark")}<span class="m-tile-name">${_esc(t.school)}</span><span class="m-tile-ovr">#${whatIfRank(m.base, t.id)}</span></button>`).join("")
     || '<p class="m-empty">No team or conference matches that.</p>';
 }
@@ -75,7 +75,7 @@ function whatIfWeekHtml(d, m, changes) {
   const side = (g, s, id, mine, theirs) => `<span class="m-wi-cardline${s.hs != null && mine > theirs ? " is-winner" : ""}">${_wiMark(d, id)}<span>${_wiName(d, id)} <small>#${place(id)}</small></span><b>${mine ?? "–"}</b></span>`;
   return games.map(g => {
     const tag = g.gone ? "TAKEN OFF THE SCHEDULE" : g.added ? "ADDED" : g.moved ? "NEW OPPONENT" : changes.has(g.key) ? "CHANGED" : null;
-    return `<button class="m-wi-card${changes.has(g.key) ? " is-changed" : ""}" type="button" data-nav data-nav-group="wi-cards" data-game="${g.key}">
+    return `<button class="m-wi-card${changes.has(g.key) ? " is-changed" : ""}" type="button" data-nav data-game="${g.key}">
       ${side(g, g, g.a, g.as, g.hs)}${side(g, g, g.h, g.hs, g.as)}<small>${tag || (g.hs == null ? "To play" : g.neutral ? "Neutral site" : `At ${_wiName(d, g.h)}`)}</small></button>`;
   }).join("") || '<p class="m-empty">No game here matches that.</p>';
 }
@@ -83,8 +83,8 @@ function whatIfWeekHtml(d, m, changes) {
 // The week chips with the one showing marked, and the close-games button.
 function whatIfWeekBarHtml(m) {
   const week = whatIfWeek(m);
-  return whatIfWeeks(m).map(w => `<button class="m-chip${w.id === week ? " is-view" : ""}" type="button" data-nav data-nav-group="wi-weeks" data-week="${w.id}"${w.id === week ? ' aria-current="true"' : ""}>${w.label}</button>`).join("")
-    + `<button class="m-chip${_whatIfPick.close ? " is-view" : ""}" type="button" data-nav data-nav-group="wi-weeks" data-close-games aria-pressed="${_whatIfPick.close}">Close games only</button>`;
+  return whatIfWeeks(m).map(w => `<button class="m-chip${w.id === week ? " is-view" : ""}" type="button" data-nav data-week="${w.id}"${w.id === week ? ' aria-current="true"' : ""}>${w.label}</button>`).join("")
+    + `<button class="m-chip${_whatIfPick.close ? " is-view" : ""}" type="button" data-nav data-close-games aria-pressed="${_whatIfPick.close}">Close games only</button>`;
 }
 
 // ── How it works ──────────────────────────────────────────────────────────
@@ -119,24 +119,23 @@ function whatIfTour(done) {
   el.className = "m-overlay";
   menuChrome.root.appendChild(el);
   menuChrome.overlay = el;
-  menuFocus.scope = el;
   const shut = () => {
     if (menuChrome.overlay !== el) return false;
     for (const off of offs) off();
-    el.remove(); menuChrome.overlay = null; menuFocus.scope = null;
+    el.remove(); menuChrome.overlay = null;
     return true;
   };
   const close = () => { if (shut()) done(); return true; };
   const go = step => { at += step; if (at < 0 || at >= pages.length) return close(); draw(); return true; };
-  const offs = [menuInput.on("back", () => go(-1)), menuInput.on("home", close)];
+  const offs = [menuInput.on("back", () => go(-1))];
   menuRouter.cleanups.push(shut);
-  const btn = (act, label, main = false) => `<button class="m-item m-item--sm" type="button" data-nav data-nav-group="wi-act" data-tour="${act}"${main ? " data-main" : ""}><span class="m-item-label">${label}</span></button>`;
+  const btn = (act, label, main = false) => `<button class="m-item m-item--sm" type="button" data-nav data-tour="${act}"${main ? " data-main" : ""}><span class="m-item-label">${label}</span></button>`;
   const draw = () => {
     const last = at === pages.length - 1;
     el.innerHTML = `<div class="m-ovl-panel m-ovl-panel--wi m-panel" role="dialog" aria-modal="true" aria-label="How it works">
         <p class="m-note">How it works · ${at + 1} of ${pages.length}</p><h2 class="m-ovl-title">${pages[at][0]}</h2><div class="m-wi-tour">${pages[at][1]}</div>
         <div class="m-ovl-opts">${btn("next", last ? "Start" : "Next", true)}${at ? btn("back", "Back") : ""}${last ? "" : btn("close", "Skip")}</div></div>`;
-    menuFocus.set(el.querySelector("[data-main]"), { scroll: false });
+    menuFocus.set(el.querySelector("[data-main]"), { scroll: false, focus: true });
   };
   el.addEventListener("click", e => {
     const act = e.target.closest("[data-tour]")?.dataset.tour;

@@ -4,10 +4,10 @@
 // #/hub, #/roster/QB, #/player/12345 — so the browser's back button, a bookmark and
 // a link all work. Going somewhere sets the hash; the hashchange handler renders it.
 //
-// A screen is { title, crumb(ctx), prompts, tabs(ctx), render(ctx) → html,
-// mount(stage, ctx) }. The router renders the screen into the stage, fills the
-// header, tab strip and prompt bar from what the screen declares, wires LB/RB to the
-// screen's tabs, resets the selection, and slides the new screen in.
+// A screen is { title, crumb(ctx), tabs(ctx), render(ctx) → html, mount(stage, ctx),
+// prefer(ctx) }. The router renders the screen into the stage, fills the header and
+// tab strip from what the screen declares, highlights its preferred row, and slides
+// the new screen in.
 //
 // State the whole menu shares lives in MENU: the season being viewed and "My Team",
 // both remembered in localStorage (read and written inside try/catch: the menu must
@@ -139,7 +139,7 @@ menuRouter.stepSeason = function (step) {
 // screen that did render; otherwise it is the whole screen.
 function menuErrorPanel(message, inline = false) {
   return `<div class="m-error${inline ? " m-error--banner" : ""}" role="alert"><span class="m-error-text">${_esc(message)}</span>
-      <button class="m-retry" type="button" data-nav data-nav-group="retry" data-retry>Retry</button></div>`;
+      <button class="m-retry" type="button" data-nav data-retry>Retry</button></div>`;
 }
 
 // Renders the route in the hash: fetch the screen's markup, fill the frame, wire its
@@ -178,7 +178,7 @@ menuRouter.render = async function () {
   this.cleanups = ctx.cleanups = [];
   this.current = { id: route.id, ctx };
   const team = (ctx.team !== undefined ? ctx.team : null);
-  // The header, tabs and prompts read what the screen's render() left in ctx, which a screen
+  // The header and tabs read what the screen's render() left in ctx, which a screen
   // that failed part-way did not finish: a throw there must not take the frame down with it.
   const safe = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
   const title = safe(() => (typeof def.title === "function" ? def.title(ctx) : def.title), "Menu");
@@ -192,7 +192,6 @@ menuRouter.render = async function () {
   const tabs = safe(() => (def.tabs ? def.tabs(ctx) : null), null);
   this.tabs = tabs;
   menuChrome.setTabs(tabs);
-  menuChrome.setPrompts(safe(() => (typeof def.prompts === "function" ? def.prompts(ctx) : (def.prompts || [])), []));
 
   stage.innerHTML = html;
   stage.classList.remove("is-loading");
@@ -239,25 +238,13 @@ async function menuResolveLegacyLink() {
   try { history.replaceState(null, "", location.pathname + (route || (slug ? "" : location.hash))); } catch (e) { /* the address stays as it was */ }
 }
 
-// Starts the router: load what the menu remembers, wire back/home/season/tab actions
-// and the hash, and render the first route.
+// Starts the router: load what the menu remembers, wire Escape (back) and the hash, and
+// render the first route.
 menuRouter.start = async function () {
   menuLoadState();
   menuInput.on("back", () => { this.back(); return true; });
-  menuInput.on("home", () => { menuChrome.openMenu(); return true; });
-  menuInput.on("season", () => { this.stepSeason(1); return true; });
-  const shift = delta => {
-    const t = this.tabs;
-    if (!t || !t.items?.length) return false;
-    const i = t.items.findIndex(x => x.id === t.active);
-    const next = t.items[(i + delta + t.items.length) % t.items.length];
-    t.go(next.id);
-    return true;
-  };
-  menuInput.on("tabPrev", () => shift(-1));
-  menuInput.on("tabNext", () => shift(1));
   // Anything on a screen that names a destination (data-to="#/team/52") opens it when activated, by
-  // mouse, key or pad alike: one rule, so every team, player and ranking row can link without a handler.
+  // mouse, touch or keyboard alike: one rule, so every team, player and ranking row can link without a handler.
   menuChrome.el.stage.addEventListener("click", e => {
     const el = e.target.closest && e.target.closest("[data-to]");
     if (el && el.dataset.to) { e.preventDefault(); this.follow(el); }

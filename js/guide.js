@@ -303,16 +303,16 @@ const GUIDE = [
       projection, and earned to date. They are never combined.`,
     controls: [
       { name: "Mouse or touch", what: "Everything is a button on screen: the apps in the top bar, the pages under the title, the season stepper, All pages, Light or Dark, and Sort where a list has one. A team, player, game or ranking row opens its page. The browser's Back goes back." },
-      { name: "Keyboard", what: "Tab moves between buttons and Enter opens; Esc or Backspace goes back. There are no arrow-key or WASD controls." },
-      { name: "Game controller", what: "Still works, and is being retired (the owner does not need it): D-pad or left stick moves; A selects; B goes back; X sorts; Y changes season; LB and RB switch tabs; Start opens All pages; Select switches light and dark. No on-screen labels are drawn for it." },
+      { name: "Keyboard", what: "Tab moves between buttons and Enter opens; Esc (or Backspace outside a text box) goes back or closes a window. There are no arrow-key or WASD controls." },
+      { name: "Pointing at a row", what: "Where a list has a panel beside it (a team's preview in Rankings, a player's head on a roster), the row under the pointer, or the one Tab reached, is the one the panel shows." },
     ],
     tips: [
       "The colour of the underline in the top bar tells you which app you are in.",
       "Your followed team and season are remembered on this device.",
       "Any team name or player row is a link.",
     ],
-    limits: `Controller support is being retired (phase 6 of the hub plan); until then it follows the browser's standard gamepad
-      layout and has been tested here with a simulated pad only. The depth chart is the order the ratings
+    limits: `There is no game-controller support (removed in v4.43). On a touch screen there is no pointer, so a list's side panel
+      shows the row you last tapped, which also opens it. The depth chart is the order the ratings
       imply, not an official chart. Polls are not shown (none are on disk), and the recruiting class rank is
       our own summary: see the recruiting entry in Methods.`,
   },

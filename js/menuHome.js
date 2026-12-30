@@ -23,13 +23,13 @@ const MENU_HOME_LINKS = [
 function menuHomePanel(title, rows, more) {
   return `<section class="m-panel m-hp" aria-label="${_esc(title)}"><h3 class="m-h3">${_esc(title)}</h3>
       ${rows || '<p class="m-empty">Nothing to show for this season.</p>'}
-      ${more ? `<button class="m-chip m-chip--more" type="button" data-nav data-nav-group="links" data-to="${more[1]}">${_esc(more[0])} →</button>` : ""}</section>`;
+      ${more ? `<button class="m-chip m-chip--more" type="button" data-nav data-to="${more[1]}">${_esc(more[0])} →</button>` : ""}</section>`;
 }
 
 // A team row: rank, mark and name, record, the ranked number. The whole row opens the team's page.
 function menuHomeTeamRow(t, i, d) {
   const st = d.standings[t.id];
-  return `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="hp-teams" data-to="${menuTeamPath(t.id)}">
+  return `<button class="m-row m-row--mini" type="button" data-nav data-list="hp-teams" data-to="${menuTeamPath(t.id)}">
       <span class="m-rank">${i}</span><span class="m-pname">${teamMark(t, "m-row-mark")} ${_esc(t.school)}</span>
       <span class="m-num">${st ? `${st.w}-${st.l}` : "—"}</span><span class="m-num">${menuPowerText(menuTeamRankValue(t, d))}</span></button>`;
 }
@@ -39,7 +39,7 @@ function menuHomePlayerRow(p, d, hs) {
   const team = p.team_id != null ? d.teams.find(t => t.id === p.team_id) : d.teams.find(t => t.school === p.team);
   const pill = p.live ? livePill({ live_rating: p.rating, live_through_week: d.live && d.live.through_week, live_games: null })
                       : ovrPill(p.rating, { season: MENU.season, label: `Rating, ${MENU.season}` });
-  return `<button class="m-row m-row--mini m-row--player-mini" type="button" data-nav data-nav-group="hp-players" data-to="${menuPlayerPath(p.id, team && team.id)}">
+  return `<button class="m-row m-row--mini m-row--player-mini" type="button" data-nav data-list="hp-players" data-to="${menuPlayerPath(p.id, team && team.id)}">
       <span class="m-pos">${posBadge(p.position_group)}</span><span class="m-pname">${menuAvatar(p.id, p.name, hs)}${_esc(p.name || "—")}</span>
       <span class="m-pmeta">${_esc(team ? team.school : p.team || "")}</span><span class="m-rating">${pill}</span></button>`;
 }
@@ -68,7 +68,7 @@ function menuHomeGameRow(g, d) {
   const side = (s, won) => {
     const t = s.id != null ? d.teams.find(x => x.id === s.id) : null;
     const label = t ? `${teamMark(t, "m-row-mark")} ${_esc(t.school)}` : _esc(s.name || "TBD");
-    return t ? `<button class="m-gteam${won ? " is-won" : ""}" type="button" data-nav data-nav-group="hp-games" data-to="${menuTeamPath(t.id)}">${label}</button>`
+    return t ? `<button class="m-gteam${won ? " is-won" : ""}" type="button" data-nav data-list="hp-games" data-to="${menuTeamPath(t.id)}">${label}</button>`
              : `<span class="m-gteam${won ? " is-won" : ""}">${label}</span>`;
   };
   const mid = g.played ? `${g.as}–${g.hs}` : _esc(String(g.date || "").slice(5, 10));
@@ -97,23 +97,22 @@ function menuHomeMyTeam(d) {
   const team = menuMyTeam(d);
   if (!team) {
     return `<section class="m-panel m-mystrip"><span class="m-note">Follow a team to keep it here.</span>
-      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="#/team-select">Pick a team →</button></section>`;
+      <button class="m-chip" type="button" data-nav data-to="#/team-select">Pick a team →</button></section>`;
   }
   const st = d.standings[team.id], rank = menuTeamRank(team, d);
   const next = menuNextGame(d.schedules[String(team.id)]);
   return `<section class="m-panel m-mystrip" style="--m-team:${_esc(team.color || "")}">
-      <button class="m-chip m-chip--lead" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(team.id)}">${teamMark(team, "m-row-mark")} <b>${_esc(team.school)}</b></button>
+      <button class="m-chip m-chip--lead" type="button" data-nav data-to="${menuTeamPath(team.id)}">${teamMark(team, "m-row-mark")} <b>${_esc(team.school)}</b></button>
       <span>${st ? recordText(st) : "No results yet"}</span><span>${rank != null ? `Rank #${rank}` : ""}</span>
       <span>${next ? `Next: ${next.is_home ? "vs" : "@"} ${_esc(next.opponent || "TBD")}` : ""}</span>
-      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(team.id, "roster")}">Roster</button>
-      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(team.id, "schedule")}">Schedule</button></section>`;
+      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(team.id, "roster")}">Roster</button>
+      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(team.id, "schedule")}">Schedule</button></section>`;
 }
 
 menuRouter.register("home", {
   title: "This Week",
   crumb: () => "SEASON › THIS WEEK",
   banner: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }, { action: "season", label: "Season" }],
   async render(ctx) {
     const season = MENU.season;
     const d = await menuTeams(season);
@@ -127,13 +126,13 @@ menuRouter.register("home", {
     const topPlayers = menuHomePanel("Top players", [...players].sort((a, b) => b.rating - a.rating).slice(0, 10).map(p => menuHomePlayerRow(p, d, hs)).join(""), ["All players", "#/players"]);
     const field = menuPlayoffField(d, "12");
     const playoff = menuHomePanel("Playoff picture · 12 teams", field.slice(0, 8).map(f => `
-      <button class="m-row m-row--mini" type="button" data-nav data-nav-group="hp-po" data-to="${menuTeamPath(f.team.id)}">
+      <button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(f.team.id)}">
         <span class="m-rank">${f.seed}</span><span class="m-pname">${teamMark(f.team, "m-row-mark")} ${_esc(f.team.school)}${f.why ? ` <span class="m-tag m-tag--c">${_esc(f.why.toUpperCase())}</span>` : ""}</span>
         <span class="m-num">${menuPowerText(menuTeamSeedValue(f.team, d))}</span></button>`).join(""), ["Full bracket", "#/playoff"]);
     const movers = d.live ? [...d.live.teams].filter(t => t.change != null).sort((a, b) => b.change - a.change) : [];
     const moverRow = t => {
       const team = d.teams.find(x => x.id === t.team_id);
-      return team ? `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="hp-movers" data-to="${menuTeamPath(team.id)}">
+      return team ? `<button class="m-row m-row--mini" type="button" data-nav data-to="${menuTeamPath(team.id)}">
         <span class="m-pname">${teamMark(team, "m-row-mark")} ${_esc(team.school)}</span><span class="m-num">${deltaChip(t.change)}</span></button>` : "";
     };
     const moversPanel = movers.length ? menuHomePanel("Rating movers · to date vs preseason", [...movers.slice(0, 4), ...movers.slice(-4).reverse()].map(moverRow).join(""), ["Rankings", "#/rankings"]) : "";

@@ -83,11 +83,11 @@ async function menuFillStorylines(el, d, season) {
   const cards = results.flatMap(r => (r.status === "fulfilled" ? r.value : []));
   const gems = cards.find(c => c.gems);
   const rows = cards.map(c => `<div class="m-story">
-      <button class="m-row m-row--story" type="button" data-nav data-nav-group="stories" data-to="${c.to}">
+      <button class="m-row m-row--story" type="button" data-nav data-to="${c.to}">
         <span class="m-story-tag">${_esc(c.tag)}</span><span class="m-story-head">${c.head}</span><span class="m-story-evidence">${c.evidence}</span></button>
-      <button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="stories" data-to="${c.more[1]}">${_esc(c.more[0])} →</button></div>`).join("");
+      <button class="m-chip m-chip--tiny" type="button" data-nav data-to="${c.more[1]}">${_esc(c.more[0])} →</button></div>`).join("");
   el.innerHTML = `<h3 class="m-h3">Storylines · what the numbers are saying</h3>
     ${rows || '<p class="m-empty">The files behind the storylines are not on this page.</p>'}
     <p class="m-note">${seasonList().length} seasons (${CONFIG.FIRST_SEASON}–${CONFIG.CURRENT_SEASON}) · ${d.teams.length} programs${gems ? ` · ${gems.gems} hidden gems found in ${menuPlayedSeason(season)}` : ""}.
-      <button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="stories" data-to="#/guide">How the numbers work →</button></p>`;
+      <button class="m-chip m-chip--tiny" type="button" data-nav data-to="#/guide">How the numbers work →</button></p>`;
 }

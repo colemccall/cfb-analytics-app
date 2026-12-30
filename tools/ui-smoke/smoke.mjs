@@ -328,13 +328,16 @@ check("menu: a team-select tile opens that team's page", async ctx => {
   return page;
 });
 
-check("menu: keyboard walks roster → card, and Escape walks back", async ctx => {
+check("menu: the keyboard opens a focused row with Enter, and Escape walks back", async ctx => {
   // v4.39: the team page no longer carries a list of its pages (the page row does), so the walk starts on the roster.
   const page = await openMenu(ctx, "#/hub");
   await waitCount(page, "[data-follow]", 1);
   await page.evaluate(() => { location.hash = "#/roster"; });
   await waitCount(page, ".m-row", 10);
   assert(await page.locator(".m-row.is-selected").count() === 1, "the roster has no single selected row");
+  // v4.43: Enter opens what has the keyboard focus (the browser's own rule), and a row that Tab reaches is the highlighted one.
+  await page.locator("button.m-row").nth(2).focus();
+  assert(await page.locator("button.m-row").nth(2).evaluate(e => e.classList.contains("is-selected")), "a row with the focus is not the highlighted one");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => location.hash.startsWith("#/player"), null, { timeout: 30000 });
   await waitCount(page, ".trio-tile", 3);
@@ -356,26 +359,45 @@ check("menu: the roster shows one calculated rating; the card shows 2025, projec
   return page;
 });
 
-check("menu: a simulated gamepad drives the menu and the tab strip shows its bumpers", async ctx => {
+check("menu: a connected game controller does nothing, hovering a row never takes the focus, no screen carries controller groups, and Esc still goes back (hub phase 6)", async ctx => {
+  // v4.43: the controller layer is gone. A pad left plugged in with its stick leaning up (the drift that pulled the focus out of
+  // the Players search box on the owner's machine) must change nothing.
   await ctx.addInitScript(() => {
-    window.__pad = { id: "Fake pad", index: 0, connected: true, mapping: "standard", axes: [0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    navigator.getGamepads = () => [window.__pad];
+    const pad = { id: "Drifting pad", index: 0, connected: true, mapping: "standard", axes: [0, -0.9, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 13, value: i === 13 ? 1 : 0 })) };
+    navigator.getGamepads = () => [pad];
   });
-  const page = await openMenu(ctx, "#/roster");
-  await waitCount(page, ".m-row--roster", 10);
-  const press = async i => {
-    await page.evaluate(n => { window.__pad.buttons[n] = { pressed: true, value: 1 }; }, i);
-    await page.waitForTimeout(120);
-    await page.evaluate(n => { window.__pad.buttons[n] = { pressed: false, value: 0 }; }, i);
-    await page.waitForTimeout(120);
-  };
-  await press(13);                                   // D-pad down: the second player
-  assert(await page.locator(".m-bumper:visible").count() === 2, "the tab strip did not show LB / RB for the controller");
-  await press(0);                                    // A: select
-  await page.waitForFunction(() => location.hash.startsWith("#/player"), null, { timeout: 20000 });
-  await press(1);                                    // B: back
-  await page.waitForFunction(() => location.hash.includes("roster"), null, { timeout: 15000 });
+  const page = await openMenuIn(ctx, "#/players", PLAYED);
+  await waitCount(page, "button.m-row--player", 100);
+  await page.locator("#m-pq").click();
+  await page.keyboard.type("curry");
+  await page.waitForTimeout(800);
+  assert(await page.evaluate(() => document.activeElement?.id) === "m-pq", "the focus left the search box with a controller connected");
+  // Hovering a row highlights it for the panel but leaves the focus in the box.
+  await page.locator("button.m-row--player").nth(1).hover();
+  assert(await page.evaluate(() => document.activeElement?.id) === "m-pq", "hovering a row took the focus out of the search box");
+  assert(await page.locator("button.m-row--player").nth(1).evaluate(e => e.classList.contains("is-selected")), "the hovered row is not highlighted");
+  // Rankings: hovering a row shows that team in the preview, and the frame's buttons never take the highlight.
+  await page.evaluate(() => menuRouter.open("season", "#/rankings"));
+  await waitCount(page, "button.m-row--rank", 20);
+  const row = page.locator("button.m-row--rank").nth(4);
+  await row.hover();
+  const team = await row.getAttribute("data-team");
+  await page.waitForFunction(id => document.querySelector("button.m-row--rank.is-selected")?.dataset.team === id, team, { timeout: 5000 });
+  await page.locator("#m-more").hover();
+  assert(await page.evaluate(id => document.querySelector(".is-selected")?.dataset.team === id, team), "a frame button took the highlight from the row");
+  // No screen carries controller groups or prompt labels.
+  for (const hash of ["#/apps", "#/rankings", "#/team/13", "#/roster", "#/portal27", "#/whatif/start"]) {
+    await page.evaluate(h => { location.hash = h; }, hash);
+    await page.waitForTimeout(700);
+    assert(await page.locator("[data-nav-group], .m-bumper, .m-prompt").count() === 0, `${hash} still has controller markup`);
+  }
+  // Esc closes All pages, then goes back.
+  await page.locator("#m-more").click();
+  await page.waitForSelector(".m-overlay");
+  await page.keyboard.press("Escape");
+  assert(await page.locator(".m-overlay").count() === 0, "Esc did not close All pages");
+  assert(!page.problems.length, page.problems[0]);
   return page;
 });
 
@@ -600,17 +622,17 @@ check("menu: Season's This Week shows the week with no team chosen, and every ro
   const unlinked = await rows.evaluateAll(els => els.filter(e => !e.dataset.to).length);
   assert(unlinked === 0, `${unlinked} home rows have no destination`);
   // A team row opens its page, a player row opens his card, a game opens a team.
-  await page.locator('.m-hp [data-nav-group="hp-teams"]').first().click();
+  await page.locator('.m-hp [data-list="hp-teams"]').first().click();
   await page.waitForFunction(() => /^#\/team\/\d+$/.test(location.hash), null, { timeout: 20000 });
   await waitCount(page, "[data-follow]", 1);
   await page.keyboard.press("Escape");
   await waitCount(page, ".m-hp", 5);
-  await page.locator('.m-hp [data-nav-group="hp-players"]').first().click();
+  await page.locator('.m-hp [data-list="hp-players"]').first().click();
   await page.waitForFunction(() => location.hash.startsWith("#/player/"), null, { timeout: 20000 });
   await page.waitForSelector(".m-rhead--card", { timeout: 30000 });
   await page.keyboard.press("Escape");
   await waitCount(page, ".m-hp", 5);
-  await page.locator('.m-hp [data-nav-group="hp-games"]').first().click();
+  await page.locator('.m-hp [data-list="hp-games"]').first().click();
   await page.waitForFunction(() => /^#\/team\/\d+$/.test(location.hash), null, { timeout: 20000 });
   assert(!page.problems.length, page.problems[0]);
   return page;
@@ -704,7 +726,7 @@ check("menu: with a mouse there is no prompt bar, no key labels and no arrow or 
   await waitCount(page, ".m-hp .m-row", 5);
   // v4.39: the button-prompt bar, its CFB badge and the ticker are gone; what they offered is in the app bar and the header.
   assert(await page.locator(".m-prompts, .m-prompt, .m-ticker, .m-glyph, .m-backdrop").count() === 0, "the prompt bar, ticker or backdrop is still drawn");
-  assert(await page.locator(".m-bumper:visible").count() === 0, "Q/E tab markers are showing without a controller");
+  assert(await page.locator(".m-bumper").count() === 0, "tab-strip controller markers are still drawn");
   for (const sel of ["#m-mode", "#m-more", '.m-step[data-step="1"]']) assert(await page.locator(`${sel}:visible`).count() === 1, `no ${sel} button`);
   const before = await page.evaluate(() => document.querySelector(".m-row.is-selected")?.dataset.to);
   for (const k of ["ArrowDown", "ArrowDown", "s", "d"]) await page.keyboard.press(k);
@@ -878,13 +900,13 @@ check("menu: the defensive depth chart groups CB and S inside DB and lists up to
   const page = await openMenu(ctx, "#/depth/Defense");
   await waitCount(page, ".m-drow", 20);
   for (const g of ["CB", "S"]) {
-    assert(await page.locator(`.m-drow[data-nav-group="depth-${g}"]`).count() === 0, `${g} has a group of its own; it belongs inside DB`);
+    assert(await page.locator(`.m-drow[data-list="depth-${g}"]`).count() === 0, `${g} has a group of its own; it belongs inside DB`);
   }
   for (const g of ["DL", "LB", "DB"]) {
-    const n = await page.locator(`.m-drow[data-nav-group="depth-${g}"]`).count();
+    const n = await page.locator(`.m-drow[data-list="depth-${g}"]`).count();
     assert(n >= 5 && n <= 10, `${g} shows ${n} players, wanted 5 to 10`);
   }
-  assert(await page.locator(`.m-drow[data-nav-group="depth-DB"] .m-ptag`).count() > 0, "a DB row does not keep its own position tag");
+  assert(await page.locator(`.m-drow[data-list="depth-DB"] .m-ptag`).count() > 0, "a DB row does not keep its own position tag");
   return null;
 });
 
@@ -1020,9 +1042,9 @@ check("menu: top players on the home page and a team page carry photos (initials
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
   await ctx.route(/espncdn\.com/, r => r.fulfill({ status: 200, contentType: "image/png", body: png }));
   const page = await openPage(ctx, "menu.html#/home");
-  await waitCount(page, '.m-hp [data-nav-group="hp-players"]', 5);
-  assert(await page.locator('.m-hp [data-nav-group="hp-players"] .m-avatar').count() >= 5, "home player rows have no avatar frame");
-  assert(await page.locator('.m-hp [data-nav-group="hp-players"] .m-avatar img').count() >= 3, "no top player has a photo on the home page");
+  await waitCount(page, '.m-hp [data-list="hp-players"]', 5);
+  assert(await page.locator('.m-hp [data-list="hp-players"] .m-avatar').count() >= 5, "home player rows have no avatar frame");
+  assert(await page.locator('.m-hp [data-list="hp-players"] .m-avatar img').count() >= 3, "no top player has a photo on the home page");
   const t = await openPage(ctx, "menu.html#/team/52");
   await t.waitForSelector('#m-top .m-avatar', { timeout: 60000 });
   assert(await t.locator('#m-top .m-avatar img').count() >= 3, "a team's top players have no photos");
@@ -1803,8 +1825,8 @@ check("menu: a player card shows where his production sits among his position, h
   assert(/Recruited as a \d-star/.test(await text(page, ".m-why")), "no recruiting line in how the rating is built");
   const similar = await dataFile(page, `similar_players_${PLAYED}.json`);
   if (similar[String(edge.player_season_id)]?.length) {
-    await page.waitForSelector('button[data-nav-group="similar"]', { timeout: 10000 });
-    await page.locator('button[data-nav-group="similar"]').first().click();
+    await page.waitForSelector('button[data-list="similar"]', { timeout: 10000 });
+    await page.locator('button[data-list="similar"]').first().click();
     await page.waitForFunction(() => /^#\/player\/\d+/.test(location.hash), null, { timeout: 15000 });
     await page.waitForSelector(".m-rhead--card", { timeout: 30000 });
   }
@@ -1830,7 +1852,7 @@ check(`menu: the ${CURRENT} card carries the model's projection with its range, 
   assert(await page.locator("#m-proj .proj-range").count() === 1, "no 80% range beside the projection");
   await page.waitForSelector("#m-proj-why .m-driver", { timeout: 60000 });
   assert(await page.locator("#m-proj-why .m-driver").count() >= 1, "no drivers");
-  assert(await page.locator('#m-proj-why button[data-nav-group="comps"]').count() >= 1, "no careers that looked like his");
+  assert(await page.locator('#m-proj-why button[data-list="comps"]').count() >= 1, "no careers that looked like his");
   // a player card for a played season does not carry a projection
   const played = await openMenuIn(ctx, `#/player/${t.player_id}/${t.team_id}`, PLAYED);
   await played.waitForSelector(".m-rhead--card", { timeout: 30000 });
@@ -1878,8 +1900,8 @@ check("menu: Talent vs Production draws a dot per player, a trend line, a toolti
   assert(/Rating \d+/.test(await text(page, "#m-tip")), "the tooltip carries no rating");
   await page.fill("#m-sq", "ohio state");
   await page.waitForFunction(n => document.querySelectorAll("#m-scatter circle").length < n, all, { timeout: 10000 });
-  assert(await page.locator('button[data-nav-group="scatter-over"]').count() === 12, "the list is not twelve players");
-  await page.locator('button[data-nav-group="scatter-over"]').first().click();
+  assert(await page.locator('button[data-list="scatter-over"]').count() === 12, "the list is not twelve players");
+  await page.locator('button[data-list="scatter-over"]').first().click();
   await page.waitForFunction(() => location.hash.startsWith("#/player/"), null, { timeout: 15000 });
   const qb = await openMenuIn(ctx, "#/scatter/QB", PLAYED, { width: 390, height: 800 });
   await waitCount(qb, "#m-scatter circle", 100);

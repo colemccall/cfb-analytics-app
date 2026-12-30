@@ -151,8 +151,6 @@ menuRouter.register("team-select", {
   title: "All Teams",
   crumb: () => "LEAGUE › ALL TEAMS",
   banner: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open team" },
-            { action: "tabs", label: "Conference" }, { action: "season", label: "Season" }],
   tabs: ctx => {
     const conf = decodeURIComponent(ctx.params[0] || "All");
     const d = _menuTeamsCache[MENU.season];
@@ -167,7 +165,7 @@ menuRouter.register("team-select", {
     ctx.list = list; ctx.d = d;
     const tiles = list.map(t => {
       const ovr = menuTeamOvr(t, d);
-      return `<button class="m-tile${t.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-nav-group="tiles" data-to="${menuTeamPath(t.id)}"
+      return `<button class="m-tile${t.id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-to="${menuTeamPath(t.id)}"
           style="--m-team:${_esc(t.color || "")}" data-team="${t.id}" aria-label="${_esc(t.school)}">
         ${teamMark(t, "m-tile-mark")}
         <span class="m-tile-name">${_esc(t.school)}</span>
@@ -241,7 +239,7 @@ function menuTeamPanel(d, team) {
   const oppId = next ? (String(next.home_team_id) === String(team.id) ? next.away_team_id : next.home_team_id) : null;
   const opp = oppId != null ? d.teams.find(t => String(t.id) === String(oppId)) : null;
   const nextText = next ? `${next.is_home ? "vs" : "@"} ${next.opponent || "TBD"}` : "No game scheduled";
-  const chip = (to, text) => `<button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${to}">${text}</button>`;
+  const chip = (to, text) => `<button class="m-chip" type="button" data-nav data-to="${to}">${text}</button>`;
   return `<section class="m-panel m-teamcard" aria-label="${_esc(team.school)}">
       <div class="m-preview-head" style="--m-team:${_esc(team.color || "")}">
         ${teamMark(team, "m-preview-mark")}
@@ -284,10 +282,10 @@ async function menuFillTopPlayers(el, team) {
       return;
     }
     el.innerHTML = `<h3 class="m-h3">Top players</h3>${top.map(p => `
-      <button class="m-row m-row--pl" type="button" data-nav data-nav-group="top" data-to="${menuPlayerPath(p.player_id, team.id)}">
+      <button class="m-row m-row--pl" type="button" data-nav data-to="${menuPlayerPath(p.player_id, team.id)}">
         <span class="m-pos">${posBadge(p.position_group)}</span><span class="m-pname">${menuAvatar(p.player_id, p.name, hs)}${_esc(p.name || "—")}</span>
         <span class="m-rating">${menuLeadPill(p, MENU.season)}</span></button>`).join("")}
-      <button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(team.id, "roster")}">Full roster →</button>`;
+      <button class="m-chip" type="button" data-nav data-to="${menuTeamPath(team.id, "roster")}">Full roster →</button>`;
     menuWirePhoto(el);
   } catch (e) {
     if (el.isConnected) el.innerHTML = `<h3 class="m-h3">Top players</h3><p class="m-empty" role="alert">The roster did not load: ${_esc(e && e.message ? e.message : e)}. Open Roster to retry.</p>`;
@@ -305,7 +303,6 @@ function menuTeamGo(d, team) {
 menuRouter.register("team", {
   title: ctx => (ctx.team ? ctx.team.school : "Team"),
   crumb: () => "TEAM",
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }, { action: "season", label: "Season" }],
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     const team = menuViewTeam(ctx, d);
@@ -315,7 +312,7 @@ menuRouter.register("team", {
     // v4.39: the page row above lists the team's pages, so the list of them that stood beside this panel (a controller menu) is
     // gone; Follow, which was the last item of that list, is a button in the panel's own row.
     return `<div class="m-stack m-teamhub">
-      <div class="m-facts m-viewbar"><button class="m-chip${mine ? " is-view" : ""}" type="button" data-nav data-nav-group="team" data-follow title="${_esc(mine ? "Stop following this team." : "Follow this team: the front door and This Week show it, and All pages opens it.")}">${mine ? "Following ✓" : "Follow this team"}</button>
+      <div class="m-facts m-viewbar"><button class="m-chip${mine ? " is-view" : ""}" type="button" data-nav data-follow title="${_esc(mine ? "Stop following this team." : "Follow this team: the front door and This Week show it, and All pages opens it.")}">${mine ? "Following ✓" : "Follow this team"}</button>
         ${menuTeamGo(d, team)}</div>
       <div class="m-teamhub-grid">${menuTeamPanel(d, team)}
         <section class="m-panel" id="m-top"><h3 class="m-h3">Top players</h3><p class="m-empty">Loading…</p></section></div>

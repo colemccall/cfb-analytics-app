@@ -54,7 +54,7 @@ function menuGameTeam(d, t, name) {
   if (!t) return `<div class="m-gm-team"><b>${_esc(name || "TBD")}</b><small>not in our team list</small></div>`;
   const st = d.standings[t.id];
   const rank = menuTeamRank(t, d);
-  return `<button class="m-gm-team" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(t.id)}" style="--m-team:${_esc(t.color || "")}">
+  return `<button class="m-gm-team" type="button" data-nav data-to="${menuTeamPath(t.id)}" style="--m-team:${_esc(t.color || "")}">
       ${teamMark(t, "m-preview-mark")}<b>${_esc(t.school)}</b>
       <small>${st ? `${st.w}-${st.l}${st.cw + st.cl ? ` (${st.cw}-${st.cl})` : ""}` : "no results yet"}${rank != null ? ` · #${rank}` : ""}</small></button>`;
 }
@@ -62,7 +62,6 @@ function menuGameTeam(d, t, name) {
 menuRouter.register("game", {
   title: ctx => (ctx.gameTitle || "Game"),
   crumb: () => "TEAM › SCHEDULE › GAME",
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }, { action: "season", label: "Season" }, { action: "back", label: "Schedule" }],
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     d.stats = d.stats || (await fetchTeamStats(MENU.season));
@@ -101,7 +100,7 @@ menuRouter.register("game", {
         <div class="m-gm-table">${rows}</div>
         <p class="m-foot">Season figures with national rank among ${d.teams.length} teams (1 is best); an arrow marks the better side. ${played ? "This game's own box score is not in the data: the final score is, the team statistics are for the season." : ""}
           Points per game and turnover margin are from regular-season results${d.live ? ` through week ${d.live.through_week}` : ""}.</p>
-        <div class="m-linkrow"><button class="m-chip" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(tid, "schedule")}">← ${_esc(mine.school)} schedule</button>${played && MENU.season >= WHATIF.first
+        <div class="m-linkrow"><button class="m-chip" type="button" data-nav data-to="${menuTeamPath(tid, "schedule")}">← ${_esc(mine.school)} schedule</button>${played && MENU.season >= WHATIF.first
           ? menuGo("whatif", "Change this result", `#/whatif/${tid}/${MENU.season}`) : ""}</div>
       </section>`;
   },

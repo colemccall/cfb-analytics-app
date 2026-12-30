@@ -11,7 +11,7 @@
 //
 // Load order: after menuInput.js and menuFocus.js, before menuRouter.js.
 
-const menuChrome = { el: {}, prompts: [], toastTimer: null };
+const menuChrome = { el: {}, toastTimer: null };
 
 // The five places in the app bar, in order: [id, label]. "library" is the reader pages (How It Works, Methods, Research, Build
 // Log), which open in whichever app you are in, and from the bar in the front door.
@@ -22,7 +22,7 @@ const MENU_BAR_APPS = [["dynasty", "Dynasty"], ["season", "Season"], ["whatif", 
 // `compact` draws it as one line, for a row of chips; `focus` is a team id the destination selects (Rankings reads it, menuRouter.follow).
 function menuGo(app, label, to, { sub = "", compact = false, focus = null } = {}) {
   const name = (MENU_BAR_APPS.find(a => a[0] === app) || [, app])[1];
-  return `<button class="m-go${compact ? " m-go--compact" : ""} m-go--${_esc(app)}" type="button" data-nav data-nav-group="links"${app !== "library" ? ` data-app="${_esc(app)}"` : ""} data-to="${_esc(to)}"${focus != null ? ` data-focus="${_esc(focus)}"` : ""}>
+  return `<button class="m-go${compact ? " m-go--compact" : ""} m-go--${_esc(app)}" type="button" data-nav${app !== "library" ? ` data-app="${_esc(app)}"` : ""} data-to="${_esc(to)}"${focus != null ? ` data-focus="${_esc(focus)}"` : ""}>
       <span class="m-go-app"><i class="m-appdot"></i>${_esc(name)}</span><span class="m-go-label">${_esc(label)}${sub ? ` <small>${_esc(sub)}</small>` : ""} →</span></button>`;
 }
 
@@ -31,11 +31,11 @@ function menuGo(app, label, to, { sub = "", compact = false, focus = null } = {}
 menuChrome.build = function (root) {
   root.innerHTML = `
     <header class="m-appbar">
-      <button class="m-brand" type="button" data-nav data-nav-group="apps" data-app="front" data-to="#/apps" aria-label="CFB Analytics: all apps"><span class="m-brand-mark" aria-hidden="true">CFB</span><span class="m-brand-name">CFB Analytics</span></button>
+      <button class="m-brand" type="button" data-nav data-app="front" data-to="#/apps" aria-label="CFB Analytics: all apps"><span class="m-brand-mark" aria-hidden="true">CFB</span><span class="m-brand-name">CFB Analytics</span></button>
       <nav class="m-appsnav" id="m-appsnav" aria-label="Apps"></nav>
       <div class="m-appbar-end">
-        <button class="m-iconbtn" id="m-mode" type="button" data-nav data-nav-group="apps"></button>
-        <button class="m-iconbtn" id="m-more" type="button" data-nav data-nav-group="apps" data-nav-more aria-haspopup="dialog">All pages</button>
+        <button class="m-iconbtn" id="m-mode" type="button" data-nav></button>
+        <button class="m-iconbtn" id="m-more" type="button" data-nav data-nav-more aria-haspopup="dialog">All pages</button>
       </div>
     </header>
     <div class="m-header">
@@ -45,9 +45,9 @@ menuChrome.build = function (root) {
         <h1 class="m-title" id="m-title">Home</h1>
       </div>
       <div class="m-season" id="m-season">
-        <button class="m-step" type="button" data-nav data-nav-group="season" data-step="1" aria-label="Previous season">◀</button>
+        <button class="m-step" type="button" data-nav data-step="1" aria-label="Previous season">◀</button>
         <span class="m-season-label" id="m-season-label"></span>
-        <button class="m-step" type="button" data-nav data-nav-group="season" data-step="-1" aria-label="Next season">▶</button>
+        <button class="m-step" type="button" data-nav data-step="-1" aria-label="Next season">▶</button>
       </div>
       <nav class="m-nav" id="m-nav" aria-label="Pages"></nav>
     </div>
@@ -58,19 +58,13 @@ menuChrome.build = function (root) {
   for (const id of ["banner", "crumb", "title", "season", "season-label", "appsnav", "nav", "subnav", "tabs", "stage", "mode", "more", "toast"]) {
     this.el[id] = root.querySelector(`#m-${id}`);
   }
-  window.addEventListener("menu:device", () => this.renderPrompts());
-  window.addEventListener("menu:pad", e => {
-    this.toast(e.detail.connected ? "Controller connected" : "Controller disconnected");
-    if (e.detail.connected) menuInput._setDevice("pad");
-  });
   this.el.season.querySelectorAll(".m-step").forEach(b =>
     b.addEventListener("click", () => menuRouter.stepSeason(parseInt(b.dataset.step))));
-  this.el.mode.addEventListener("click", () => menuInput.dispatch("mode"));
+  this.el.mode.addEventListener("click", () => this.toggleMode());
   this.el.more.addEventListener("click", () => this.openMenu());
   root.querySelector(".m-brand").addEventListener("click", e => menuRouter.follow(e.currentTarget));
   this.root = root;
   this.setMode(menuChrome.savedMode(), false);
-  menuInput.on("mode", () => { this.setMode(this.mode === "light" ? "dark" : "light", true); return true; });
   return this.el.stage;
 };
 
@@ -202,11 +196,11 @@ menuChrome.bars = function (app, route, team) {
 
 // A bar button. `app` makes it a hand-off: it opens its route in that app. A hand-off to another app (v4.40) wears that app's dot and
 // says the app's name, as every link that leaves an app does (menuGo).
-function menuNavButton(p, cls, group) {
+function menuNavButton(p, cls) {
   const away = p.app && p.app !== (menuRouter.app || "front") && p.app !== "front";
   const name = away ? (MENU_BAR_APPS.find(a => a[0] === p.app) || [, p.app])[1] : "";
   const label = away && !p.label.includes(name) ? `${p.label} in ${name}` : p.label;
-  return `<button class="${cls}${p.here ? " is-here" : ""}${p.handoff ? ` ${cls}--handoff` : ""}${away ? ` ${cls}--away m-go--${p.app}` : ""}" type="button" data-nav data-nav-group="${group}" data-to="${_esc(p.to)}"${p.app ? ` data-app="${p.app}"` : ""}${p.here ? ' aria-current="page"' : ""}>${away ? '<i class="m-appdot" aria-hidden="true"></i>' : ""}${_esc(label)}</button>`;
+  return `<button class="${cls}${p.here ? " is-here" : ""}${p.handoff ? ` ${cls}--handoff` : ""}${away ? ` ${cls}--away m-go--${p.app}` : ""}" type="button" data-nav data-to="${_esc(p.to)}"${p.app ? ` data-app="${p.app}"` : ""}${p.here ? ' aria-current="page"' : ""}>${away ? '<i class="m-appdot" aria-hidden="true"></i>' : ""}${_esc(label)}</button>`;
 }
 
 // Draws the app bar and the app's page bars. `route` is the parsed route; `team` the team on the screen. The app bar marks the app
@@ -219,14 +213,14 @@ menuChrome.drawNav = function (route, team) {
   this.root.dataset.place = place;
   this.el.appsnav.innerHTML = MENU_BAR_APPS.map(([id, label]) => {
     const to = id === "library" ? "#/guide" : MENU_APPS[id].start;
-    return `<button class="m-appbtn m-appbtn--${id}${id === place ? " is-here" : ""}" type="button" data-nav data-nav-group="apps" data-app="${id === "library" ? "front" : id}" data-to="${to}"${id === place ? ' aria-current="page"' : ""}><i class="m-appdot" aria-hidden="true"></i>${_esc(label)}</button>`;
+    return `<button class="m-appbtn m-appbtn--${id}${id === place ? " is-here" : ""}" type="button" data-nav data-app="${id === "library" ? "front" : id}" data-to="${to}"${id === place ? ' aria-current="page"' : ""}><i class="m-appdot" aria-hidden="true"></i>${_esc(label)}</button>`;
   }).join("");
   const { top, sub } = this.bars(app, route, team);
   this.el.nav.hidden = !top.length;
-  this.el.nav.innerHTML = top.map(p => menuNavButton(p, "m-navbtn", "nav")).join("");
+  this.el.nav.innerHTML = top.map(p => menuNavButton(p, "m-navbtn")).join("");
   const bar = this.el.subnav;
   bar.hidden = sub.length < 2;
-  bar.innerHTML = sub.length < 2 ? "" : sub.map(p => menuNavButton(p, "m-subbtn", "subnav")).join("");
+  bar.innerHTML = sub.length < 2 ? "" : sub.map(p => menuNavButton(p, "m-subbtn")).join("");
   for (const el of [this.el.appsnav, this.el.nav, bar]) el.querySelectorAll("[data-to]").forEach(b => b.addEventListener("click", () => menuRouter.follow(b)));
   for (const el of [this.el.nav, bar]) {                    // a narrow screen scrolls a bar: the current page must be in view
     const here = el.querySelector(".is-here");
@@ -234,35 +228,25 @@ menuChrome.drawNav = function (route, team) {
   }
 };
 
-// Draws the tab strip for a screen: { items: [{id,label}], active, go(id) }, or hides
-// it. The strip has LB / RB markers at its ends, which are also clickable.
+// Draws the tab strip for a screen: { items: [{id,label}], active, go(id) }, or hides it.
 menuChrome.setTabs = function (tabs) {
   const el = this.el.tabs;
   if (!tabs || !tabs.items?.length) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
-  const label = (side) => `<button class="m-bumper" type="button" data-prompt="${side}" tabindex="-1" aria-label="${side === "tabPrev" ? "Previous tab" : "Next tab"}"></button>`;
-  el.innerHTML = label("tabPrev") + tabs.items.map(t =>
-    `<button class="m-tab${t.id === tabs.active ? " is-active" : ""}" type="button" data-nav data-nav-group="tabs" data-tab="${_esc(t.id)}">${_esc(t.label)}</button>`
-  ).join("") + label("tabNext");
+  el.innerHTML = tabs.items.map(t =>
+    `<button class="m-tab${t.id === tabs.active ? " is-active" : ""}" type="button" data-tab="${_esc(t.id)}">${_esc(t.label)}</button>`
+  ).join("");
   el.querySelectorAll(".m-tab").forEach(b => b.addEventListener("click", () => tabs.go(b.dataset.tab)));
-  el.querySelectorAll(".m-bumper").forEach(b => b.addEventListener("click", () => menuInput.dispatch(b.dataset.prompt)));
-  this.renderPrompts();
 };
 
-// Keeps the prompts a screen declares: a list of { action, label }. v4.39 draws no prompt bar; the list is kept for the controller
-// layer (menuInput.js), which phase 6 of docs/PLAN_2026-12_HUB_OVERHAUL.md removes.
-menuChrome.setPrompts = function (prompts) {
-  this.prompts = prompts || [];
-  this.renderPrompts();
-};
-
-// The LB / RB markers at the ends of the tab strip, shown only while a controller is in use, and the mode button's label.
-menuChrome.renderPrompts = function () {
-  const pad = menuInput.device === "pad";
-  const bumpers = this.el.tabs ? this.el.tabs.querySelectorAll(".m-bumper") : [];
-  bumpers.forEach(b => { b.hidden = !pad; });
-  if (bumpers.length === 2) { bumpers[0].textContent = "LB"; bumpers[1].textContent = "RB"; }
+// The light/dark button's label names the mode it switches to.
+menuChrome.labelMode = function () {
   if (this.el.mode) { this.el.mode.textContent = this.mode === "light" ? "Dark" : "Light"; this.el.mode.setAttribute("aria-label", this.mode === "light" ? "Dark mode" : "Light mode"); }
+};
+
+// Switches to the other colour mode and redraws the screen.
+menuChrome.toggleMode = function () {
+  this.setMode(this.mode === "light" ? "dark" : "light", true);
 };
 
 // A short message, bottom-centre, that fades by itself.
@@ -289,19 +273,18 @@ menuChrome.setMode = function (mode, redraw) {
   this.root.dataset.mode = mode;
   document.documentElement.setAttribute("data-theme", mode === "light" ? "light" : "dark");
   try { localStorage.setItem("cfb-menu-mode", mode); } catch (e) { /* the mode still applies */ }
-  this.renderPrompts();
+  this.labelMode();
   if (redraw) { menuRouter.render(); this.toast(mode === "light" ? "Light mode" : "Dark mode"); }
 };
 
-// The quick menu: every page of every app in one overlay, from All pages in the app bar (or Back at the start of an app, Start or
-// H on a controller). One column per app, each listing that app's pages; a choice opens in its own
-// app. The Dynasty column is the team being looked at (else the one you follow). It takes over the selection while it is open, and
-// Back, Menu or choosing an item closes it. Opening it twice does nothing.
+// The quick menu: every page of every app in one overlay, from All pages in the app bar (or Back at the start of an app). One
+// column per app, each listing that app's pages; a choice opens in its own app. The Dynasty column is the team being looked at
+// (else the one you follow). Escape, a click outside it or choosing an item closes it. Opening it twice does nothing.
 menuChrome.openMenu = function () {
   if (this.overlay) return;
   const here = menuRouter.current && menuRouter.current.ctx && menuRouter.current.ctx.route ? menuRouter.current.ctx.route.teamId : null;
   const teamId = here != null ? here : MENU.teamId;
-  const item = (route, label, app) => `<button class="m-item" type="button" data-nav data-nav-group="ovl" data-go="${route}"${app ? ` data-app="${app}"` : ""}><span class="m-item-label">${_esc(label)}</span></button>`;
+  const item = (route, label, app) => `<button class="m-item" type="button" data-nav data-go="${route}"${app ? ` data-app="${app}"` : ""}><span class="m-item-label">${_esc(label)}</span></button>`;
   const dyn = (sub, label) => item(menuTeamPath(teamId, sub), label, "dynasty");
   const teamCol = teamId
     ? `<h3 class="m-ovl-h">DYNASTY · ${here != null && here !== MENU.teamId ? "THIS TEAM" : "MY TEAM"}</h3>${dyn("", "Team Page")}${dyn("outlook", `${CONFIG.CURRENT_SEASON + 1} Outlook`)}${dyn("roster", "Roster")}${dyn("depth", "Depth Chart")}${dyn("ratings", "Ratings")}${dyn("schedule", "Schedule")}${dyn("recruiting", "Recruiting Class")}${dyn("transfers", "Transfers")}${dyn("history", "Team History")}${item("#/team-select", "All Teams", "dynasty")}`
@@ -317,28 +300,27 @@ menuChrome.openMenu = function () {
         <div><h3 class="m-ovl-h">LIBRARY</h3>${item("#/start", "Start Here")}${item("#/guide", "How It Works")}${item("#/methods", "Methods")}${item("#/research", "Research")}${item("#/changes", "Build Log")}<h3 class="m-ovl-h">HOME</h3>${item("#/apps", "Home", "front")}</div>
       </div>
       <div class="m-ovl-opts">
-          <button class="m-item" type="button" data-nav data-nav-group="ovl" data-act="season"><span class="m-item-label">Change Year</span></button>
-          <button class="m-item" type="button" data-nav data-nav-group="ovl" data-act="mode"><span class="m-item-label">${this.mode === "light" ? "Dark Mode" : "Light Mode"}</span></button>
-          <button class="m-item" type="button" data-nav data-nav-group="ovl" data-act="close"><span class="m-item-label">Close</span></button>
+          <button class="m-item" type="button" data-nav data-act="season"><span class="m-item-label">Change Year</span></button>
+          <button class="m-item" type="button" data-nav data-act="mode"><span class="m-item-label">${this.mode === "light" ? "Dark Mode" : "Light Mode"}</span></button>
+          <button class="m-item" type="button" data-nav data-act="close"><span class="m-item-label">Close</span></button>
       </div>
       <p class="m-ovl-credit">CFB Analytics ${CONFIG.VERSION} · Data: <a href="https://collegefootballdata.com" target="_blank" rel="noopener">CollegeFootballData.com</a></p></div>`;
   this.root.appendChild(el);
   this.overlay = el;
   const prev = menuFocus.current;
-  menuFocus.scope = el;
   const close = () => {
     for (const off of offs) off();
-    el.remove(); this.overlay = null; menuFocus.scope = null;
+    el.remove(); this.overlay = null;
     if (prev && prev.isConnected) menuFocus.set(prev, { scroll: false });
     return true;
   };
-  const offs = [menuInput.on("back", close), menuInput.on("home", close)];
+  const offs = [menuInput.on("back", close)];
   el.addEventListener("click", e => { if (e.target === el) close(); });
   el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { close(); if (b.dataset.app) menuRouter.open(b.dataset.app, b.dataset.go); else menuRouter.go(b.dataset.go); }));
   el.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
     const act = b.dataset.act;
     close();
-    if (act === "mode") menuInput.dispatch("mode"); else if (act === "season") menuRouter.stepSeason(1);
+    if (act === "mode") this.toggleMode(); else if (act === "season") menuRouter.stepSeason(1);
   }));
-  menuFocus.set(el.querySelector("[data-go]"), { scroll: false });
+  menuFocus.set(el.querySelector("[data-go]"), { scroll: false, focus: true });
 };

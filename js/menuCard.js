@@ -126,7 +126,7 @@ function menuCareerTable(rows, pg) {
   const gp = rows.reduce((n, r) => n + (_menuNum(r.games_played) || 0), 0);
   const heads = cols.map(([, h]) => `<th scope="col">${h}</th>`).join("");
   const cells = s => cols.map(([k, , kind]) => `<td>${menuStatText(s[k], kind)}</td>`).join("");
-  const body = lines.map(({ r, s }) => `<tr><th scope="row">${r.season}</th><td>${r.team_id ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="career-teams" data-to="${menuTeamPath(r.team_id)}">${_esc(r.team_abbr || r.team || "—")}</button>` : _esc(r.team_abbr || r.team || "—")}</td><td>${_menuNum(r.games_played) ?? "—"}</td>
+  const body = lines.map(({ r, s }) => `<tr><th scope="row">${r.season}</th><td>${r.team_id ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-to="${menuTeamPath(r.team_id)}">${_esc(r.team_abbr || r.team || "—")}</button>` : _esc(r.team_abbr || r.team || "—")}</td><td>${_menuNum(r.games_played) ?? "—"}</td>
       <td>${ovrPill(r.overall_rating, { season: r.season, label: `Rating, ${r.season}`, why: menuNoRatingWhy(r, r.season) })}</td>${cells(s)}</tr>`).join("");
   return `<table class="m-stattable m-career-table"><thead><tr><th scope="col">YEAR</th><th scope="col">TEAM</th><th scope="col">GP</th><th scope="col">OVR</th>${heads}</tr></thead>
       <tbody>${body}</tbody>
@@ -221,7 +221,7 @@ function menuTransferPath(moves, teams = []) {
 function menuSchoolLink(name, teams) {
   if (!name) return "—";
   const t = teams.find(x => x.school === name);
-  return t ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="links" data-to="${menuTeamPath(t.id)}">${_esc(name)}</button>` : _esc(name);
+  return t ? `<button class="m-chip m-chip--tiny" type="button" data-nav data-to="${menuTeamPath(t.id)}">${_esc(name)}</button>` : _esc(name);
 }
 
 // ── Brought in from the classic player modal (v4.25) ───────────────────────────────────────────────
@@ -297,7 +297,7 @@ function menuProjectionWhy(d) {
       <span class="m-driver-track"><i class="${pos ? "is-pos" : "is-neg"}" style="width:${w.toFixed(1)}%"></i></span>
       <b class="m-driver-val ${pos ? "is-pos" : "is-neg"}">${pos ? "+" : ""}${x.effect.toFixed(1)}</b></div>`;
   }).join("");
-  const comps = (d.comparables || []).map(c => `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="comps" data-to="${menuPlayerPath(c.player_id)}">
+  const comps = (d.comparables || []).map(c => `<button class="m-row m-row--mini" type="button" data-nav data-list="comps" data-to="${menuPlayerPath(c.player_id)}">
       <span class="m-rank"></span><span class="m-pname">${_esc(c.name)} <small>${_esc(String(c.season))} · rated ${_esc(String(c.ovr))}</small></span>
       <span class="m-num ${c.actual_delta >= 0 ? "is-pos" : "is-neg"}">${c.actual_delta >= 0 ? "+" : ""}${c.actual_delta} next year</span></button>`).join("");
   return `${d.explanation ? `<p class="m-note m-explain">${_esc(d.explanation)}</p>` : ""}
@@ -311,7 +311,7 @@ function menuSimilarPanel(list) {
   if (!list || !list.length) return "";
   return `<section class="m-panel"><h3 class="m-h3">Similar players, across eras</h3>
       <p class="m-note">Players from any season with the most similar production profile at this position.</p>
-      ${list.map(s => `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="similar" data-to="${menuPlayerPath(s.id)}">
+      ${list.map(s => `<button class="m-row m-row--mini" type="button" data-nav data-list="similar" data-to="${menuPlayerPath(s.id)}">
         <span class="m-rank">${Math.round(s.similarity * 100)}%</span><span class="m-pname">${_esc(s.name)} <small>${_esc(s.team || "—")} · ${_esc(String(s.season))}</small></span>
         <span class="m-rating">${s.ovr == null ? "—" : ovrPill(s.ovr, { season: s.season, label: `Rating, ${s.season}` })}</span></button>`).join("")}
     </section>`;

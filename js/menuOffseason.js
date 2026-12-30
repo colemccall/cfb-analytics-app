@@ -45,7 +45,7 @@ function menuPoolRow(d, x, i) {
   const to = x.to_team_id != null ? menuTeamById(d, x.to_team_id) : null;
   const dest = x.player_id ? menuPlayerPath(x.player_id, x.from_team_id) : from ? menuTeamPath(from.id, "outlook") : null;
   const side = (t, name, empty) => t ? `${teamMark(t, "m-row-mark")}<span>${_esc(t.school)}</span>` : `<span class="${name ? "" : "m-note"}">${_esc(name || empty)}</span>`;
-  return `<button class="m-row m-row--pool" type="button" data-nav data-nav-group="pool"${dest ? ` data-to="${dest}"` : ""} title="Entered ${_esc(x.portal_date || "")}">
+  return `<button class="m-row m-row--pool" type="button" data-nav${dest ? ` data-to="${dest}"` : ""} title="Entered ${_esc(x.portal_date || "")}">
       <span class="m-rank">${i + 1}</span>
       <span class="m-pname">${_esc(x.name)}${x.class_year ? ` <small>yr ${x.class_year}</small>` : ""}</span>
       <span class="m-pos">${posBadge(x.position_group || x.position)}</span>
@@ -68,7 +68,6 @@ menuRouter.register("portal27", {
   title: `${MENU_NEXT} Transfer Portal`,
   crumb: () => `RECRUITING › ${MENU_NEXT} PORTAL`,
   season: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "tabs", label: "Position" }],
   tabs: ctx => ({ items: ["ALL", ...CONFIG.FILTER_POSITIONS].map(p => ({ id: p, label: p })),
                   active: ctx.params[0] || "ALL", go: id => menuRouter.go(`#/portal27/${id}/${ctx.status || "all"}`) }),
   async render(ctx) {
@@ -82,12 +81,12 @@ menuRouter.register("portal27", {
       .filter(x => ctx.status === "all" || (ctx.status === "committed") === (x.to_team_id != null || !!x.to_school))
       .sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1) || String(b.portal_date).localeCompare(String(a.portal_date)));
     const P = O.portal, view = menuPoolView(ctx);
-    const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-nav-group="links" data-to="#/portal27/${pos}/${id}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
+    const chip = (id, label) => `<button class="m-chip${ctx.status === id ? " is-view" : ""}" type="button" data-nav data-to="#/portal27/${pos}/${id}"${ctx.status === id ? ' aria-current="true"' : ""}>${label}</button>`;
     return `<div class="m-facts m-viewbar"><span><b>${P.entries.toLocaleString()}</b> entries</span><span>${P.from_fbs.toLocaleString()} from FBS</span>
         <span>${P.rated_2026.toLocaleString()} rated in ${CONFIG.CURRENT_SEASON}</span><span>${P.committed_to_fbs.toLocaleString()} committed to an FBS team</span><span class="m-note">through ${menuPoolDate(P.latest_entry)}</span></div>
       <section class="m-panel m-list" aria-label="${MENU_NEXT} transfer portal">
         <div class="m-filterbar">${chip("all", "All")}${chip("open", "Uncommitted")}${chip("committed", "Committed")}
-          <input class="m-input" id="m-oq" type="search" placeholder="Search a player or a school" aria-label="Search the ${MENU_NEXT} portal" autocomplete="off" value="${_esc(_menuPoolQuery)}" data-nav data-nav-group="filters">
+          <input class="m-input" id="m-oq" type="search" placeholder="Search a player or a school" aria-label="Search the ${MENU_NEXT} portal" autocomplete="off" value="${_esc(_menuPoolQuery)}" data-nav>
           <span class="m-count" id="m-ocount" aria-live="polite">${view.count}</span></div>
         <div class="m-rowhead m-row--pool"><span>#</span><span>PLAYER</span><span>POS</span><span>FROM → TO</span><span>ENTERED</span><span>${CONFIG.CURRENT_SEASON}</span></div>
         <div id="m-orows">${view.rows}</div>
@@ -119,7 +118,6 @@ menuRouter.register("class27", {
   title: `${MENU_NEXT} Class`,
   crumb: () => `RECRUITING › ${MENU_NEXT} CLASS`,
   season: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "tabs", label: "View" }],
   tabs: () => ({ items: [{ id: "teams", label: "Class rankings" }, { id: "prospects", label: "Top prospects" }], active: _menuClassView, go: id => { _menuClassView = id; menuRouter.go(`#/class27/${id}`); } }),
   async render(ctx) {
     _menuClassView = ctx.params[0] === "prospects" ? "prospects" : "teams";
@@ -133,7 +131,7 @@ menuRouter.register("class27", {
     if (_menuClassView === "prospects") {
       const rows = C.prospects.slice(0, 200).map(p => {
         const t = p.team_id != null ? menuTeamById(d, p.team_id) : null;
-        return `<button class="m-row m-row--prospect" type="button" data-nav data-nav-group="prospect"${t ? ` data-to="${menuTeamPath(t.id, "outlook")}"` : ""}>
+        return `<button class="m-row m-row--prospect" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id, "outlook")}"` : ""}>
           <span class="m-rank">${p.national_rank ?? "—"}</span><span class="m-pname">${_esc(p.name)} <small>${_esc(p.school || "")}</small></span>
           <span class="m-pos">${p.position ? posBadge(p.position) : "—"}</span><span class="m-num">${p.stars ? "★".repeat(p.stars) : "—"}</span>
           <span class="m-num">${p.composite == null ? "—" : p.composite.toFixed(4)}</span><span class="m-pmeta">${_esc(p.state || "—")}</span>
@@ -145,7 +143,7 @@ menuRouter.register("class27", {
     const byRank = [...C.teams].sort((a, b) => (a.class_rank ?? 1e9) - (b.class_rank ?? 1e9) || b.commits - a.commits);
     const row = c => {
       const t = menuTeamById(d, c.team_id);
-      return `<button class="m-row m-row--class${c.team_id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav data-nav-group="class"${t ? ` data-to="${menuTeamPath(t.id, "outlook")}"` : ""}>
+      return `<button class="m-row m-row--class${c.team_id === MENU.teamId ? " is-mine" : ""}" type="button" data-nav${t ? ` data-to="${menuTeamPath(t.id, "outlook")}"` : ""}>
         <span class="m-rank">${c.class_rank ?? "—"}</span><span class="m-pname">${t ? teamMark(t, "m-row-mark") : ""} ${_esc(t ? t.school : String(c.team_id))}</span>
         <span class="m-num">${c.commits}</span><span class="m-num">${c.five_stars}/${c.four_stars}</span>
         <span class="m-num">${c.avg_composite == null ? "—" : c.avg_composite.toFixed(4)}</span><span class="m-num">${c.top_avg == null ? "—" : c.top_avg.toFixed(4)}</span></button>`;
@@ -165,7 +163,6 @@ menuRouter.register("team-outlook", {
   title: ctx => (ctx.team ? `${ctx.team.school} · ${MENU_NEXT}` : `${MENU_NEXT} Outlook`),
   crumb: () => `TEAM › ${MENU_NEXT} OUTLOOK`,
   season: false,
-  prompts: [{ action: "move", label: "Move" }, { action: "select", label: "Open" }],
   async render(ctx) {
     const [O, d] = [await menuOffseason(), await menuTeams(CONFIG.CURRENT_SEASON)];
     const team = menuViewTeam(ctx, d);
@@ -176,7 +173,7 @@ menuRouter.register("team-outlook", {
     const out = O.pool.filter(x => x.from_team_id === team.id).sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1));
     const inn = O.pool.filter(x => x.to_team_id === team.id).sort((a, b) => (b.rating_2026 ?? -1) - (a.rating_2026 ?? -1));
     const cls = O.class.teams.find(c => c.team_id === team.id);
-    const person = (x, line) => `<button class="m-row m-row--mini m-row--out" type="button" data-nav data-nav-group="outlook"${x.player_id ? ` data-to="${menuPlayerPath(x.player_id, x.from_team_id)}"` : ""}>
+    const person = (x, line) => `<button class="m-row m-row--mini m-row--out" type="button" data-nav${x.player_id ? ` data-to="${menuPlayerPath(x.player_id, x.from_team_id)}"` : ""}>
         <span class="m-pos">${posBadge(x.position_group || x.position)}</span><span class="m-pname">${_esc(x.name)} <small>${line}</small></span><span class="m-rating">${menuPoolPill(x)}</span></button>`;
     const outRows = out.map(x => person(x, `entered ${menuPoolDate(x.portal_date)}${x.to_school ? ` · to ${_esc(x.to_school)}` : ""}`)).join("");
     const inRows = inn.map(x => person(x, `from ${_esc(x.from_school || "?")}`)).join("");

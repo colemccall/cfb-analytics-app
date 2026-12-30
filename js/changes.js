@@ -33,6 +33,45 @@
 
 const CHANGES = [
   {
+    id: "v4.43-hub-phase-6-no-controller",
+    version: "v4.43",
+    date: "2026-12-29",
+    title: "Hub overhaul phase 6: the game-controller layer is removed, and a connected controller can no longer move the focus",
+    summary: `Phase 6 of docs/PLAN_2026-12_HUB_OVERHAUL.md. The owner said on 2026-12-29 that the gamepad and keyboard navigation are not needed. menuInput.js read the first connected gamepad every animation frame. menuFocus.js was a directional selection engine: move by on-screen geometry, page by 8, stay inside a data-nav-group list, confine to a window. It also gave the hovered row real keyboard focus, which a text box then had to guard against. Both are cut down to what a mouse, touch or keyboard reader uses:
+      - menuInput.js (157 → 46 lines) is the Escape key: Escape, or Backspace outside a text box, goes back or closes a window.
+      - menuFocus.js (145 → 54 lines) is the highlighted row. The row under the pointer, or the one Tab reached, carries .is-selected and tells the screen, so a side panel (Rankings' preview, a roster's player head) shows it. A screen opens with its preferred row highlighted. Hover never moves the focus, and the frame's own buttons (app bar, header, page row, tabs) never take the highlight.
+      - Gone: the 29 per-screen prompt lists, the router's season, tab, home and page actions (each already has a button on screen), the tab strip's LB and RB markers, the controller connected/disconnected toasts, the sort-on-X handlers (Sort buttons and column headings already do it), and 125 data-nav-group attributes. Seven of those named a list that a smoke check looks for and are kept as data-list.
+      Enter now opens what has the keyboard focus, the browser's own rule, instead of the highlighted row.`,
+    motivation: `The owner's word, and a measured defect: during v4.42's checks the Players smoke check failed 3 runs in 3. It was traced to a DualSense controller connected to this machine, whose left stick reads −0.01 at rest but drifts past the dead zone; menuInput turned that into Up presses, and menuFocus moved the focus from the search box to the app bar (seen in a trace: SET m-tab, m-subbtn, m-navbtn, m-brand). Any reader with a controller plugged in had the same problem. The plan's test for this phase: mouse and touch smoke checks green, and no data-nav-group left.`,
+    did: [
+      { what: "menuInput.js: on / dispatch / start, Escape and Backspace only; no polling, no device tracking", why: "Escape to close a window or leave a screen is the one keyboard action readers expect.", cost: "No controller support of any kind." },
+      { what: "menuFocus.js: attach (pointerover and focusin highlight a row inside a screen or window), set(el, {scroll, focus}), reset(prefer)", why: "The side panels that describe a row are the one thing the selection did for a mouse reader.", cost: "A window (All pages, the What If ones) puts the focus on its main button explicitly (focus: true); before, every highlight did." },
+      { what: "Removed prompts from 29 screen registrations, menuChrome.setPrompts / renderPrompts, the tab-strip bumpers and their CSS, the router's home / season / tabPrev / tabNext handlers, the roster's and Players' alt handlers, the reader's pageUp / pageDown, and the dead .is-selected rules of the frame's buttons", why: "No input source is left for them.", cost: "None found: each action has an on-screen button." },
+      { what: "data-nav-group removed from 125 places; the seven a smoke check selects by (hp-teams, hp-players, hp-games, similar, comps, scatter-over, depth-{group}) become data-list", why: "The plan's test, and the attribute only fed directional moves.", cost: "None." },
+      { what: "How It Works: the Game controller control is gone; a 'Pointing at a row' control explains the side panels; the limit says there is no controller and how a touch screen behaves. Players' footnote points to the Sort button beside the filters (it said 'in the bar below', the bar v4.39 removed)", why: "The site explains itself.", cost: "None." },
+      { what: "Smoke: the simulated-gamepad check is replaced by one in which a drifting pad is connected, focus stays in the Players search box, hovering a row highlights it without taking the focus, a frame button does not take the highlight from a Rankings row, six screens have no controller markup, and Esc closes All pages. The keyboard check gives the row focus before Enter", why: "The regression that was traced has to stay fixed.", cost: "None." },
+    ],
+    tried: [
+      { what: "Raising the stick dead zone (0.55) to cure the drift", result: "Treats the symptom; a controller the owner does not use would still be read every frame, and hover would still steal the focus from text boxes.", verdict: "rejected" },
+      { what: "Deleting menuFocus.js outright and highlighting with :hover only", result: "Nine screens describe the highlighted row in a side panel (menu:select listeners); :hover cannot tell them which row, and a touch or keyboard reader has no hover.", verdict: "rejected" },
+      { what: "Enter opening the highlighted row even when it has no focus (as before)", result: "Two rules for one key: Enter on a focused button already opens it. Kept the browser's rule.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "menuInput.js + menuFocus.js", before: "302 lines", after: "100 lines" },
+      { label: "data-nav-group attributes in the screens", before: "132", after: "0 (7 kept as data-list)" },
+      { label: "Players smoke check with the owner's controller connected", before: "fail, 3 runs of 3 (focus pulled to the app bar)", after: "pass" },
+      { label: "UI smoke, full", before: "83/94 (v4.42, with the controller connected)", after: "91/94 with the keyboard check updated (285 s); the three failures are the long-standing ones" },
+      { label: "Whole diff", before: "—", after: "24 files, +318 / −583 lines" },
+    ],
+    gates: [
+      { check: "UI smoke (full)", result: "90/94, then the keyboard check passes alone after its update: 91/94. Failing: team weekly chart grade markers, player weekly table rows, whatif.html tour timeout (all three since before v4.38)" },
+      { check: "node --check, doc-check (174/174), contrast, theme", result: "pass" },
+    ],
+    unfixed: `Hovering still changes what a side panel shows, and in the reader hovering a filter chip applies it, as before; whether panels should follow a click instead of the pointer is for the owner's feedback round on feel. A screen still opens with its first row highlighted in the accent colour even when the pointer is elsewhere. The data-nav attribute stays as the marker of a highlightable row (about 130 places). The three long-standing smoke failures are unchanged.`,
+    methods: [],
+    files: ["js/menuInput.js", "js/menuFocus.js", "js/menuChrome.js", "js/menuRouter.js", "js/menuWhatIf.js", "js/menuWhatIfPick.js", "js/menuScreens*.js", "js/menuApps.js", "js/menuGame.js", "js/menuHome.js", "js/menuOffseason.js", "js/menuCard.js", "js/menuStorylines.js", "js/menuWeekly.js", "js/guide.js", "css/menu.css", "js/config.js", "menu.html", "js/README.md", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.42-hub-phase-5-offseason",
     version: "v4.42",
     date: "2026-12-29",

@@ -31,7 +31,7 @@ function menuPctBar(label, pct, color, hint = "") {
 // The offensive line as a unit: its rating and the five measurements behind it. This is the constructive half of withdrawing the
 // per-lineman rating (no individual blocking data exists in any public source), so it says explicitly when it has no number.
 function menuLineUnit(sub, season, liveOL = null, week = null) {
-  const why = `<p class="m-note">A <b>unit</b> rating, not a player one. No individual blocking data exists in any public source, so linemen are not rated one by one. <button class="m-chip m-chip--tiny" type="button" data-nav data-nav-group="links" data-to="#/methods/ol">Why, and what we do instead →</button></p>`;
+  const why = `<p class="m-note">A <b>unit</b> rating, not a player one. No individual blocking data exists in any public source, so linemen are not rated one by one. <button class="m-chip m-chip--tiny" type="button" data-nav data-to="#/methods/ol">Why, and what we do instead →</button></p>`;
   // A season being played has the unit to date (the live file's roster_groups.OL, the same reading the roster half uses); its five
   // measurements are published for a finished season only.
   if (sub.line_unit == null && liveOL != null) {
@@ -94,7 +94,6 @@ function menuTeamRatingsToDate(team, lv, week) {
 menuRouter.register("team-ratings", {
   title: ctx => (ctx.team ? ctx.team.school : "Ratings"),
   crumb: () => "TEAM › RATINGS",
-  prompts: [{ action: "move", label: "Move" }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     const team = menuViewTeam(ctx, d);
@@ -173,7 +172,6 @@ function menuScatterSvg(all, shown, W) {
 menuRouter.register("scatter", {
   title: "Talent vs Production",
   crumb: () => "PLAYERS › TALENT VS PRODUCTION",
-  prompts: [{ action: "move", label: "Move" }, { action: "tabs", label: "Position" }, { action: "season", label: "Season" }, { action: "back", label: "Back" }],
   tabs: ctx => ({ items: MENU_SCATTER_POS.map(p => ({ id: p, label: p })), active: ctx.params[0] || "ALL", go: id => menuRouter.go(`#/scatter/${id}`) }),
   async render(ctx) {
     ctx.team = menuMyTeam(await menuTeams(MENU.season));
@@ -183,12 +181,12 @@ menuRouter.register("scatter", {
     if (ctx.pts.length < 5) return `<section class="m-panel"><p class="m-empty">Not enough players with a recruiting grade and a rating to draw this (${MENU.season}, ${pos}): it needs at least five.</p></section>`;
     const { slope, intercept } = menuTrendLine(ctx.pts);
     ctx.over = ctx.pts.map(p => ({ p, gap: menuScatterRating(p) - (slope * p.stars + intercept) })).sort((a, b) => b.gap - a.gap).slice(0, 12);
-    const row = ({ p, gap }, i) => `<button class="m-row m-row--mini" type="button" data-nav data-nav-group="scatter-over" data-to="${menuPlayerPath(p.id, p.team_id)}">
+    const row = ({ p, gap }, i) => `<button class="m-row m-row--mini" type="button" data-nav data-list="scatter-over" data-to="${menuPlayerPath(p.id, p.team_id)}">
         <span class="m-rank">${i + 1}</span><span class="m-pname">${menuAvatar(p.id, p.name, ctx.hs)}${_esc(p.name)} <small>${_esc(p.position_group)} · ${_esc(p.team_abbr || p.team || "")} · ${"★".repeat(p.stars)}</small></span>
         <span class="m-rating">${hasTrio(p) ? livePill(p) : ovrPill(p.overall_rating, { season: MENU.season, label: `Rating, ${MENU.season}` })}</span><span class="m-num">${deltaChip(gap, { title: "Points above the trend line for his recruiting stars" })}</span></button>`;
     return `<section class="m-panel m-scatter-panel">
         <div class="m-filterbar">
-          <input class="m-input" id="m-sq" type="search" placeholder="Show only a player or a team" aria-label="Show only a player or a team" autocomplete="off" value="${_esc(_menuScatterQuery)}" data-nav data-nav-group="filters">
+          <input class="m-input" id="m-sq" type="search" placeholder="Show only a player or a team" aria-label="Show only a player or a team" autocomplete="off" value="${_esc(_menuScatterQuery)}" data-nav>
           <span class="m-count" id="m-scount" aria-live="polite"></span>
         </div>
         <div class="m-scatter" id="m-scatter"></div>
