@@ -4,7 +4,7 @@ const CONFIG = {
   DATA_BASE:      "./data/",
   // The release shown in the quick menu and at the foot of the home page: always the newest Build Log entry's version
   // (js/changes.js). cfb-analytics-pipeline/tests/test_frontend_config.py fails if they differ.
-  VERSION:        "v4.48",
+  VERSION:        "v4.49",
 
   // ── Seasons ───────────────────────────────────────────────────────────────
   // Three constants, because "the current season" means two different things:
@@ -46,6 +46,9 @@ const CONFIG = {
   // the card keeps the monogram. The match rate that justified showing them is guarded by
   // tests/test_headshots.py.
   HEADSHOTS_ENABLED: true,
+  // v4.49: the season whose rosters headshots.json was matched on, which has headshots/{season}/{team_id}.json beside it.
+  // Guarded against the file by tests/test_export_contract.py.
+  HEADSHOT_TEAM_SEASONS: [2026],
 
   // Class years with a recruiting_{year}.json (script 18; the menu's Recruiting screen).
   // Guarded against the files on disk by tests/test_frontend_config.py.

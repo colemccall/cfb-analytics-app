@@ -403,6 +403,11 @@ blended      formula and recruiting mixed (role 75/25,      4,456 rows
              reserve 40/60, or the backup efficiency blend)
 recruiting   the number IS position_avg + stars_delta      29,427 rows
 withheld     OL — no individual data exists at all         47,958 rows`,
+    reality: `The counts above are v4.5's. v4.20's low-game rule blends one or two games with the recruiting prior and labels the row
+blended, where before it was tiered bench and labelled recruiting. Over 2008-2025 the export now holds 70,719 production, 23,479
+blended (22.4% of 104,601 rated), 10,403 recruiting (9.9%) and 45,056 withheld rows. Since 2016, a recruiting-based row is one with
+no game (97.7-100% of them); the contract test checks that, and the non-production share, instead of a 5% floor on recruiting alone
+that the rule took 2025 under (4.7%).`,
     why: `This is the same category error as the offensive-line rating, differing only in
 degree. There the number was 77% recruiting and was withdrawn; here it is 100% recruiting for
 the bench tier and the honest fix is smaller, because the number is not *wrong* — a 3-star
@@ -432,6 +437,7 @@ be noise — the same rule the projection badge follows.`,
     ],
     changelog: [
       { version: "v4.5", change: "Added to every rating row, exported, chipped in the UI, and asserted by four tests in the contract suite." },
+      { version: "v4.49", change: "Counts restated after v4.20's low-game rule (reality). The contract test's 5% recruiting floor, failing since v4.20 with nothing broken, became checks on the non-production share and on what each label is built from." },
     ],
     source: "docs/FORMULAS.md §4",
   },

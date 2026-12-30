@@ -203,8 +203,7 @@ async function fetchTeamRoster(teamId, season = CONFIG.CURRENT_SEASON) {
 // Team schedule
 // ---------------------------------------------------------------------------
 async function fetchTeamSchedule(teamId, season = CONFIG.CURRENT_SEASON) {
-  const schedules = await _load(`schedules_${season}.json`);
-  if (!schedules) return [];
+  const schedules = await fetchSeasonSchedules(season);      // v4.49: the same decoded object every screen shares
   return schedules[String(teamId)] || [];
 }
 
@@ -336,8 +335,30 @@ async function fetchGameLog(teamId, season = CONFIG.CURRENT_SEASON) {
 
 // Every team's schedule for one season, keyed by team id — the League
 // standings are computed from these results. {} when the season has no file.
+const _scheduleCache = {};          // v4.49: one decoded schedule object per season (fetchSeasonSchedules)
+// v4.49: read from schedules_slim_{season}.json (script 12 writes it beside the whole file: { fields, teams: { team_id: [[value
+// per field]] } }, "~" for a field the game did not have), 0.18 MB where the objects are 0.47 MB for 2026, and decoded back to the
+// same objects once per season, so a mark one screen adds (markScheduleGames) is there for the next, as it was. The whole file is
+// read only when the slim one is absent.
 async function fetchSeasonSchedules(season = CONFIG.CURRENT_SEASON) {
-  return (await _load(`schedules_${season}.json`)) || {};
+  if (!_scheduleCache[season]) {
+    _scheduleCache[season] = (async () => {
+      const slim = await _load(`schedules_slim_${season}.json`);
+      if (!slim) return (await _load(`schedules_${season}.json`)) || {};
+      const out = {};
+      for (const [team, rows] of Object.entries(slim.teams || {})) {
+        out[team] = rows.map(row => {
+          const g = {};
+          slim.fields.forEach((f, i) => { if (row[i] !== "~") g[f] = row[i]; });
+          return g;
+        });
+      }
+      return out;
+    })();
+  }
+  const got = await _scheduleCache[season];
+  if (!Object.keys(got).length) delete _scheduleCache[season];     // a failed or absent load is retried next time, as _load does
+  return got;
 }
 
 // One season's transfers for every team, keyed by team id, each list holding
@@ -400,8 +421,14 @@ async function fetchTopPlayers(season = CONFIG.CURRENT_SEASON) {
 
 // The photo mapping from script 19: { source, season, image: url pattern with {id}, players: { our player id:
 // ESPN athlete id } }, or null when the file is absent or CONFIG.HEADSHOTS_ENABLED is off (no request then).
-async function fetchHeadshots() {
+// v4.49: with a team and a season in CONFIG.HEADSHOT_TEAM_SEASONS, that team's cut of the mapping (headshots/{season}/{team_id}.json,
+// about 2 KB, same shape), which holds every player on that season's roster; else the whole mapping.
+async function fetchHeadshots(teamId = null, season = null) {
   if (!CONFIG.HEADSHOTS_ENABLED) return null;
+  if (teamId != null && CONFIG.HEADSHOT_TEAM_SEASONS.includes(Number(season))) {
+    const one = await _load(`headshots/${season}/${teamId}.json`);
+    if (one) return one;
+  }
   return _load("headshots.json");
 }
 

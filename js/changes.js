@@ -33,6 +33,53 @@
 
 const CHANGES = [
   {
+    id: "v4.49-team-page-under-target-recruiting-test",
+    version: "v4.49",
+    date: "2026-12-30",
+    title: "A team page 1.2 MB to 0.7, under its 1 MB target, and every screen 0.3 MB lighter; the recruiting-basis test, failing since v4.20 with nothing broken, checks what it meant to",
+    summary: `Owner, 2026-12-30: "finish the team page speed work, then keep going / lets address the recruiting pipeline failure as well".
+      Team page. Every screen read every team's schedule as objects (schedules_2026.json, 0.47 MB) because the standings are worked out from
+      them, and a team page and its roster read the whole photo map (headshots.json, 0.25 MB, 13,170 players) to draw a dozen photos. Script 12
+      now writes schedules_slim_{season}.json beside the schedules, the same games in columns (0.18 MB for 2026; 8.52 to 3.26 MB over 19
+      seasons), decoded once per season back to the same objects; and headshots/{season}/{team_id}.json is the map cut to that team's roster,
+      about 2 KB, written by script 19 and again whenever that season's rosters are.
+      Recruiting test. test_recruiting_basis_rows_exist_and_are_not_rare required more than 5% of the last played season's rated rows to be
+      labelled recruiting. Measured: 2025 has 395 of 8,369 (4.7%), 2016-2025 range 4.7-7.2%. The derivation is not broken. v4.20's low-game rule
+      labels a player with one or two games blended, because his number now includes them; before, he was tiered bench and labelled
+      recruiting. Since 2016, 97.7-100% of recruiting-based rows have no game, and 99.5-100% of one-or-two-game rows are blended. The test now
+      checks that, that recruiting rows exist, and that the non-production share (recruiting plus blended, 24.4-33.2% since 2016) is over 15%,
+      which a version labelling everything production would fail, the case the floor was written for. No rating moved, so this is not a gate
+      changed beside the output it judges.`,
+    motivation: `The plan's team-page target was 1 MB. A test that fails on every run for nine releases is read as noise, and the next real
+      failure beside it would be too.`,
+    did: [
+      { what: "utils.store.write_app_schedules_slim (script 12); fetchSeasonSchedules decodes it once per season, fetchTeamSchedule shares that object; the whole file is read only if the slim one is absent", why: "0.47 MB on every screen for the standings.", cost: "3.26 MB more on disk across 19 seasons." },
+      { what: "utils.store.write_app_team_headshots (script 19, and write_app_rosters for the mapping's season); fetchHeadshots(teamId, season) for the team page's Top players, the roster, the depth chart and a player card; CONFIG.HEADSHOT_TEAM_SEASONS [2026]", why: "0.25 MB for a dozen photos.", cost: "138 files, 0.3 MB on disk." },
+      { what: "test_recruiting_basis_rows_exist_and_are_not_rare rewritten (non-production share over 15%, recruiting rows exist, at least 90% of them with no game, at least 90% of one-or-two-game rows blended); rating-basis METHODS entry gains reality with today's counts, mirrored in FORMULAS.md §4", why: "The 5% floor measured a share that v4.20 changed on purpose.", cost: "None; no rating changed." },
+      { what: "Contract TestV449DerivedFiles, config test for HEADSHOT_TEAM_SEASONS, a smoke check that a team page and its roster fetch none of the whole files and the roster keeps its photos; four rows in PIPELINE_INVARIANTS.md (v4.48 and v4.49)", why: "Guards for the new pairs.", cost: "None." },
+    ],
+    tried: [
+      { what: "Lowering the recruiting floor to 4%", result: "Passes today and fails again when the next season's bench share drifts; it guards the number, not the derivation.", verdict: "rejected" },
+      { what: "Putting each player's ESPN id in his roster row instead of a photo file per team", result: "Changes the roster contract every screen reads, for the same saving.", verdict: "rejected" },
+      { what: "Leaving the schedules whole and relying on the server's compression", result: "Pages already gzips; the measure here is what the browser parses, and that is 2.6 times larger as objects.", verdict: "rejected" },
+    ],
+    measured: [
+      { label: "A team's page (#/team/13), 2026, cold", before: "1.2 MB", after: "0.7 MB" },
+      { label: "Roster / player card", before: "1.2 / 1.1 MB", after: "0.6 / 0.8 MB" },
+      { label: "Landing / This Week / Standings / Rankings / Players", before: "0.9 / 1.7 / 0.9 / 1.9 / 4.8 MB", after: "0.6 / 1.4 / 0.6 / 1.7 / 4.5 MB" },
+      { label: "Slim schedules decoded against the whole files, 2008-2026", before: "n/a", after: "19 of 19 seasons identical, key order kept; standings identical in 2012, 2020, 2025, 2026" },
+      { label: "Recruiting-based share of rated rows, 2025", before: "4.7% against a 5% floor (failing)", after: "unchanged; non-production 26.3% against the new 15% floor" },
+    ],
+    gates: [
+      { check: "pytest", result: "769 passed, 0 failed: the first run without a failure since v4.20" },
+      { check: "UI smoke (full)", result: "97/97 (226 s), one new check" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 182/182; registry: no new warning)" },
+    ],
+    unfixed: `Rankings is 1.7 MB (every team's weekly ratings, 0.73 MB, and power games, 0.35 MB, for its panels); Players 4.5 MB (the slim season file, 2.95 MB). This Week still reads the whole photo map for its lists. The METHODS rating-basis formula block keeps v4.5's counts, with today's in reality; the "two thirds of a roster" line in its summary and in FORMULAS.md and the model doc is a roster claim not re-measured here (2025: production 6,167 of 11,321 rows, 54%, OL included). Pre-2016 recruiting rows are 55-62% no-game, because the CLASSIC tiering is the known inoperative one; the test reads only the last played season.`,
+    methods: ["rating-basis"],
+    files: ["js/config.js", "js/dataLoader.js", "js/menuScreens.js", "js/menuScreensTeam.js", "js/methods.js", "menu.html", "tools/ui-smoke/smoke.mjs", "data/schedules_slim_*.json", "data/headshots/", "pipeline: utils/store.py, scripts/12_export_frontend_json.py, scripts/19_harvest_headshots.py, tests/test_export_contract.py, tests/test_frontend_config.py, docs/FORMULAS.md, docs/PIPELINE_INVARIANTS.md"],
+  },
+  {
     id: "v4.48-this-week-under-target-stale-checks",
     version: "v4.48",
     date: "2026-12-29",

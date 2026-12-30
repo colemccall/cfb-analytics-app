@@ -296,7 +296,7 @@ function menuLeadPill(p, season) {
 async function menuFillTopPlayers(el, team) {
   try {
     const roster = await fetchTeamRoster(team.id, MENU.season);
-    const hs = await fetchHeadshots();
+    const hs = await fetchHeadshots(team.id, MENU.season);
     if (!el.isConnected) return;
     const top = [...roster].filter(p => menuLeadRating(p) != null).sort((a, b) => menuLeadRating(b) - menuLeadRating(a)).slice(0, 6);
     if (!top.length) {

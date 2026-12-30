@@ -566,6 +566,26 @@ check("menu: v4.47 light screens: the landing, This Week, Standings and a roster
   return null;
 });
 
+check("menu: v4.48-v4.49 a team page and its roster read their own files: no whole schedule, photo map, live player list or weekly file", async ctx => {
+  const heavy = /\/data\/(schedules_\d+|headshots|live_players_\d+|weekly_teams_\d+)\.json/;
+  for (const [hash, ready] of [["#/team/68", "#m-weekly .m-tl"], ["#/team/68/roster", "button.m-row--roster"], ["#/home", "#m-stories .m-story"]]) {
+    const asked = [];
+    const page = await openMenuIn(ctx, hash, CURRENT);
+    page.on("request", r => { if (heavy.test(r.url())) asked.push(r.url().split("/data/")[1]); });
+    await page.reload();
+    await waitCount(page, ready, 1);
+    await page.waitForTimeout(1500);
+    // This Week's top players come from the live head (v4.48); its lists elsewhere still draw photos from the whole map.
+    const bad = asked.filter(f => !(hash === "#/home" && f === "headshots.json"));
+    assert(!bad.length, `${hash} fetched ${bad.join(", ")}`);
+    if (hash === "#/team/68/roster") {
+      const imgs = await page.locator("button.m-row--roster img").count();
+      assert(imgs > 0, "the roster lost its photos");
+    }
+  }
+  return null;
+});
+
 check("menu: v4.46 deep data: the stepper stops at its ends, Polls, a game's line, the draft file's player links, the map and Portal Results each match their file", async ctx => {
   // The stepper does not wrap: Rankings at the current season has no offseason view, so ▶ is an end, dimmed, and pressing it stays put.
   const page = await openMenuIn(ctx, "#/rankings", CURRENT);

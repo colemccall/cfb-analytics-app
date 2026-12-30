@@ -127,7 +127,7 @@ menuRouter.register("roster", {
     const pos = ctx.params[0] || "ALL";
     const all = team ? await fetchTeamRoster(team.id, MENU.season) : [];
     const none = menuEmptyRosterWhy(all, team, "No players at this position.");
-    ctx.hs = await fetchHeadshots();
+    ctx.hs = await fetchHeadshots(team?.id, MENU.season);
     const list = all.filter(p => pos === "ALL" || matchesPosition(p.position_group, pos));
     const sort = MENU_ROSTER_SORTS[_menuRosterSort];
     const sorted = menuSortPlayers(list, sort);
@@ -187,7 +187,7 @@ menuRouter.register("depth", {
     const unit = decodeURIComponent(ctx.params[0] || "Offense");
     const players = team ? await fetchTeamRoster(team.id, MENU.season) : [];
     const none = menuEmptyRosterWhy(players, team, "No players in this unit.");
-    ctx.hs = await fetchHeadshots();
+    ctx.hs = await fetchHeadshots(team?.id, MENU.season);
     const trio = players.some(hasTrio);
     const groups = (DEPTH_SLOTS_MENU[unit] || []).filter(slot => depthGroupPlayers(players, slot).length);
     const cards = groups.map(slot => {
@@ -300,7 +300,7 @@ menuRouter.register("player", {
     const pg = p.position_group || "ATH";
     const trio = hasTrio(p);
     const moves = (await fetchPlayerTransfers())[String(pid)] || [];
-    const hs = await fetchHeadshots();
+    const hs = await fetchHeadshots(p.team_id, season);
     // The overview also carries what the classic modal had: where his production score sits among his position, the Engine D
     // projection (only for the season it is FOR, v4.25) and the players most like him in any era.
     const traj = tab === "overview" ? await fetchTrajectory() : null;
