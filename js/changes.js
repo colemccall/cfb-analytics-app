@@ -33,6 +33,52 @@
 
 const CHANGES = [
   {
+    id: "v4.60-page-audit-cleanup",
+    version: "v4.60",
+    date: "2026-12-30",
+    title: "Page audit: every screen checked live in three seasons and two widths; bowl games on This Week, 2026 transfers rated, leftovers removed",
+    summary: `Owner, 2026-12-30: "clean up all pages and confirm all functionality made it". Confirmed first: all 61 code files the live site
+      serves match the v4.59 commit byte for byte, and so do the 20 data files the v4.38-v4.59 features read. Then a new audit
+      (tools/ui-smoke/audit.mjs) visited 34 screens x 3 seasons (2026, the 2027 offseason, 2015) x desktop and phone, 204 visits on the live
+      site, looking for script errors, failed requests, sideways overflow, text under 12px, "undefined"/"NaN"/"null" shown as text and empty
+      screens. It found no overflow and no small text; one failed request; a literal "null" that is in a Build Log title on purpose; and empty
+      states worth reading. Those, plus a visual pass, gave the fixes below.`,
+    motivation: `A page that reads empty or wrong during bowl season, or a column of dashes, is the clutter that matters most: it looks broken.`,
+    did: [
+      { what: "This Week after the last regular week shows 'Bowls and the playoff so far' and 'Still to play'", why: "The panel looked for week 16, which bowls are not numbered as, so 'Up next · week 16' read 'Nothing to show' all bowl season (44 postseason games on file, 25 played).", cost: "Week 15's results leave the page once the regular season is over." },
+      { what: "2026 transfers carry a to-date rating (ovr_live) and the Portal and a team's Transfers page show it under NOW, with CHANGE", why: "transfers_2026.json had ovr_current for 0 of 2,818 movers, so NOW and CHANGE were a column of dashes for the whole season. Now 1,894 have one.", cost: "NOW mixes a to-date number (2026) with earned ones (earlier seasons) across seasons; within a season it is one kind, and the footnote says which." },
+      { what: "scripts/12 export_transfers: a season with a live roster never writes ovr_current", why: "A full 2026 re-export showed that v4.54's finished-2026 frame would have filled ovr_current for 1,910 movers, switching the Portal to finished ratings before the site switches. That re-export was reverted (it also filled edge_score for 40 roster rows and wrote a similar_players_2026.json the site does not request); only transfers_2026.json was rebuilt.", cost: "None." },
+      { what: "Team Overview: the NEXT GAME block is left out when no game is left", why: "It read a heading over 'No game scheduled' for every team whose season is over.", cost: "None." },
+      { what: "Four empty states said 'press Y to change season'", why: "A controller hint left after v4.43 removed the controller; now 'use the season arrows at the top'.", cost: "None." },
+      { what: "Every page has an empty inline icon (link rel=icon href=data:,)", why: "The browser asked for /favicon.ico, which does not exist: the one failed request on the live site.", cost: "No tab icon, as before." },
+      { what: "prototype/ removed (hub.html, hub.css, hub.js, hub-more.js)", why: "Still served publicly, superseded since every hub phase shipped (v4.44); kept in git history.", cost: "None." },
+      { what: "tools/ui-smoke/audit.mjs, and a contract test that a live season's transfers carry ovr_live and no ovr_current", why: "Rerunnable: node audit.mjs [base url].", cost: "None." },
+    ],
+    tried: [
+      { what: "Re-export all of 2026 with script 12 to fill the transfer ratings", result: "would have shown finished-2026 ratings on the Portal ahead of the site's switch, and touched 161 files", verdict: "rejected" },
+      { what: "Drop the repeated logo and name inside the team Overview's card", result: "the page header already shows both, but the card head is the phase-2 team identity design", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "Live code files matching the commit", before: "-", after: "61 of 61" },
+      { label: "Live data files matching the commit (the features' files)", before: "-", after: "20 of 20" },
+      { label: "Audit, live site, 204 screen visits", before: "-", after: "0 overflow, 0 text under 12px, 1 failed request (favicon), 0 script errors" },
+      { label: "2026 movers with a NOW rating", before: "0 of 2,818", after: "1,894" },
+      { label: "This Week game panels in bowl season", before: "1 of 2 empty", after: "7 bowls played, 7 still to play" },
+    ],
+    gates: [
+      { check: "pytest", result: "796 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "100/100 (220 s)" },
+      { check: "audit (local, after the fixes)", result: "204 visits: 0 script errors, 0 failed requests, 0 overflow, 0 text under 12px; the only flags are this entry naming the words it searches for" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 202/202; registry: 88 CHANGES, 51 warnings, none new)" },
+    ],
+    unfixed: `Rankings opens with four rows of controls before the first team; the team Overview repeats the team's logo and name under the page
+      header; the player card has two rows of tabs. Each is a layout choice for the owner's feel round, not a bug. 'Still to play' lists bowls
+      whose dates have passed until the next data refresh brings their scores. The audit checks what a screen shows, not whether every number is
+      right; the smoke suite covers behaviour.`,
+    methods: [],
+    files: ["js/menuHome.js", "js/menuScreens.js", "js/menuScreensLeague.js", "js/menuScreensClass.js", "*.html (icon)", "data/transfers_2026.json", "tools/ui-smoke/audit.mjs", "prototype/ (removed)", "pipeline: scripts/12_export_frontend_json.py, tests/test_export_contract.py, docs/FORMULAS.md"],
+  },
+  {
     id: "v4.59-roster-rules-draft-links-snapshot-day",
     version: "v4.59",
     date: "2026-12-30",

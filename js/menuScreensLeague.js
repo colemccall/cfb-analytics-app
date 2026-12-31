@@ -831,6 +831,11 @@ menuRouter.register("compare", {
 let _menuPortalQuery = "";
 const MENU_PORTAL_SHOWN = 150;
 
+// v4.60: a mover's number at the new school: the earned rating, or in a season still being played the to-date one (ovr_live).
+function menuPortalNow(r) {
+  return r.ovr_current ?? r.ovr_live ?? null;
+}
+
 // The portal rows, count and footnote for the position tab and the search now: best rating first, matched on the player's name and
 // both schools. Drawn by render() and again on every keystroke, which replaces only the rows so the box keeps its focus.
 function menuPortalView(ctx) {
@@ -845,14 +850,16 @@ function menuPortalView(ctx) {
         <span class="m-pos">${posBadge(r.position_group)}</span>
         <span class="m-pmeta" title="${_esc(r.portal_date ? `Entered the portal ${r.portal_date}` : "")}">${_esc(r.from_school || "—")} → ${_esc(r.to_school || "—")}</span>
         <span class="m-rating">${r.ovr_previous == null ? "—" : ovrPill(r.ovr_previous, { label: "Rating before the move" })}</span>
-        <span class="m-rating">${r.ovr_current == null ? "—" : ovrPill(r.ovr_current, { label: `Rating, ${season}`, season })}</span>
-        <span class="m-rating">${r.ovr_current != null && r.ovr_previous != null ? deltaChip(r.ovr_current - r.ovr_previous) : ""}</span>
+        <span class="m-rating">${r.ovr_current != null ? ovrPill(r.ovr_current, { label: `Rating, ${season}`, season })
+          : r.ovr_live != null ? livePill({ live_rating: r.ovr_live, live_through_week: r.live_through_week, live_games: null }) : "—"}</span>
+        <span class="m-rating">${menuPortalNow(r) != null && r.ovr_previous != null ? deltaChip(menuPortalNow(r) - r.ovr_previous) : ""}</span>
       </button>`).join("");
   return {
     rows: rows || `<p class="m-empty">No moves match${q ? ` "${_esc(_menuPortalQuery.trim())}"` : ""}.</p>`,
     count: `${shown.length.toLocaleString()} of ${all.length.toLocaleString()}`,
-    foot: `${shown.length.toLocaleString()} of ${all.length.toLocaleString()} moves, best rating first. Before is the rating the season before he moved (blank if he had none); Now is his earned rating at the new school${isProjectedSeason(season)
-      ? `, which does not exist yet for ${season}: see his team's roster for the projection and the to-date rating` : ""}. Entries with no landing school are not listed. Hover a row for the day he entered the portal.`,
+    foot: `${shown.length.toLocaleString()} of ${all.length.toLocaleString()} moves, best rating first. Before is the rating the season before he moved (blank if he had none); Now is his earned rating at the new school${shown.some(r => r.ovr_live != null)
+      ? `, or for a season still being played his rating to date (marked as such), the same number his team's roster shows` : isProjectedSeason(season)
+      ? `, which does not exist yet for ${season}: see his team's roster for the projection` : ""}. Entries with no landing school are not listed. Hover a row for the day he entered the portal.`,
   };
 }
 
@@ -866,12 +873,12 @@ menuRouter.register("portal", {
     ctx.team = menuMyTeam((await menuTeams(MENU.season)));
     const season = ctx.season = MENU.season;
     if (!CONFIG.TRANSFER_SEASONS.includes(season)) {
-      return `<section class="m-panel"><p class="m-empty">No transfer-portal data for ${season}. It covers ${CONFIG.TRANSFER_SEASONS[0]}–${CONFIG.TRANSFER_SEASONS[CONFIG.TRANSFER_SEASONS.length - 1]}; press Y to change season.</p></section>`;
+      return `<section class="m-panel"><p class="m-empty">No transfer-portal data for ${season}. It covers ${CONFIG.TRANSFER_SEASONS[0]}–${CONFIG.TRANSFER_SEASONS[CONFIG.TRANSFER_SEASONS.length - 1]}; use the season arrows at the top to change it.</p></section>`;
     }
     const pos = ctx.params[0] || "ALL";
     ctx.moves = leagueTransferRows(await fetchLeagueTransfers(season))
       .filter(r => pos === "ALL" || matchesPosition(r.position_group, pos))
-      .sort((a, b) => ((b.ovr_current ?? b.ovr_previous ?? -1) - (a.ovr_current ?? a.ovr_previous ?? -1)));
+      .sort((a, b) => ((menuPortalNow(b) ?? b.ovr_previous ?? -1) - (menuPortalNow(a) ?? a.ovr_previous ?? -1)));
     const view = menuPortalView(ctx);
     return `<section class="m-panel m-list" aria-label="Transfer portal">
         <div class="m-filterbar">
@@ -977,7 +984,7 @@ menuRouter.register("recruiting", {
     const c = await fetchRecruiting(year);
     if (!c) {
       const ys = CONFIG.RECRUITING_SEASONS;
-      return `<section class="m-panel"><p class="m-empty">No recruiting class on file for ${year}. Classes ${ys[0]}–${ys[ys.length - 1]} are available; press Y to change the year. The class after the latest season is not in the data.</p></section>`;
+      return `<section class="m-panel"><p class="m-empty">No recruiting class on file for ${year}. Classes ${ys[0]}–${ys[ys.length - 1]} are available; use the season arrows at the top to change the year. The class after the latest season is not in the data.</p></section>`;
     }
     const note = `<p class="m-foot">Only recruits matched to a player record are listed (${c.matched_recruits.toLocaleString()} for ${year}); the rest are absent, not zero.
       <b>Class rank</b> is the average composite of a team's best ${c.top_n} recruits; a team with fewer than ${c.top_n} matched commits is unranked.

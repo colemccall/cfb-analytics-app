@@ -126,7 +126,7 @@ menuRouter.register("team-recruiting", {
     ctx.team = team; ctx.d = d;
     const c = await fetchRecruiting(MENU.season);
     if (!c) {
-      return `<section class="m-panel"><p class="m-empty">No recruiting class on file for ${MENU.season}. Classes ${CONFIG.RECRUITING_SEASONS[0]}–${CONFIG.RECRUITING_SEASONS[CONFIG.RECRUITING_SEASONS.length - 1]} are available; press Y to change the year.</p></section>`;
+      return `<section class="m-panel"><p class="m-empty">No recruiting class on file for ${MENU.season}. Classes ${CONFIG.RECRUITING_SEASONS[0]}–${CONFIG.RECRUITING_SEASONS[CONFIG.RECRUITING_SEASONS.length - 1]} are available; use the season arrows at the top to change the year.</p></section>`;
     }
     const row = team && c.teams.find(t => t.team_id === team.id);
     if (!row) return `<section class="m-panel"><p class="m-empty">${_esc(team?.school || "This team")} has no matched recruits in the ${MENU.season} class.</p></section>`;
@@ -172,12 +172,12 @@ menuRouter.register("team-portal", {
     const team = menuViewTeam(ctx, d);
     ctx.team = team; ctx.d = d;
     if (!CONFIG.TRANSFER_SEASONS.includes(MENU.season)) {
-      return `<section class="m-panel"><p class="m-empty">No transfer-portal data for ${MENU.season}. It covers ${CONFIG.TRANSFER_SEASONS[0]}–${CONFIG.TRANSFER_SEASONS[CONFIG.TRANSFER_SEASONS.length - 1]}; press Y to change season.</p></section>`;
+      return `<section class="m-panel"><p class="m-empty">No transfer-portal data for ${MENU.season}. It covers ${CONFIG.TRANSFER_SEASONS[0]}–${CONFIG.TRANSFER_SEASONS[CONFIG.TRANSFER_SEASONS.length - 1]}; use the season arrows at the top to change it.</p></section>`;
     }
     const dir = ctx.params[0] || "in";
     const all = team ? await fetchTeamTransfers(team.id, MENU.season) : [];
     const rows = all.filter(t => t.direction === dir)
-      .sort((a, b) => (b.ovr_current ?? b.ovr_previous ?? -1) - (a.ovr_current ?? a.ovr_previous ?? -1));
+      .sort((a, b) => (menuPortalNow(b) ?? b.ovr_previous ?? -1) - (menuPortalNow(a) ?? a.ovr_previous ?? -1));
     const counts = {};
     let unknown = 0;
     for (const t of rows) { if (t.hometown_state) counts[t.hometown_state] = (counts[t.hometown_state] || 0) + 1; else unknown++; }
@@ -188,7 +188,8 @@ menuRouter.register("team-portal", {
         <span class="m-pos">${t.position_group ? posBadge(t.position_group) : "—"}</span>
         <span class="m-pmeta">${_esc(dir === "in" ? t.from_school || "—" : t.to_school || "—")}</span>
         <span class="m-rating">${t.ovr_previous == null ? "—" : ovrPill(t.ovr_previous, { label: "Rating before the move" })}</span>
-        <span class="m-rating">${t.ovr_current == null ? "—" : ovrPill(t.ovr_current, { season: MENU.season })}</span>
+        <span class="m-rating">${t.ovr_current != null ? ovrPill(t.ovr_current, { season: MENU.season })
+          : t.ovr_live != null ? livePill({ live_rating: t.ovr_live, live_through_week: t.live_through_week, live_games: null }) : "—"}</span>
         <span class="m-pmeta">${_esc(t.hometown_state || "—")}</span>
       </button>`).join("");
     return `<div class="m-split m-split--roster">
@@ -202,7 +203,7 @@ menuRouter.register("team-portal", {
         ${menuStateMap(counts, "transfers", unknown)}
       </aside>
     </div>
-    <p class="m-foot">The map is the player's home state, not the school he left. <b>Before</b> is his rating the season before the move; <b>Now</b> is his earned rating at the new school and does not exist yet for a season in progress.</p>`;
+    <p class="m-foot">The map is the player's home state, not the school he left. <b>Before</b> is his rating the season before the move; <b>Now</b> is his earned rating at the new school; for a season still being played, his rating to date (marked as such).</p>`;
   },
   mount(stage) {
     stage.addEventListener("menu:select", e => menuStateHighlight(stage, e.target.closest?.("[data-state]")?.dataset.state));

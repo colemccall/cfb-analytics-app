@@ -238,7 +238,9 @@ function menuTeamPanel(d, team, X = null) {
   const next = menuNextGame(d.schedules[String(team.id)]);
   const oppId = next ? (String(next.home_team_id) === String(team.id) ? next.away_team_id : next.home_team_id) : null;
   const opp = oppId != null ? d.teams.find(t => String(t.id) === String(oppId)) : null;
-  const nextText = next ? `${next.is_home ? "vs" : "@"} ${next.opponent || "TBD"}` : "No game scheduled";
+  // v4.60: with no game left (a finished season, or bowl season after a team's last game) the block is left out, not shown as a heading
+  // over "No game scheduled".
+  const nextText = next ? `${next.is_home ? "vs" : "@"} ${next.opponent || "TBD"}` : "";
   const chip = (to, text) => `<button class="m-chip" type="button" data-nav data-to="${to}">${text}</button>`;
   return `<section class="m-panel m-teamcard" aria-label="${_esc(team.school)}">
       <div class="m-preview-head" style="--m-team:${_esc(team.color || "")}">
@@ -254,9 +256,9 @@ function menuTeamPanel(d, team, X = null) {
       ${menuBar("Offense", menuSide(team, lv, "offense_rating"), menuSideHint(team, lv))}
       ${menuBar("Defense", menuSide(team, lv, "defense_rating"), menuSideHint(team, lv))}
       ${lv && team.overall_rating != null ? `<div class="m-note">Preseason projection ${Math.round(team.overall_rating)} → ${Math.round(lv.overall_rating)} so far</div>` : ""}
-      <div class="m-next"><span class="m-next-label">NEXT GAME</span>
+      ${next ? `<div class="m-next"><span class="m-next-label">NEXT GAME</span>
         ${opp ? chip(menuTeamPath(opp.id), `${_esc(nextText)} <small>${_esc(String(next.game_date || "").slice(0, 10))}</small>`)
-              : `<span class="m-next-game">${_esc(nextText)}${next ? ` <small>${_esc(String(next.game_date || "").slice(0, 10))}</small>` : ""}</span>`}</div>
+              : `<span class="m-next-game">${_esc(nextText)} <small>${_esc(String(next.game_date || "").slice(0, 10))}</small></span>`}</div>` : ""}
       ${menuTeamMarks(X, team, st)}
     </section>`;
 }

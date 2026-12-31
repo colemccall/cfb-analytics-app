@@ -3,3 +3,4 @@ last-run.json
 shots/
 *.log
 a11y-report.json
+audit-report.json

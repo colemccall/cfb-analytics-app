@@ -84,6 +84,14 @@ function menuHomeGamePanels(d) {
   const all = menuHomeGames(d);
   if (d.live) {
     const wk = d.live.through_week;
+    // v4.60: after the last regular week the coming games are bowls and the playoff, which the schedule does not number as week 16,
+    // so "Up next · week 16" stood empty all bowl season. Bowls played so far, then the ones still to play by date.
+    const post = all.filter(g => g.type === "postseason");
+    if (post.length && !all.some(g => g.type === "regular" && g.week > wk)) {
+      const soon = post.filter(g => !g.played).sort((a, b) => String(a.date).localeCompare(String(b.date)) || best(a) - best(b)).slice(0, 7);
+      return [menuHomePanel("Bowls and the playoff so far", pick(post.filter(g => g.played), 7), ["Playoff picture", "#/playoff"]),
+              menuHomePanel("Still to play", soon.map(g => menuHomeGameRow(g, d)).join(""))];
+    }
     return [menuHomePanel(`Week ${wk} results`, pick(all.filter(g => g.type === "regular" && g.week === wk && g.played), 7), null),
             menuHomePanel(`Up next · week ${wk + 1}`, pick(all.filter(g => g.type === "regular" && g.week === wk + 1 && !g.played), 7))];
   }
