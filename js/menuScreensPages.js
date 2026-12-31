@@ -287,7 +287,7 @@ menuRouter.register("players", {
     // A season being played can be read as it stood after any completed week (v4.37, "/wN" in the address): each player's rating then,
     // from the weekly replay, with today's beside it. Only a season with a weekly file and a live file offers it.
     // The weeks come from the smaller team file; the 3 MB player file is fetched only once a week is chosen.
-    const wk = CONFIG.LIVE_SEASONS.includes(MENU.season) ? await fetchWeeklyTeams(MENU.season) : null;
+    const wk = CONFIG.LIVE_SEASONS.includes(MENU.season) ? await fetchWeeklyRanks(MENU.season) : null;     // v4.61: for its weeks only
     const pw = /^w(\d+)$/.test(ctx.params[1] || "") ? parseInt(ctx.params[1].slice(1)) : null;
     ctx.week = wk && pw != null && wk.weeks.includes(pw) ? pw : null;
     const wp = ctx.week != null ? await fetchWeeklyPlayers(MENU.season) : null;

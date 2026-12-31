@@ -33,6 +33,40 @@
 
 const CHANGES = [
   {
+    id: "v4.61-rankings-players-slim-weekly",
+    version: "v4.61",
+    date: "2026-12-30",
+    title: "Rankings 1.7 MB to 0.6 MB, Players 4.5 MB to 3.8 MB: a slim weekly file and one team's power games",
+    summary: `Item 15c of the review list, done while the owner reviews the rest (owner, 2026-12-30: "Push and keep going"). Measured first,
+      2026, first visit: Rankings fetched weekly_teams_2026.json (0.73 MB) to rank every team after a week, reading seven of its fields, and
+      power_games_2026.json (0.35 MB) to show one team's games in the side panel; Players fetched the same weekly file only for its list of
+      15 week numbers. Both now read small files written beside the full ones by the same calls, so they cannot go stale; tests rebuild each
+      from its full file and fail on any difference. No number and no layout changed.`,
+    motivation: `The review list's 15c: the one open item that changes neither a number nor the layout.`,
+    did: [
+      { what: "utils.store.write_app_weekly_ranks: weekly_ranks_{season}.json (week, w, l, head, power, blend, earned per team per week), called by write_app_weekly_team_files (scripts 17b and refresh_earned)", why: "Rankings' week snapshots read exactly these.", cost: "One more file per weekly season (64 KB for 2026)." },
+      { what: "utils.store.write_app_power_games_by_team: power_games/{season}/{team_id}.json, called by script 12 beside game_marks", why: "The side panel shows one team.", cost: "1,447 small files over 2016-2026." },
+      { what: "fetchWeeklyRanks (returns the full file's shape, so menuRankSnapshot is unchanged) and fetchTeamPowerGames; Rankings and Players use them", why: "The cut.", cost: "None. What If still reads the whole power-games file, which it needs." },
+      { what: "Pipeline tests: weekly_ranks equals weekly_teams cut to seven fields (2024-2026); every per-team power file equals its team's list (2016, 2025, 2026). Smoke: Rankings and Players fetch neither whole file, and the side panel still draws games", why: "Guard the seam.", cost: "None." },
+    ],
+    tried: [
+      { what: "Cut players_slim_{season}.json further for Players", result: "not attempted: 2.95 MB is the season's whole list, which Players sorts and filters; cutting it means paging, a design change", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "Rankings, 2026, first visit", before: "1.7 MB, 8 files", after: "0.6 MB" },
+      { label: "Players, 2026, first visit", before: "4.5 MB", after: "3.8 MB (players_slim 2.95 MB is most of it)" },
+      { label: "weekly_ranks_2026.json vs weekly_teams_2026.json", before: "0.73 MB", after: "64 KB" },
+    ],
+    gates: [
+      { check: "pytest", result: "802 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "full run 100/101; the new v4.61 check clicked a Rankings row, which opens the team page, so it looked for the panel on the wrong screen; fixed to read the panel as it opens, and it passes alone (1/1)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 203/203; registry: 89 CHANGES, 51 warnings, none new)" },
+    ],
+    unfixed: `Players is still 3.8 MB, mostly the season's player list (2.95 MB) and every player's photo id (headshots.json, 0.25 MB). The full weekly and power-games files are still written, because a team page's week chart, the weekly replay and What If read them. The layout items on the review list are untouched.`,
+    methods: [],
+    files: ["js/dataLoader.js", "js/menuScreensLeague.js", "js/menuScreensPages.js", "data/weekly_ranks_*.json", "data/power_games/", "tools/ui-smoke/smoke.mjs", "pipeline: utils/store.py, scripts/12_export_frontend_json.py, tests/test_export_contract.py, docs/PIPELINE_INVARIANTS.md"],
+  },
+  {
     id: "v4.60-page-audit-cleanup",
     version: "v4.60",
     date: "2026-12-30",

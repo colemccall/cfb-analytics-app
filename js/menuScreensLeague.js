@@ -439,7 +439,7 @@ menuRouter.register("rankings", {
   async render(ctx) {
     const d = await menuTeams(MENU.season);
     ctx.d = d; ctx.team = menuMyTeam(d);
-    ctx.weekly = await fetchWeeklyTeams(MENU.season);     // null for a season with no weekly file
+    ctx.weekly = await fetchWeeklyRanks(MENU.season);     // null for a season with no weekly file (v4.61: the slim cut, 64 KB not 0.73 MB)
     // The address names a list (#/rankings/live/...), and it survives a change of season: stepping from 2026 to 2024 keeps "live",
     // which a finished season does not have. A list the season does not offer falls back to its default instead of failing.
     const hasLive = d.live && menuRankingsOpen(d);
@@ -546,12 +546,12 @@ menuRouter.register("rankings", {
         // Another week has no per-game table (it is built from today's games), and the rating method has none by design.
         if (ctx.week != null) { detail.innerHTML = menuWeekRankPanel(hit.t, hit.rank, ctx.snap.get(hit.t.id), ctx.week, ctx); return; }
         if (ctx.method === "rating") { detail.innerHTML = menuRatingPanel(hit.t, hit.rank, ctx); return; }
-        const games = (await fetchPowerGames(MENU.season))[String(hit.t.id)] || [];
+        const games = await fetchTeamPowerGames(hit.t.id, MENU.season);     // v4.61: one team's file, not every team's
         if (mine !== token) return;
         detail.innerHTML = ctx.method === "earned" ? menuEarnedPanel(hit.t, hit.rank, ctx, games, byId) : menuPowerPanel(hit.t, hit.rank, ctx, games);
         // The games behind the results part come from their own file; if it failed, say so rather
         // than let an empty table read as "no games".
-        if (dataFailed(`power_games_${MENU.season}.json`)) detail.insertAdjacentHTML("beforeend", '<p class="m-foot m-foot--warn" role="alert">The games behind this number did not load. Select the team again to retry.</p>');
+        if (dataFailed(`power_games/${MENU.season}/${hit.t.id}.json`)) detail.insertAdjacentHTML("beforeend", '<p class="m-foot m-foot--warn" role="alert">The games behind this number did not load. Select the team again to retry.</p>');
       } catch (err) {
         if (mine === token) detail.innerHTML = `<p class="m-empty" role="alert">This explanation could not be drawn: ${_esc(err && err.message ? err.message : err)}</p>`;
       }

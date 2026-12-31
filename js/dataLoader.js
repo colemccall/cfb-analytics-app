@@ -228,6 +228,13 @@ async function fetchPowerGames(season) {
   return (await _load(`power_games_${season}.json`)) || {};
 }
 
+// v4.61: one team's power games (script 12 writes power_games/{season}/{team_id}.json beside the season file): a list, [] for a team
+// with none. Rankings' side panel read every team's (0.35 MB for 2026) to show one.
+async function fetchTeamPowerGames(teamId, season) {
+  if (!CONFIG.POWER_GAME_SEASONS.includes(Number(season))) return [];
+  return (await _load(`power_games/${season}/${teamId}.json`)) || [];
+}
+
 // One recruiting class: { year, prospects: [...], teams: [...] } from script 18, or
 // null for a class year with no file (CONFIG.RECRUITING_SEASONS), without a request.
 async function fetchRecruiting(year) {
@@ -259,6 +266,20 @@ async function fetchLivePlayers(season = CONFIG.CURRENT_SEASON) {
 async function fetchWeeklyTeams(season = CONFIG.CURRENT_SEASON) {
   if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
   return _load(`weekly_teams_${season}.json`);
+}
+
+// v4.61: the seven fields of the weekly file Rankings ranks by (weekly_ranks_{season}.json, written beside it by the same call, 64 KB
+// where the full file is 0.73 MB for 2026), returned in the full file's shape { season, weeks, teams: { id: { weeks: [{...}] } } } so
+// menuRankSnapshot reads either. null for a season with no weekly file.
+async function fetchWeeklyRanks(season = CONFIG.CURRENT_SEASON) {
+  if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
+  const doc = await _load(`weekly_ranks_${season}.json`);
+  if (!doc) return null;
+  const teams = {};
+  for (const [tid, rows] of Object.entries(doc.teams || {})) {
+    teams[tid] = { weeks: rows.map(r => Object.fromEntries(doc.fields.map((f, i) => [f, r[i]]))) };
+  }
+  return { season: doc.season, weeks: doc.weeks, generated_at: doc.generated_at, teams };
 }
 
 // v4.48: one team's weeks (scripts 17b and refresh_earned write weekly_teams/{season}/{team_id}.json beside the season file):

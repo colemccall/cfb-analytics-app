@@ -566,6 +566,25 @@ check("menu: v4.47 light screens: the landing, This Week, Standings and a roster
   return null;
 });
 
+check("menu: v4.61 Rankings and Players read the slim weekly file, and Rankings one team's power games", async ctx => {
+  const heavy = /\/data\/(weekly_teams_\d+|power_games_\d+)\.json/;
+  for (const [hash, ready] of [["#/rankings", "button.m-row--rank"], ["#/players", "button.m-row"]]) {
+    const asked = [], slim = [];
+    const page = await openMenuIn(ctx, hash, CURRENT);
+    page.on("request", r => { const u = r.url(); if (heavy.test(u)) asked.push(u.split("/data/")[1]); if (/weekly_ranks_\d+\.json|power_games\/\d+\/\d+\.json/.test(u)) slim.push(u.split("/data/")[1]); });
+    await page.reload();
+    await waitCount(page, ready, 5);
+    await page.waitForTimeout(1200);
+    assert(!asked.length, `${hash} fetched ${asked.join(", ")}`);
+    assert(slim.some(f => f.startsWith("weekly_ranks_")), `${hash} did not read weekly_ranks: ${slim.join(", ")}`);
+    if (hash === "#/rankings") {
+      assert(slim.some(f => f.startsWith("power_games/")), "Rankings' side panel did not read one team's power games");
+      assert(await page.locator("table.m-ptable tbody tr").count() > 0, "Rankings' side panel drew no games");
+    }
+  }
+  return null;
+});
+
 check("menu: v4.51 the Board: offseason only, add and remove keep the scroll, the list survives a reload, a shared link does not overwrite it", async ctx => {
   const page = await openMenuIn(ctx, "#/board/68", NEXT_SEASON);
   await waitCount(page, "#m-board-rows .m-row--board", 20);
