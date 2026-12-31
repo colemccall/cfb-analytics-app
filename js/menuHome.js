@@ -67,7 +67,9 @@ function menuHomeGames(d) {
 function menuHomeGameRow(g, d) {
   const side = (s, won) => {
     const t = s.id != null ? d.teams.find(x => x.id === s.id) : null;
-    const label = t ? `${teamMark(t, "m-row-mark")} ${_esc(t.school)}` : _esc(s.name || "TBD");
+    // v4.61: the name in its own element, so a long one ends in an ellipsis; as a bare text node beside the logo it was cut mid-letter,
+    // and on the right-hand side it spilled left under the date ("South Carolina" in a narrow panel).
+    const label = t ? `${teamMark(t, "m-row-mark")}<span class="m-gname">${_esc(t.school)}</span>` : `<span class="m-gname">${_esc(s.name || "TBD")}</span>`;
     return t ? `<button class="m-gteam${won ? " is-won" : ""}" type="button" data-nav data-list="hp-games" data-to="${menuTeamPath(t.id)}">${label}</button>`
              : `<span class="m-gteam${won ? " is-won" : ""}">${label}</span>`;
   };

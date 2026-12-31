@@ -719,6 +719,7 @@ img.m-bmark { background: var(--m-disc); border-radius: 50%; padding: 2px; }
   border-left: 8px solid var(--m-team); font-weight: 600;
   background: linear-gradient(90deg, color-mix(in srgb, var(--m-team) 26%, transparent), transparent 70%), linear-gradient(var(--m-panel-top), var(--m-panel-bot));
 }
+.m-mystrip .m-note { color: var(--m-text); }   /* v4.61: muted over the team tint read 3.79:1 in light mode (a11y.mjs) */
 .m-home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .m-hp { display: flex; flex-direction: column; gap: 0; padding: 0.8rem 0.8rem 0.7rem; }
 .m-hp .m-h3 { margin-bottom: 0.4rem; }
@@ -738,6 +739,8 @@ img.m-bmark { background: var(--m-disc); border-radius: 50%; padding: 2px; }
 .m-game { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.4rem; padding: 0.25rem 0.2rem; border-bottom: 1px solid color-mix(in srgb, var(--m-line) 50%, transparent); }
 .m-gteam { display: flex; align-items: center; gap: 0.2rem; min-width: 0; padding: 0.25rem 0.4rem; font-weight: 600; font-size: var(--fs-sm); text-align: left; color: var(--m-text); background: transparent; border: 0; border-radius: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .m-gteam:last-child { justify-content: flex-end; text-align: right; }
+.m-gname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* v4.61: a long name ends in an ellipsis */
+.m-gteam .team-mark, .m-gteam img { flex: none; }
 .m-gteam.is-won { font-weight: 800; }
 .m-gteam.is-selected { background: linear-gradient(var(--m-hot-hi), var(--m-hot) 60%, var(--m-hot-deep)); color: var(--m-on-hot); box-shadow: 0 0 0 1px var(--m-white) inset; }
 .m-gscore { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-md); color: var(--m-muted); text-align: center; min-width: 3.4rem; }
@@ -1069,7 +1072,8 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-brand-name { display: none; }
   .m-appsnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; justify-content: space-around; gap: 0; height: 3.4rem;
     background: var(--m-panel-bot); border-top: 1px solid var(--m-line); }
-  .m-appbtn { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.2rem; padding: 0 0.2rem; font-size: var(--fs-label); border-bottom: 0; border-top-width: 3px; }
+  /* v4.61: 14px, not 12px: the project keeps 12px for uppercase labels, and uppercase made RECRUITING wider than its fifth of the bar */
+  .m-appbtn { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 0.2rem; padding: 0 0.1rem; font-size: var(--fs-sm); border-bottom: 0; border-top-width: 3px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .m-appbtn.is-here { border-top-color: var(--m-dot); }
   .m-stage { padding-bottom: 4.6rem; }
   .m-toast { bottom: 4.4rem; }
