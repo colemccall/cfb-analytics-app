@@ -33,6 +33,53 @@
 
 const CHANGES = [
   {
+    id: "v4.63-card-players-split-files",
+    version: "v4.63",
+    date: "2026-12-31",
+    title: "A player card reads one player's rows, not six league files: 2.9 MB to 0.6 MB, 7.4 s to 4.3 s on a phone; Players draws from a head file first",
+    summary: `Owner, 2026-12-31: "fix these issues", the two screens v4.62 left slow. Measured first, 2026, first visit, gzipped: a player
+      card downloaded 2.9 MB, 1,020 KB of it before it drew. Before the draw it read trajectory.json (323 KB), player_transfers.json (203 KB)
+      and draft.json (112 KB); after it, trajectory_detail.json (853 KB), weekly_players_2026.json (617 KB) and live_players_2026.json (222 KB).
+      Each was read whole for one player's rows. The pipeline now writes each of the six as 64 split files beside the full one, by the same call
+      (a player's rows are in file player_id % 64; the detail file is keyed by player_season_id). The card reads only its own split file.
+      Players waited for the season's whole list (472 KB gzipped) before drawing 200 rows. It now draws from players_slim_head_{season}.json
+      (133 KB for 2026) and swaps in the full list when it arrives. The head file holds the top 300 of each position group by best available,
+      and a short group's players with no number. For each of 19 seasons x 12 position tabs (228 views), the first 200 rows from the head file
+      are identical to those from the full list. No number and no layout changed.`,
+    motivation: `The owner's request, and the two worst first visits in fitness.mjs (v4.62): 7.44 s and 6.87 s at Lighthouse's mobile setting.`,
+    did: [
+      { what: "utils.store.write_app_player_shards(folder, by_key, app_data, head) and PLAYER_SHARDS = 64; js/config.js PLAYER_SHARDS mirrors it and a test reads the two against each other", why: "One writer for every split, so the six cannot drift in format.", cost: "531 more data files (6,599 where there were 6,068) and 32 MB more on disk, none of which a reader downloads whole." },
+      { what: "Scripts 15 (trajectory_by_player, trajectory_detail_by_ps), 12 (player_transfers_by), 29 (draft_players), 17b (weekly_players/{season}) and utils.store.write_app_live (live_players/{season}) write the splits beside the full files", why: "Written by the same call, so a split cannot be older than its full file.", cost: "Every run writes all 64 files of each split, changed or not." },
+      { what: "dataLoader: fetchTrajectoryFor, fetchTrajectoryDetail, fetchPlayerTransfersOf, fetchDraftPick, fetchWeeklyPlayersOf, fetchLivePlayersOf read one split file; the card and its week-by-week and games panels use them", why: "The card's six whole-file reads.", cost: "Screens that need a whole file (Portal Results, the draft list) still read it." },
+      { what: "players_slim_head_{season}.json (utils.store.write_app_players_slim_head, called by write_app_players_slim); Players draws from it with the default filters and swaps in the full list in place, keeping the search box's focus", why: "The default view shows 200 rows and needs only the players who can be among them.", cost: "For about a second the count reads '200 shown · loading the full list'. A search, filter or sort typed in that time applies when the full list arrives." },
+      { what: "Players no longer waits for the league's photo file (82 KB) on that first draw: rows show initials and the photos come with the full list", why: "It held up the draw on a 1.6 Mb/s link.", cost: "Photos appear a moment after the rows." },
+      { what: "Contract tests (TestV463PlayerShards, 12): every split and head file rebuilt from its full file with its writer, plus the shard count; smoke check 'v4.63': the card fetches none of the six league files on any of its four tabs, and Players fetches the head file first, then the full list, and keeps its photos", why: "A split that went stale would show an old number with nothing to say so.", cost: "About 7 s more pytest." },
+      { what: "fitness.mjs takes --route= to time one screen", why: "To re-time one screen without the full eleven.", cost: "None." },
+    ],
+    tried: [
+      { what: "Head file of the top 300 per group, leaving out players with no number", verdict: "rejected", result: "the 2026 OL tab differed: it has fewer than 200 rated players, and the app lists unrated ones after them. Short groups now keep enough of those to fill 200." },
+      { what: "Keeping every unrated player in the head file", verdict: "rejected", result: "197 KB instead of 133 KB for 2026 (6,675 rows instead of 3,784), with the same 228 views." },
+      { what: "Players redrawn through the router when the full list arrives", verdict: "rejected", result: "replays the slide-in and scrolls to the top under a reader who has started reading; the rows are replaced in place instead, as a filter change does." },
+      { what: "Dropping the five per-team fields (team, abbreviation, colour, conference, season) from the slim file", verdict: "experiment", result: "not shipped: 472 KB to 391 KB, but it changes a file other screens read; the head file does more for the first draw." },
+    ],
+    measured: [
+      { label: "Player card, first visit, gzipped: total / before it draws", before: "2.9 MB / 1,020 KB", after: "605 KB / 396 KB" },
+      { label: "Phone, first visit, until the screen draws: player card / Players", before: "7.44 / 6.87 s", after: "4.29 / 4.81 s" },
+      { label: "Phone, first visit, other nine screens (fitness.mjs load)", before: "3.05-4.26 s", after: "3.09-4.42 s (unchanged within run-to-run noise)" },
+      { label: "Split files equal their full files, read through the app's loaders", before: "-", after: "23,666 players and 5,904 player-seasons, 0 differences" },
+      { label: "Players' first 200 rows, head file against full list", before: "-", after: "228 of 228 views identical (19 seasons x 12 tabs)" },
+      { label: "players_slim_head_2026.json against players_slim_2026.json, gzipped", before: "472 KB", after: "133 KB (3,784 of 14,635 rows)" },
+    ],
+    gates: [
+      { check: "pytest", result: "814 passed, 0 failed (12 new: TestV463PlayerShards)" },
+      { check: "UI smoke (full)", result: "102/102 (246 s; the card crawl: 1,757 cards, 0 problems)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 206/206; registry: 91 CHANGES, 51 warnings, none new)" },
+    ],
+    unfixed: `Every first visit on a phone still takes 3.1 s or more, about half of it the app's own code and styles (490 KB on the front door) and fonts from Google. Players' week view (/wN) still reads the whole weekly player file. Portal Results and the draft list still read their whole files. The split files are written in full on every run, so a git diff of a pipeline run is large. Nothing here was measured on a real phone.`,
+    methods: [],
+    files: ["js/config.js", "js/dataLoader.js", "js/menuScreensTeam.js", "js/menuWeekly.js", "js/menuScreensPages.js", "menu.html", "tools/ui-smoke/smoke.mjs", "tools/ui-smoke/fitness.mjs", "pipeline/utils/store.py", "pipeline/scripts/12_export_frontend_json.py", "pipeline/scripts/15_predict_trajectories.py", "pipeline/scripts/17b_weekly_progression.py", "pipeline/scripts/29_export_extras.py", "pipeline/tests/test_export_contract.py", "pipeline/docs/PIPELINE_INVARIANTS.md"],
+  },
+  {
     id: "v4.62-accessible-themes-phone-load",
     version: "v4.62",
     date: "2026-12-31",

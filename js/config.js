@@ -4,7 +4,7 @@ const CONFIG = {
   DATA_BASE:      "./data/",
   // The release shown in the quick menu and at the foot of the home page: always the newest Build Log entry's version
   // (js/changes.js). cfb-analytics-pipeline/tests/test_frontend_config.py fails if they differ.
-  VERSION:        "v4.62",
+  VERSION:        "v4.63",
 
   // ── Seasons ───────────────────────────────────────────────────────────────
   // Three constants, because "the current season" means two different things:
@@ -40,6 +40,9 @@ const CONFIG = {
   // player is player_id % CARD_SHARDS, zero-padded to four digits. Guarded against the script's
   // constant by tests/test_frontend_config.py.
   CARD_SHARDS: 1024,
+  // v4.63: the files a player card reads split by player (utils.store.PLAYER_SHARDS): {folder}/NN.json, NN = key % 64. A test
+  // reads this line against the pipeline's constant, so the two cannot drift.
+  PLAYER_SHARDS: 64,
 
   // Headshots on the player card: linked from ESPN's image host (never copied into the repo) for the
   // players script 19 matched to an ESPN athlete (data/headshots.json). false hides every photo and

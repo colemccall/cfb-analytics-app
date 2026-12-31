@@ -80,11 +80,23 @@ async function fetchStorySources() {
   return (await _load("story_sources.json")) || { trajectory: { meta: {}, rows: [] }, roi: [], team_performance: {} };
 }
 
-// { [player_season_id]: {explanation, drivers, comparables, edge_pct_path} }
-async function fetchTrajectoryDetail(playerSeasonId) {
-  const d = await _load("trajectory_detail.json");
+// v4.63: the file under {folder}/ that holds one player's rows, NN = key % CONFIG.PLAYER_SHARDS (utils.store.write_app_player_shards
+// writes them beside each full file). A card reads one of these instead of the league-wide file: 640 KB gzipped before it drew.
+function playerShardFile(folder, key) {
+  return `${folder}/${String(Number(key) % CONFIG.PLAYER_SHARDS).padStart(2, "0")}.json`;
+}
+
+// One player's projection and the model's accuracy, { meta, row }: row is null when he has none; null when the file failed to load.
+async function fetchTrajectoryFor(playerId) {
+  const d = await _load(playerShardFile("trajectory_by_player", playerId));
   if (!d) return null;
-  return d[String(playerSeasonId)] || null;
+  return { meta: d._meta || {}, row: (d.players || {})[String(playerId)] || null };
+}
+
+// One player-season's projection reasoning: {explanation, drivers, comparables, edge_pct_path}, or null.
+async function fetchTrajectoryDetail(playerSeasonId) {
+  const d = await _load(playerShardFile("trajectory_detail_by_ps", playerSeasonId));
+  return d ? (d.players || {})[String(playerSeasonId)] || null : null;
 }
 
 // The cross-era comparable players of one season, { player_season_id: [{ id, ps_id, name, season, team, ovr, similarity }] }
@@ -252,6 +264,14 @@ async function fetchLive(season = CONFIG.CURRENT_SEASON) {
   return _load(`live_${season}.json`);
 }
 
+// v4.63: one player's row of the live file, as a one-row list in its shape ([] when he has none or the season has no live file).
+async function fetchLivePlayersOf(season, playerId) {
+  if (!CONFIG.LIVE_SEASONS.includes(Number(season))) return [];
+  const d = await _load(playerShardFile(`live_players/${season}`, playerId));
+  const row = d ? (d.players || {})[String(playerId)] : null;
+  return row ? [row] : [];
+}
+
 // The players of the season-in-progress file (live_players_{season}.json): [{ player_id, name, team, team_id,
 // position_group, overall_rating, ... }], or [] for a season with no live file.
 async function fetchLivePlayers(season = CONFIG.CURRENT_SEASON) {
@@ -288,6 +308,11 @@ async function fetchWeeklyRanks(season = CONFIG.CURRENT_SEASON) {
 async function fetchWeeklyTeam(teamId, season) {
   if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
   return _load(`weekly_teams/${season}/${teamId}.json`);
+}
+// v4.63: one player's weeks in the weekly file's shape ({ season, weeks, fields, players: { id: rows } }, his rows only), or null.
+async function fetchWeeklyPlayersOf(season, playerId) {
+  if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
+  return _load(playerShardFile(`weekly_players/${season}`, playerId));
 }
 async function fetchWeeklyPlayers(season = CONFIG.CURRENT_SEASON) {
   if (!CONFIG.WEEKLY_SEASONS.includes(Number(season))) return null;
@@ -363,6 +388,12 @@ async function fetchPortalOutcomes() {
 // overall, name, player_id|null, position]] }, linked, picks }. One file for every screen that names a pick.
 async function fetchDraft() {
   return _load("draft.json");
+}
+
+// v4.63: one player's pick [year, round, pick, overall, nfl_team, position], or null.
+async function fetchDraftPick(playerId) {
+  const d = await _load(playerShardFile("draft_players", playerId));
+  return d ? (d.players || {})[String(playerId)] || null : null;
 }
 
 // A season's WEPA and success rates per player, 2014-2025: { player_id: { wepa: { kind: [wepa, plays] }, success: { kind: [rate,
@@ -484,6 +515,12 @@ async function fetchPlayerTransfers() {
   return (await _load("player_transfers.json")) || {};
 }
 
+// v4.63: one player's moves, oldest first ([] when he has none or the file failed; dataFailed(playerShardFile(...)) tells which).
+async function fetchPlayerTransfersOf(playerId) {
+  const d = await _load(playerShardFile("player_transfers_by", playerId));
+  return d ? (d.players || {})[String(playerId)] || [] : [];
+}
+
 // Every player row of one season's ratings file, or [] when that season has none.
 async function fetchSeasonPlayers(season = CONFIG.CURRENT_SEASON) {
   return (await _load(`players_${season}.json`)) || [];
@@ -504,6 +541,20 @@ async function fetchSeasonPlayersSlim(season = CONFIG.CURRENT_SEASON) {
     for (let i = 0; i < f.length; i++) if (r[i] !== "~") o[f[i]] = r[i];
     return o;
   }));
+}
+
+// v4.63: the head of that list (utils.store.write_app_players_slim_head): every player who can appear in Players' default view, the
+// top 300 of each position group by best available, same fields and order. null when the season has none.
+async function fetchSeasonPlayersSlimHead(season = CONFIG.CURRENT_SEASON) {
+  const doc = await _load(`players_slim_head_${season}.json`);
+  if (!doc || !doc.fields) return null;
+  const f = doc.fields;
+  return doc.rows.map(r => { const o = {}; for (let i = 0; i < f.length; i++) if (r[i] !== "~") o[f[i]] = r[i]; return o; });
+}
+
+// Whether the full slim list of a season is already in memory (so Players need not draw from the head first).
+function seasonPlayersSlimLoaded(season) {
+  return !!_slimPlayers[season];
 }
 
 // One team's season-by-season history (newest first): record, conference and ratings, or [].

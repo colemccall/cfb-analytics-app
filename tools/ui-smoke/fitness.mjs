@@ -27,6 +27,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(HERE, "..", "..");
 const ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
 const run = s => !ONLY || ONLY === s;
+const ONLY_ROUTE = (process.argv.find(a => a.startsWith("--route=")) || "").slice(8);   // one load route, e.g. --route=#/players
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp" };
@@ -65,7 +66,7 @@ async function context({ phone = false, mode = "dark", season = "2026", reduced 
 }
 
 // ── load ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const LOAD_ROUTES = ["#/apps", "#/home", "#/rankings", "#/standings", "#/conferences", "#/players", "#/team/52", "#/team/52/roster",
+const LOAD_ROUTES = ONLY_ROUTE ? [ONLY_ROUTE] : ["#/apps", "#/home", "#/rankings", "#/standings", "#/conferences", "#/players", "#/team/52", "#/team/52/roster",
   "#/player/105817/81", "#/portal", "#/whatif"];
 if (run("load")) {
   report.load = [];

@@ -300,8 +300,18 @@ menuRouter.register("players", {
   async render(ctx) {
     ctx.team = menuMyTeam(await menuTeams(MENU.season));
     ctx.pos = ctx.params[0] || "ALL";
-    ctx.all = await fetchSeasonPlayersSlim(MENU.season);
-    ctx.hs = await fetchHeadshots();
+    // v4.63: on a first visit with the default filters, draw from the head file (the top 300 of each position) and load the full list
+    // behind it; mount() redraws from the full list when it arrives. The default view's 200 rows are the same either way.
+    const f0 = _menuPlayersFilter, pw0 = /^w(\d+)$/.test(ctx.params[1] || "");
+    ctx.partial = false;
+    if (!seasonPlayersSlimLoaded(MENU.season) && !f0.q.trim() && !f0.conf && !f0.min && _menuPlayersSort === 0 && !pw0) {
+      const head = await fetchSeasonPlayersSlimHead(MENU.season);
+      if (head && head.length) { ctx.all = head; ctx.partial = true; }
+    }
+    if (!ctx.partial) ctx.all = await fetchSeasonPlayersSlim(MENU.season);
+    // v4.63: the league's photo file (82 KB) no longer holds up a first draw; rows show initials and mount() adds the photos.
+    ctx.hsWait = !ctx.partial ? null : fetchHeadshots();
+    ctx.hs = ctx.hsWait ? null : await fetchHeadshots();
     // A season being played can be read as it stood after any completed week (v4.37, "/wN" in the address): each player's rating then,
     // from the weekly replay, with today's beside it. Only a season with a weekly file and a live file offers it.
     // The weeks come from the smaller team file; the 3 MB player file is fetched only once a week is chosen.
@@ -326,7 +336,7 @@ menuRouter.register("players", {
           <button class="m-chip" id="m-pconf" type="button" data-nav title="Press to step through the conferences">Conference: ${_esc(f.conf || "all")}</button>
           <button class="m-chip" id="m-pmin" type="button" data-nav title="Press to step through the minimum ratings">Rating: ${f.min ? f.min + "+" : "any"}</button>
           <button class="m-chip" id="m-psort" type="button" data-nav title="Press to step through the sort orders">Sort: ${_esc(MENU_ROSTER_SORTS[_menuPlayersSort].label)}</button>
-          <span class="m-count" id="m-pcount" aria-live="polite">${view.count}</span>
+          <span class="m-count" id="m-pcount" aria-live="polite">${ctx.partial ? `${view.rows.includes("m-row--player") ? MENU_PLAYERS_SHOWN : 0} shown · loading the full list` : view.count}</span>
         </div>
         <div class="m-rowhead m-row--player"><span>#</span><span>PLAYER</span><span>POS</span><span>TEAM</span><span>CL</span>${head}</div>
         <div id="m-prows">${view.rows}</div>
@@ -353,6 +363,20 @@ menuRouter.register("players", {
     stage.querySelector("#m-psort").addEventListener("click", () => { _menuPlayersSort = (_menuPlayersSort + 1) % MENU_ROSTER_SORTS.length; menuRouter.render(); });
     // Escape in the search box leaves the box (and keeps what was typed) instead of leaving the screen.
     ctx.cleanups.push(menuInput.on("back", () => { if (document.activeElement === q) { q.blur(); return true; } return false; }));
+    // v4.63: the head file drew this; when the full list arrives it replaces the rows in place (as a filter change does), so the
+    // search box keeps its focus and the page its scroll. Whatever was typed or chosen meanwhile applies to the full list.
+    if (ctx.partial) {
+      Promise.all([fetchSeasonPlayersSlim(MENU.season), ctx.hsWait]).then(([full, hs]) => {
+        if (menuRouter.current?.ctx !== ctx) return;
+        ctx.hs = hs;
+        if (full.length) {
+          ctx.all = full;
+          ctx.confs = [...new Set(full.map(p => p.conference).filter(Boolean))].sort();
+        }
+        ctx.partial = false;
+        repaint();
+      });
+    }
   },
   prefer: () => ".m-row--player",
 });

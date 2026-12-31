@@ -646,6 +646,35 @@ check("menu: v4.51 a breadcrumb that only repeats the underlined app and page is
   return page;
 });
 
+check("menu: v4.63 a player card reads its own rows, and Players draws from the head file and then the full list", async ctx => {
+  const league = /\/data\/(trajectory|trajectory_detail|player_transfers|draft|weekly_players_\d+|live_players_\d+)\.json/;
+  const asked = [];
+  const page = await openMenuIn(ctx, "#/player/105817/81", CURRENT);
+  page.on("request", r => { if (league.test(r.url())) asked.push(r.url().split("/data/")[1]); });
+  for (const tab of ["", "/games", "/stats", "/career"]) {
+    await page.evaluate(h => { location.hash = h; }, `#/player/105817/81${tab}`);
+    await page.waitForTimeout(900);
+  }
+  await page.reload();
+  await page.waitForTimeout(1500);
+  assert(!asked.length, `the card fetched ${[...new Set(asked)].join(", ")}`);
+  assert(await page.locator("#m-stage .m-card, #m-stage section").count() > 0, "the card drew nothing");
+  // Players: the head file draws the first view; the full list replaces it in place, and the first 200 do not change.
+  const p2 = await openMenuIn(ctx, "#/players", CURRENT);
+  const files = [];
+  p2.on("request", r => { const m = r.url().match(/\/data\/(players_slim(?:_head)?_\d+)\.json/); if (m) files.push(m[1]); });
+  await p2.evaluate(() => { location.hash = "#/apps"; });
+  await p2.reload();
+  await p2.evaluate(() => { location.hash = "#/players"; });
+  await p2.waitForFunction(() => /of [\d,]+$/.test(document.querySelector("#m-pcount")?.textContent || ""), null, { timeout: 30000 });
+  assert(files[0] === `players_slim_head_${CURRENT}`, `Players fetched ${files.join(", ")} (the head file should come first)`);
+  assert(files.includes(`players_slim_${CURRENT}`), "Players never loaded the full list");
+  const ids = await p2.locator("#m-prows button.m-row--player").evaluateAll(b => b.map(x => x.dataset.pid));
+  assert(ids.length === 200, `Players shows ${ids.length} rows`);
+  assert(await p2.locator("#m-prows img").count() > 0, "Players lost its photos");
+  return null;
+});
+
 check("menu: v4.48-v4.49 a team page and its roster read their own files: no whole schedule, photo map, live player list or weekly file", async ctx => {
   const heavy = /\/data\/(schedules_\d+|headshots|live_players_\d+|weekly_teams_\d+)\.json/;
   for (const [hash, ready] of [["#/team/68", "#m-weekly .m-tl"], ["#/team/68/roster", "button.m-row--roster"], ["#/home", "#m-stories .m-story"]]) {

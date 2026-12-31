@@ -257,7 +257,7 @@ async function menuFillProjection(el, t) {
   try {
     const d = await fetchTrajectoryDetail(t.player_season_id);
     if (!el.isConnected) return;
-    el.innerHTML = menuProjectionWhy(d) || (dataFailed("trajectory_detail.json") ? '<p class="m-empty" role="alert">The reasoning did not load. Use Retry.</p>' : "");
+    el.innerHTML = menuProjectionWhy(d) || (dataFailed(playerShardFile("trajectory_detail_by_ps", t.player_season_id)) ? '<p class="m-empty" role="alert">The reasoning did not load. Use Retry.</p>' : "");
   } catch (e) {
     if (el.isConnected) el.innerHTML = '<p class="m-empty" role="alert">The reasoning did not load.</p>';
   }
@@ -300,13 +300,13 @@ menuRouter.register("player", {
     const season = p.season ?? MENU.season;
     const pg = p.position_group || "ATH";
     const trio = hasTrio(p);
-    const moves = (await fetchPlayerTransfers())[String(pid)] || [];
+    const moves = await fetchPlayerTransfersOf(pid);
     const hs = await fetchHeadshots(p.team_id, season);
     // The overview also carries what the classic modal had: where his production score sits among his position, the Engine D
     // projection (for the season it is FOR, v4.25, or the season it is made from while the next is an offseason, v4.54) and the
     // players most like him in any era.
-    const traj = tab === "overview" ? await fetchTrajectory() : null;
-    const tRow = traj && menuProjectionFits(traj.meta.predicts_season, season) ? traj.rows.find(r => String(r.player_id) === String(pid)) || null : null;
+    const traj = tab === "overview" ? await fetchTrajectoryFor(pid) : null;
+    const tRow = traj && menuProjectionFits(traj.meta.predicts_season, season) ? traj.row : null;
     const similar = tab === "overview" && !isProjectedSeason(season) ? (await fetchSimilarPlayers(season))[String(p.player_season_id)] || [] : [];
     const edgePct = tab === "overview" ? await menuEdgePercent(season, p) : null;
     ctx.projectionRow = tRow;
@@ -345,11 +345,11 @@ menuRouter.register("player", {
           <div class="m-linkrow">${team ? `<button class="m-chip" type="button" data-nav data-to="${menuTeamPath(team.id)}">${teamMark(team, "m-row-mark")} ${_esc(team.school)} →</button>` : ""}
             <button class="m-chip" type="button" data-nav data-to="#/players/${encodeURIComponent(pg)}">Best ${_esc(pg)} →</button></div></section>
         ${moves.length ? `<section class="m-panel"><h3 class="m-h3">Transfer path</h3>${menuTransferPath(moves, d.teams)}</section>`
-          : dataFailed("player_transfers.json") ? '<section class="m-panel"><h3 class="m-h3">Transfer path</h3><p class="m-empty">The transfer file did not load. Use Retry.</p></section>' : ""}
+          : dataFailed(playerShardFile("player_transfers_by", pid)) ? '<section class="m-panel"><h3 class="m-h3">Transfer path</h3><p class="m-empty">The transfer file did not load. Use Retry.</p></section>' : ""}
         ${menuSimilarPanel(similar)}`;
     }
     // v4.46: his NFL draft pick (any tab but games), and on the stats tab the season's WEPA and success rates (script 29).
-    const pick = tab !== "games" ? (await fetchDraft())?.players?.[String(pid)] : null;
+    const pick = tab !== "games" ? await fetchDraftPick(pid) : null;
     const adv = tab === "stats" ? (await fetchPlayerExtras(season))?.[String(pid)] : null;
     return `<div class="m-card">${head}${pick ? menuDraftLine(pick) : ""}${body}${tab === "stats" ? menuAdvancedPanel(adv, season) : ""}</div>`;
   },
