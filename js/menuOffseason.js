@@ -304,22 +304,32 @@ menuRouter.register("roster27", {
     // links such an entry to the copy with the 2026 games and lists the other copies in also_ids, so both drop off "back". An entry it
     // still cannot link (one left: both copies empty) is matched by name within this roster, so a leaver is never also listed as back.
     const lead = p => p.live_rating ?? p.overall_rating ?? -1;
-    const back = menuNotInPortal(roster, left).sort((a, b) => lead(b) - lead(a));
+    // v4.59: the same rules as the 2027 depth chart, so the two pages agree on who is back. Finished a fifth year or more: assumed to be
+    // leaving and counted apart. Fourth-years are kept and marked; draft-eligible players above the draft line are marked candidates.
+    const stay = menuNotInPortal(roster, left);
+    const gone = stay.filter(p => p.class_year >= MENU_GONE_YEAR);
+    const back = stay.filter(p => !(p.class_year >= MENU_GONE_YEAR)).sort((a, b) => lead(b) - lead(a));
+    const cand = p => p.class_year >= MENU_DRAFT_YEAR && (p.live_rating ?? -1) > MENU_DRAFT_RATING;
+    const note = p => cand(p) ? ` <small class="m-depth-flag" title="${MENU_DRAFT_WHY}">draft or transfer candidate</small>`
+      : p.class_year === MENU_GONE_YEAR - 1 ? ` <small class="m-depth-flag" title="63.9% of fourth-years on 2023-2025 rosters were on a roster the next season">may not be back</small>` : "";
     const inn = O.pool.filter(x => x.to_team_id === team.id);
     const cls = O.class.teams.find(c => c.team_id === team.id);
     const row = p => `<button class="m-row m-row--r27" type="button" data-nav data-to="${menuPlayerPath(p.player_id, team.id)}">
-        <span class="m-pos">${posBadge(p.position_group)}</span><span class="m-pname">${_esc(p.name || "—")}</span>
+        <span class="m-pos">${posBadge(p.position_group)}</span><span class="m-pname">${_esc(p.name || "—")}${note(p)}</span>
         <span class="m-num">${classYearLabel(p.class_year)}</span><span class="m-rating">${menuLeadPill(p, CONFIG.CURRENT_SEASON)}</span></button>`;
     return `<div class="m-facts m-viewbar m-outlook-facts">
-        <span><small class="m-kicker">Back from ${CONFIG.CURRENT_SEASON}</small><b>${back.length}</b><small>of ${roster.length}, not in the portal</small></span>
+        <span><small class="m-kicker">Back from ${CONFIG.CURRENT_SEASON}</small><b>${back.length}</b><small>of ${roster.length}</small></span>
         <span><small class="m-kicker">Left for the portal</small><b>${left.length}</b></span>
+        <span><small class="m-kicker">Past a fifth year</small><b>${gone.length}</b><small>assumed leaving</small></span>
         <span><small class="m-kicker">Arriving</small><b>${inn.length + (cls?.commits ?? 0)}</b><small>${inn.length} transfers, ${cls?.commits ?? 0} recruits</small></span></div>
       <section class="m-panel m-list" aria-label="Back from ${CONFIG.CURRENT_SEASON}">
         <div class="m-rowhead m-row--r27"><span>POS</span><span>PLAYER</span><span>${CONFIG.CURRENT_SEASON} CLASS</span><span>${CONFIG.CURRENT_SEASON}</span></div>
         ${back.map(row).join("") || '<p class="m-empty">No roster is on file.</p>'}</section>
-      <p class="m-foot"><b>Back</b> means on the ${CONFIG.CURRENT_SEASON} roster and not in the portal. It is not a ${MENU_NEXT} roster: graduation, the draft
-        and players who quit are not known until they happen, and class year cannot stand in for them (43% of fifth-years and 64% of
-        fourth-years were on a roster the next season). Ratings are ${CONFIG.CURRENT_SEASON} to date. The Overview lists who left and who is arriving.</p>`;
+      <p class="m-foot"><b>Back</b> means on the ${CONFIG.CURRENT_SEASON} roster, not in the portal, and not past a fifth year: the same rule as the
+        ${MENU_NEXT} depth chart. Players who finished a fifth year or more are assumed to be leaving, though 42.8% of past fifth-years were on a
+        roster the next season. Fourth-years are kept and marked <i>may not be back</i>. A third- or fourth-year rated above ${MENU_DRAFT_RATING}
+        is marked a <i>draft or transfer candidate</i> (46.7% of them were back). Graduation, the draft and players who quit are not known until
+        they happen. Ratings are ${CONFIG.CURRENT_SEASON} to date. The Overview lists who left and who is arriving.</p>`;
   },
   prefer: () => "button.m-row--r27",
 });

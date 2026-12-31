@@ -2101,7 +2101,7 @@ arriving  = portal entries with to_team_id == team  +  class.teams[team].players
 group     = DEPTH_SLOTS_MENU unit; recruit position OT/IOL -> OL, others as listed; ATH and LS: no group
 order     = projection 2027 if any, else live 2026 rating, best first; then the rest by composite grade, then stars
 class shown = 2027's (2026 class year + 1; FR for a recruit)`,
-    reality: `As stated. The fifth-year rule is the owner's, not a measurement: the pipeline's return rates (2016-2025 rosters, script 28) say
+    reality: `As stated. The fifth-year rule is the owner's, not a measurement: the pipeline's return rates (2023-2026 rosters, script 28; v4.59 corrected a label that said 2016-2025) say
       42.8% of fifth-years and 23.1% of sixth-years were on some roster the next season, and 63.9% of fourth-years, so the rule removes some
       players who will be back and keeps some who will not. Class year itself is a floor when it comes from a player's first FBS season
       (too young 23.9% of the time it can be checked). A transfer's number is his 2027 projection, else his 2026 rating at his old school.`,
@@ -2115,12 +2115,12 @@ class shown = 2027's (2026 class year + 1; FR for a recruit)`,
     ],
     evidence: [
       { label: "Boise State, 2026-12-30", value: "114 on the 2026 roster: 20 in the portal, 14 fifth-year or more removed, 81 back (with 4th-years flagged), 16 recruits arriving" },
-      { label: "Return rate by class year, 2016-2025 rosters", value: "FR 77.5%, SO 77.0%, JR 75.3%, SR 63.9%, 5th 42.8%, 6th 23.1%" },
+      { label: "Return rate by class year, 2023-2026 rosters (each season to the next)", value: "FR 77.5%, SO 77.0%, JR 75.3%, SR 63.9%, 5th 42.8%, 6th 23.1%" },
       { label: "Draft-eligible (3rd/4th year) and rated above 85, next season, 2021-2025 (scripts/research/draft_candidate_outcomes.py)", value: "n=1,178: back 46.7%, drafted 28.3%, transferred 12.6%, gone with no recorded pick 12.5%; below 85: back 59.1%, drafted 1.7%" },
       { label: "Candidates on 2026 rosters", value: "138 draft-eligible players rated above 85 to date (68 of them fourth-years)" },
     ],
-    limits: `**A candidate is a coin flip, not a departure:** 46.7% of past candidates were back. Draft links cover 82.5% of picks, so some of
-      the 12.5% "gone" were drafted unlinked. Class year from a first FBS season is a floor, so some eligible players read as too young. The
+    limits: `**A candidate is a coin flip, not a departure:** 46.7% of past candidates were back. Draft links cover 84.4% of picks (v4.59; the
+      2021-2025 outcome figures did not move with the extra links, which are mostly older drafts), so some of the 12.5% "gone" were drafted unlinked. Class year from a first FBS season is a floor, so some eligible players read as too young. The
       85 is on the 2026 rating to date, which runs about 2.8 above the same season rated as finished. **Not an official depth chart and not a 2027 roster.** No source holds depth data; the order is the ratings'. Graduation, the
       draft, players who quit and the rest of the portal window are not known, so the chart is thinner than the team will be in places
       and fuller in others. The fifth-year rule is an assumption. Recruits and offensive linemen have no number and are ordered by
@@ -2129,6 +2129,7 @@ class shown = 2027's (2026 class year + 1; FR for a recruit)`,
     changelog: [
       { version: "v4.56", change: "Added: the Depth Chart steps to 2027." },
       { version: "v4.58", change: "Draft-eligible players rated above 85 marked as draft or transfer candidates." },
+      { version: "v4.59", change: "The 2027 Roster uses the same rules: fifth-years and older counted apart as assumed leaving, fourth-years and candidates marked. Return-rate period corrected to 2023-2026 rosters." },
     ],
   },
   {
@@ -2210,7 +2211,7 @@ scripts/28_offseason_2027.py -> data/offseason_2027.json (1.2 MB; 133 KB gzipped
       { name: "Weather", source: "data/raw/game_weather.json (CFBD /games/weather)", coverage: "713-942 games a season through 2025; none for 2026" },
       { name: "Coaches", source: "data/raw/coaches.json (CFBD /coaches)", coverage: "head coaches only, every FBS season" },
       { name: "Expected wins, returning production, against the spread", source: "team_records, returning_production, team_ats (raw)", coverage: "expected wins every season; returning production 2014-2026; ATS 2019-2025" },
-      { name: "NFL draft", source: "data/raw/draft_picks.json (CFBD /draft/picks)", coverage: "4,858 picks 2008-2026; 4,010 (82.5%) linked to a player id" },
+      { name: "NFL draft", source: "data/raw/draft_picks.json (CFBD /draft/picks)", coverage: "4,858 picks 2008-2026; 4,099 (84.4%) linked to a player: 4,010 by athlete id, 89 by name on his school's roster (v4.59)" },
       { name: "WEPA and success", source: "player_wepa, player_success (raw)", coverage: "2014-2025; 1,504-2,420 players a season" },
       { name: "Home state", source: "data/rosters/{season}/{team_id}.json (hometown_state)", coverage: "every season; 2025: 368 players with no state, 94 from outside the 50 states" },
     ],
@@ -2224,8 +2225,11 @@ draft          = every pick (year, round, pick, overall, NFL team, position); a 
 map            = per home state: players on the season's rosters, the rated ones' mean, 90+, four- and five-star recruits, the best 8;
                  a state's mean is shaded only over 20 or more rated players
 scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.json, draft.json, player_extras/{season}.json, maps/{season}.json`,
-    reality: `As stated. Lines and weather are kept only for games in the app's schedule file, keyed by its game id. A pick links to a player id only
-      when the raw draft row carries one; the 848 that do not are counted in a team's History but cannot open a card. The map counts the
+    reality: `As stated. Lines and weather are kept only for games in the app's schedule file, keyed by its game id. A pick links by the raw row's athlete id; since v4.59 a pick
+      without a usable id falls back to its name on its school's roster in either of the two seasons before the draft, only when exactly one
+      player matches and he holds no pick of his own (89 picks). The 759 still unlinked are counted in a team's History but cannot open a card:
+      252 were drafted in 2008 (last college season before the archive), 284 came from schools outside FBS, 218 have no roster match (2008-2009
+      rosters hold mostly players with stats, so linemen are missing), 4 match more than one player and 1 matches a player who already holds a pick. The map counts the
       roster files, so it shows the same players the roster screens do, and a player listed twice on one roster (a data issue named in
       offseason-2027) is counted twice.`,
     why: `The owner asked for "all the data files that allow me to dive deep into the weeds". These were the largest pieces already harvested and
@@ -2234,7 +2238,8 @@ scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.js
     evidence: [
       { label: "2025 AP final, #1", value: "Indiana, 16-0" },
       { label: "Lines on games in the schedule files", value: "2013-2025: 567-944 a season; 2026: 53" },
-      { label: "Draft picks linked to a player", value: "4,010 of 4,858 (82.5%); Ashton Jeanty: 2025, round 1, pick 6, Las Vegas" },
+      { label: "Draft picks linked to a player", value: "4,099 of 4,858 (84.4%; was 4,010, 82.5%, before v4.59's name fallback); Ashton Jeanty: 2025, round 1, pick 6, Las Vegas" },
+      { label: "Name fallback, precision", value: "on the 3,909 picks the athlete id links (with a school, drafted 2009+), the name match names the same player 3,904 times (99.9%), another player 5 times" },
       { label: "Files", value: "team_extras 2.0 MB over 19 seasons (2025: 135 KB), player_extras 1.4 MB, draft.json 432 KB, maps 388 KB" },
     ],
     limits: `**Market and poll numbers are references, never targets** (the standing rule for any outside rating): none enters a rating, a rank or a
@@ -2247,7 +2252,8 @@ scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.js
       { label: "Shade a state's mean over every rated player it has", basis: "2025 map", status: "rejected", note: "North Dakota's 5 rated players topped the map at 72; 20 rated players is the floor for shading." },
       { label: "A new page per data source (Lines, Weather, Draft)", basis: "design", status: "rejected", note: "Each answers a question asked on an existing screen; a page per source would add the hand-offs v4.45 removed." },
     ],
-    changelog: [{ version: "v4.46", change: "New: polls, lines, weather, coaches, expected wins, returning production, the draft, WEPA and success, the home-state map." }],
+    changelog: [{ version: "v4.59", change: "Draft picks with no usable athlete id fall back to a unique name match on the school's roster: 4,010 -> 4,099 linked." },
+      { version: "v4.46", change: "New: polls, lines, weather, coaches, expected wins, returning production, the draft, WEPA and success, the home-state map." }],
     source: "scripts/29_export_extras.py; data/team_extras/, data/player_extras/, data/maps/, data/draft.json",
   },
   {

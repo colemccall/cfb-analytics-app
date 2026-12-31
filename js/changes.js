@@ -33,6 +33,45 @@
 
 const CHANGES = [
   {
+    id: "v4.59-roster-rules-draft-links-snapshot-day",
+    version: "v4.59",
+    date: "2026-12-30",
+    title: "2027 Roster follows the depth chart's rules; 89 more draft picks linked; the portal snapshot is dated by the local day",
+    summary: `Three fixes found while carrying on after v4.58 ("keep going", 2026-12-30). The 2027 Roster still counted fifth-years as back while
+      the 2027 depth chart removed them, so the two pages disagreed on who returns; the Roster now uses the same rules. 17.5% of draft picks
+      could not open a player card; a name fallback on the school's roster links 89 more (4,010 -> 4,099, 84.4%) and the rest are accounted
+      for by reason. And the daily portal snapshot was dated in UTC: an evening run in US Eastern time froze tomorrow's date, so the next daytime
+      run would have found that day taken and kept nothing.`,
+    motivation: `Two pages disagreeing on the same roster is a visible bug; an unlinked pick hides a player's draft on his card; and a lost
+      snapshot is a lost day of portal history that cannot be fetched again.`,
+    did: [
+      { what: "roster27 uses MENU_GONE_YEAR / MENU_DRAFT_* from the depth chart: Back excludes fifth-years and older, a new 'Past a fifth year' count, fourth-years marked may not be back, candidates marked", why: "Boise State: Back read 95 on the Roster and 81 on the depth chart before; both read 81 now (checked in the browser).", cost: "The Roster's Back no longer means simply 'not in the portal'; the footnote says what it means." },
+      { what: "scripts/29_export_extras.py build_draft: name fallback (unique name match on the school's roster, either of the two seasons before the draft, player holds no pick)", why: "Measured on the id-linked picks first: 99.9% agreement (3,904 of 3,909).", cost: "5 in 3,909 would be wrong at that rate: about 0.1 wrong links among the 89." },
+      { what: "scripts/28_offseason_2027.py: snapshot day from the local clock (now.astimezone()), not UTC", why: "A 20:03 EST run wrote 2026-12-31.json; it was identical to 2026-12-30.json and is set aside in the scratchpad, not deleted.", cost: "None." },
+      { what: "Return-rate period corrected in depth-chart-2027: 2023-2026 rosters (script 28 RETURN_SEASONS), not 2016-2025", why: "The label was wrong; the figures were right.", cost: "None." },
+      { what: "tests/test_draft_link.py (4 tests)", why: "The id wins, ambiguity and a taken player block the fallback, only two seasons and his own school count, and the export's counts agree.", cost: "None." },
+    ],
+    tried: [
+      { what: "Match by name across every school", result: "not measured: a player's draft school is on the pick, so another school's roster can only add false matches", verdict: "rejected" },
+      { what: "Link the 252 picks drafted in 2008", result: "their last college season (2007) is before the archive; there is no player to link", verdict: "blocked" },
+    ],
+    measured: [
+      { label: "Draft picks linked to a player", before: "4,010 of 4,858 (82.5%)", after: "4,099 (84.4%): 89 by name" },
+      { label: "Name match on id-linked picks (precision)", before: "-", after: "3,904 agree, 5 disagree, 96 no unique match" },
+      { label: "Still unlinked, by reason", before: "848", after: "759: 252 drafted 2008, 284 non-FBS school, 218 no roster match, 4 ambiguous, 1 already holds a pick" },
+      { label: "Draft-eligible 85+ outcomes, 2021-2025", before: "back 46.7%, drafted 28.3%", after: "unchanged (the new links are mostly older drafts)" },
+      { label: "Portal refresh 2026-12-30 evening", before: "2,939 entries (12:13)", after: "2,939 entries, byte-identical rows" },
+    ],
+    gates: [
+      { check: "pytest", result: "795 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "100/100 (219 s)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 202/202; registry: 87 CHANGES, 51 warnings, none new)" },
+    ],
+    unfixed: `759 picks still have no player: 2008 drafts and non-FBS schools cannot be linked from this archive, and 2008-2009 rosters miss most linemen. The 85 line and the fifth-year rule are unchanged assumptions. The Portal still carries no candidate mark (a portal player has already left). Duplicate player ids on rosters are still worked around, not fixed upstream. validate_vs_draft.py keeps its own join (4,010) and was not re-run.`,
+    methods: ["depth-chart-2027", "team-game-extras"],
+    files: ["js/menuOffseason.js", "js/methods.js", "js/changes.js", "data/draft.json", "pipeline: scripts/28_offseason_2027.py, scripts/29_export_extras.py, tests/test_draft_link.py, docs"],
+  },
+  {
     id: "v4.58-depth-chart-draft-candidates",
     version: "v4.58",
     date: "2026-12-30",

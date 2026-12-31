@@ -735,7 +735,12 @@ check("menu: the next offseason is a season step: the portal, the class, a team'
   const roster = await dataFile(page, `rosters/${CURRENT}/13.json`);
   const linked = new Set(left.filter(x => x.player_id).map(x => String(x.player_id)));
   const back = await page.locator("button.m-row--r27").count();
-  assert(back <= roster.length - linked.size && back >= roster.length - left.length, `${back} back of ${roster.length} with ${left.length} in the portal`);
+  // v4.59: the depth chart's rules, so fifth-years and older are counted apart, not as back.
+  const old = roster.filter(p => p.class_year >= 5 && !linked.has(String(p.player_id))).length;
+  assert(back <= roster.length - linked.size - old && back >= roster.length - left.length - old, `${back} back of ${roster.length} with ${left.length} in the portal and ${old} past a fifth year`);
+  const rosterNames = await page.locator("button.m-row--r27 .m-pname").allInnerTexts();
+  assert(!rosterNames.map(n => n.replace(/\s+(draft or transfer candidate|may not be back)$/, "").trim()).some(n => roster.some(p => p.class_year >= 5 && n === p.name) && !roster.some(p => p.class_year < 5 && n === p.name)), "a fifth-year+ is listed as back on the 2027 Roster");
+  assert(/past a fifth year/i.test(await page.locator(".m-outlook-facts").innerText()), "the Roster does not count players past a fifth year");
   // v4.56: its depth chart: no portal entrant and nobody past a fifth year on it, fourth-years flagged, the incoming class added.
   await page.evaluate(() => { location.hash = "#/team/13/depth"; });
   await waitCount(page, ".m-group .m-drow", 5);
