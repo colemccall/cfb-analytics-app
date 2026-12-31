@@ -16,6 +16,10 @@
 
 // ── Shared data ────────────────────────────────────────────────────────────
 
+// What If's model constants. Defined here, not in menuWhatIf.js, because the front door (menuApps.js) and a game page (menuGame.js)
+// read WHATIF.first and menuWhatIf.js loads only when What If opens (v4.64).
+const WHATIF = { cap: 7, bonus: 12, lam: 2, lamTier: 75, big: 1.5, tolerance: 0.02, first: 2016 };
+
 const _menuTeamsCache = {};
 
 // The teams for the viewed season with their ratings, schedule results and — in a

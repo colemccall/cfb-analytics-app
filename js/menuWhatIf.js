@@ -16,7 +16,8 @@
 
 const WHATIF_STORE = "cfb-whatif";   // localStorage: [{ name, season, team, code }], newest first
 const WHATIF_STORE_MAX = 50;
-const WHATIF = { cap: 7, bonus: 12, lam: 2, lamTier: 75, big: 1.5, tolerance: 0.02, first: 2016 };
+// WHATIF (the model's constants) lives in menuScreens.js since v4.64: the front door and a game page read WHATIF.first, and this file
+// loads only when What If opens.
 const _whatIfChanges = {};        // season -> Map(game key -> change: { hs, as } and maybe { h, a }, { gone }, or { add, week, h, a, neutral })
 
 let _whatIfTeam = null;           // the team last looked at, so By team comes back to it

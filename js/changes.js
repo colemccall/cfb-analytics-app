@@ -33,6 +33,49 @@
 
 const CHANGES = [
   {
+    id: "v4.64-early-data-lazy-screens",
+    version: "v4.64",
+    date: "2026-12-31",
+    title: "The shared data starts with the code, What If and Research load their code when opened, and a Players week reads one week",
+    summary: `Owner, 2026-12-31: "keep going with site improvement". Measured first, on a throttled phone (1.6 Mb/s, 150 ms, 4x CPU),
+      front door: the 34 code and style files arrived by 1.94 s, and only then did the six data files every screen reads
+      (menuTeams: teams, conferences, team ratings, slim schedules, game marks, the live head) start, finishing at 2.83 s; the screen
+      drew at 3.08 s. menu.html now starts those six requests right after config.js, so they download beside the code, and
+      dataLoader takes each response on its first try. What If (24.5 KB gzipped) and the findings registry with its page
+      (16.7 KB) no longer load on every visit: the router loads What If's two files when What If opens, and the Research reader
+      lists them in its needs. Players' week view (#/players/ALL/wN) read the whole weekly player file (626 KB gzipped for 2026)
+      to show one week; it now reads weekly_players/{season}/wN.json (41 KB). No number and no layout changed.`,
+    motivation: `The owner's request. After v4.63, every first visit on a phone still took 3.1 s or more, and the trace showed the
+      data waiting on the last script rather than on the network.`,
+    did: [
+      { what: "An inline script in menu.html after config.js starts the six menuTeams files for the season menuLoadState will restore (CFB_EARLY); dataLoader._fetchJson uses that response on its first attempt and drops it", why: "The data waited 1.96 s for the last script to run.", cost: "A visit that opens a screen not needing one of the six still downloads it; none is over 33 KB gzipped. Nothing is fetched early for the 2027 step or an old ?season= address." },
+      { what: "MENU_LAZY_SCREENS in menuRouter.js: What If's two files load (together) when #/whatif opens; parse() no longer turns an unloaded screen into the front door", why: "24.5 KB of every first visit for one app.", cost: "Opening What If the first time waits for its code (0.7 s on the throttled phone, inside the 3.4 s it takes to draw)." },
+      { what: "WHATIF (the model's constants) moved from menuWhatIf.js to menuScreens.js", why: "The front door and a game page read WHATIF.first; without the move both failed to draw once What If loaded late.", cost: "None." },
+      { what: "findings.js and findingPage.js load with the Library readers (needs); menuRewriteLinks works without FINDINGS", why: "16.7 KB read only by Research.", cost: "None measured." },
+      { what: "utils.store.write_app_weekly_by_week (script 17b): weekly_players/{season}/wN.json, {player_id: [rating, games]} for one week; fetchWeeklyPlayersWeek rebuilds the full file's shape so menuPlayersAsOf is unchanged", why: "Players' week view read 626 KB to show one week.", cost: "45 more data files (15 weeks x 2024-2026), 5.9 MB on disk." },
+      { what: "Contract test TestV464WeeklyByWeek (3); smoke check 'v4.64' (the front door loads none of the four files, each early file is fetched once and used, What If and Research load theirs, a week view fetches its week file and not the whole one); the v4.63 shard test now counts only the numbered split files; test_every_file_the_menu_loads_carries_the_release no longer requires more than 30 files (it fell to 30) but that every local script and stylesheet tag was read", why: "So a stale week file, or a screen that quietly pulls a lazy file back in, fails a check.", cost: "None." },
+    ],
+    tried: [
+      { what: "Loading the 2027 screens (menuOffseason, menuBoard: 19.3 KB) on demand too", verdict: "rejected", result: "the page bar decides which pages to list in the offseason step from those screens' registrations (menuPageInSeason), so the Board would vanish from Recruiting until opened. Not worth 19 KB." },
+      { what: "Loading What If's two files one after the other", verdict: "rejected", result: "3.54 s to draw against 3.45 s together on the throttled phone; they only define and register, so order is free." },
+    ],
+    measured: [
+      { label: "Throttled phone, front door: data starts / screen draws", before: "1.96 s / 3.08 s", after: "0.77 s / 2.48 s" },
+      { label: "Code and styles every first visit downloads, gzipped", before: "273 KB (34 files)", after: "232 KB (30 files)" },
+      { label: "Throttled phone, first visit, until the screen draws (fitness.mjs load)", before: "front door 3.09, This Week 3.75, Rankings 3.52, team 3.40, roster 3.73, Portal 4.42, What If 3.88, Players 4.81, card 4.29 s", after: "2.62, 3.37, 3.05, 2.91, 3.15, 3.91, 3.52, 4.19, 3.93 s" },
+      { label: "Players' week view, one week, gzipped", before: "626 KB (weekly_players_2026.json)", after: "41 KB (weekly_players/2026/w15.json)" },
+      { label: "Week view built from the week file against the full file, every week of 2024-2026", before: "-", after: "45 of 45 weeks identical" },
+    ],
+    gates: [
+      { check: "pytest", result: "817 passed, 0 failed (3 new: TestV464WeeklyByWeek)" },
+      { check: "UI smoke (full)", result: "103/103 (211 s; card crawl 1,757 cards, 0 problems)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 207/207; registry: 92 CHANGES, 51 warnings, none new)" },
+    ],
+    unfixed: `Every screen still waits for all 30 code files to run before it draws (1.8-1.9 s of a phone's first visit); splitting the rest by app would need the page bar to stop reading registrations. Fonts come from Google. What If's first open waits for its code. Portal Results and the draft list still read their whole files. None of this was measured on a real phone.`,
+    methods: [],
+    files: ["menu.html", "js/config.js", "js/dataLoader.js", "js/menuRouter.js", "js/menuScreens.js", "js/menuWhatIf.js", "js/menuScreensPages.js", "tools/ui-smoke/smoke.mjs", "pipeline/utils/store.py", "pipeline/scripts/17b_weekly_progression.py", "pipeline/tests/test_export_contract.py"],
+  },
+  {
     id: "v4.63-card-players-split-files",
     version: "v4.63",
     date: "2026-12-31",

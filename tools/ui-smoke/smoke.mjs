@@ -646,6 +646,33 @@ check("menu: v4.51 a breadcrumb that only repeats the underlined app and page is
   return page;
 });
 
+check("menu: v4.64 What If and Research code load only when opened, the shared data starts in the head, and a Players week reads one week", async ctx => {
+  const seen = [];
+  const page = await ctx.newPage();
+  page.on("request", r => { const m = r.url().match(/\/(js\/[A-Za-z]+\.js|data\/[^?]+\.json)/); if (m) seen.push(m[1]); });
+  await page.addInitScript(y => { localStorage.setItem("cfb-menu-season", y); }, String(CURRENT));
+  await page.goto(`${BASE}menu.html#/apps`);
+  await waitCount(page, "#m-stage .m-appcard, #m-stage section", 1);
+  await page.waitForTimeout(800);
+  for (const f of ["js/menuWhatIf.js", "js/menuWhatIfPick.js", "js/findings.js", "js/findingPage.js"]) assert(!seen.includes(f), `the front door loaded ${f}`);
+  const twice = ["data/teams.json", `data/team_ratings/${CURRENT}.json`, `data/schedules_slim_${CURRENT}.json`].filter(f => seen.filter(x => x === f).length !== 1);
+  assert(!twice.length, `fetched other than once: ${twice.join(", ")}`);
+  assert(await page.evaluate(() => Object.keys(window.CFB_EARLY || {}).length === 0), "an early request was never used");
+  await page.evaluate(() => { location.hash = "#/whatif/start"; });
+  await page.waitForFunction(() => /What if that game/i.test(document.querySelector("#m-stage")?.innerText || ""), null, { timeout: 20000 });
+  assert(seen.includes("js/menuWhatIf.js") && seen.includes("js/menuWhatIfPick.js"), "What If did not load its code");
+  await page.evaluate(() => { location.hash = "#/research"; });
+  await page.waitForFunction(() => document.querySelectorAll("#m-stage .m-row--read").length > 0, null, { timeout: 20000 });
+  assert(seen.includes("js/findings.js"), "Research did not load findings.js");
+  const before = seen.length;
+  await page.evaluate(() => { location.hash = "#/players/ALL/w10"; });
+  await page.waitForFunction(() => /after week 10/i.test(document.querySelector("#m-pfoot")?.textContent || ""), null, { timeout: 30000 });
+  const asked = seen.slice(before);
+  assert(asked.includes(`data/weekly_players/${CURRENT}/w10.json`), `the week view fetched ${asked.join(", ")}`);
+  assert(!asked.includes(`data/weekly_players_${CURRENT}.json`), "the week view fetched the whole weekly file");
+  return page;
+});
+
 check("menu: v4.63 a player card reads its own rows, and Players draws from the head file and then the full list", async ctx => {
   const league = /\/data\/(trajectory|trajectory_detail|player_transfers|draft|weekly_players_\d+|live_players_\d+)\.json/;
   const asked = [];

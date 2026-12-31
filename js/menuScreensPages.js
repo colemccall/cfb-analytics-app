@@ -20,7 +20,7 @@
 // the id, so `teamIds` maps one to the other; a school it does not know keeps its link.
 function menuRewriteLinks(host, teamIds = {}) {
   const findingByPage = {};
-  for (const f of Object.values(FINDINGS)) if (f.page) findingByPage[f.page] = f.id;
+  if (typeof FINDINGS !== "undefined") for (const f of Object.values(FINDINGS)) if (f.page) findingByPage[f.page] = f.id;
   host.querySelectorAll("a[href]").forEach(a => {
     const href = a.getAttribute("href");
     let m;
@@ -145,7 +145,7 @@ function menuRegisterReader(id, def) {
 const MENU_AVAILABILITY_ID = "api-availability";
 
 menuRegisterReader("methods", {
-  title: "Methods", crumb: "ABOUT › METHODS", needs: ["methods"],
+  title: "Methods", crumb: "ABOUT › METHODS", needs: ["methods", "findings"],
   groups: () => METHOD_GROUPS.map(g => ({ label: g.label, items: [
     ...METHODS.filter(m => m.group === g.id).map(m => ({ id: m.id, label: m.title })),
     ...(g.id === "data" ? [{ id: MENU_AVAILABILITY_ID, label: "What the API provides (generated survey)" }] : []),
@@ -161,7 +161,7 @@ menuRegisterReader("methods", {
 });
 
 menuRegisterReader("changes", {
-  title: "Build Log", crumb: "ABOUT › BUILD LOG", needs: ["methods", "changes"],   // an entry links the METHODS it changed
+  title: "Build Log", crumb: "ABOUT › BUILD LOG", needs: ["methods", "changes", "findings"],   // an entry links the METHODS it changed
   // v4.26: work Claude did unasked is chipped and can be shown on its own (docs/BUILD_LOG_SPEC.md).
   filters: () => {
     const n = CHANGES.filter(_isInitiative).length;
@@ -174,7 +174,7 @@ menuRegisterReader("changes", {
 });
 
 menuRegisterReader("guide", {
-  title: "How It Works", crumb: "ABOUT › HOW IT WORKS", needs: ["methods", "changes"],   // link titles; a live line names the latest release
+  title: "How It Works", crumb: "ABOUT › HOW IT WORKS", needs: ["methods", "changes", "findings"],   // link titles; a live line names the latest release
   groups: () => GUIDE_GROUPS.map(g => ({ label: g.label, items: GUIDE.filter(e => e.group === g.id).map(e => ({ id: e.id, label: e.title })) })).filter(g => g.items.length),
   show: async (id, host) => {
     const e = GUIDE.find(x => x.id === id);
@@ -194,7 +194,7 @@ const MENU_OPEN_QUESTIONS = [
 ];
 
 menuRegisterReader("research", {
-  title: "Research", crumb: "ABOUT › RESEARCH",
+  title: "Research", crumb: "ABOUT › RESEARCH", needs: ["findings", "findingPage"],   // v4.64: loaded with the reader
   groups: () => [
     { label: "Research", items: findingsOfKind("research").map(f => ({ id: f.id, label: f.title, sub: f.status === "upcoming" ? "planned" : "" })) },
     { label: "Storylines", items: findingsOfKind("storyline").map(f => ({ id: f.id, label: f.title, sub: f.status === "upcoming" ? "planned" : "" })) },
@@ -318,7 +318,7 @@ menuRouter.register("players", {
     const wk = CONFIG.LIVE_SEASONS.includes(MENU.season) ? await fetchWeeklyRanks(MENU.season) : null;     // v4.61: for its weeks only
     const pw = /^w(\d+)$/.test(ctx.params[1] || "") ? parseInt(ctx.params[1].slice(1)) : null;
     ctx.week = wk && pw != null && wk.weeks.includes(pw) ? pw : null;
-    const wp = ctx.week != null ? await fetchWeeklyPlayers(MENU.season) : null;
+    const wp = ctx.week != null ? await fetchWeeklyPlayersWeek(MENU.season, ctx.week) : null;   // v4.64: that week only
     if (ctx.week != null && !wp) ctx.week = null;
     if (ctx.week != null) ctx.all = menuPlayersAsOf(ctx.all, wp, ctx.week);
     const pos0 = ctx.params[0] || "ALL";

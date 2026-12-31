@@ -91,7 +91,7 @@ menuRouter.parse = function (hash) {
     id = ["league", "news"].includes(parts[1]) ? "home" : "team";
     params = [];
   }
-  if (!menuScreens[id]) id = "home";
+  if (!menuScreens[id] && !MENU_LAZY_SCREENS[id]) id = "home";      // v4.64: a screen whose code loads on demand is still a screen
   if (MENU_TEAM_SCREENS.has(id) && !teamId) {
     teamId = MENU.teamId;
     if (!teamId) id = "team-select";
@@ -170,8 +170,22 @@ function menuErrorPanel(message, inline = false) {
 // tabs, reset the selection, run its mount(). A newer render supersedes an older one
 // still waiting on data (the token check), so quick navigation never paints a stale
 // screen over a fresh one.
+// v4.64: screens whose code loads only when one opens (menuLoadScript, together): What If is 24 KB of the code every first visit
+// downloaded before anything drew, and only What If reads it.
+const MENU_LAZY_SCREENS = { whatif: ["menuWhatIf", "menuWhatIfPick"] };
+
 menuRouter.render = async function () {
   const route = this.parse(location.hash);
+  if (!menuScreens[route.id] && MENU_LAZY_SCREENS[route.id]) {
+    try { await Promise.all(MENU_LAZY_SCREENS[route.id].map(menuLoadScript)); }     // the files only define and register; order is free
+    catch (e) {
+      const st = menuChrome.el.stage;
+      st.classList.remove("is-loading");
+      st.innerHTML = menuErrorPanel(`This screen's code did not load: ${e.message}.`, true);
+      st.querySelector("[data-retry]")?.addEventListener("click", () => menuRouter.render());
+      return;
+    }
+  }
   let def = menuScreens[route.id];
   // v4.45: the offseason season is a season step, not a page. An old address of one of its views (#/portal27, #/class27,
   // #/team/13/outlook) is replaced by the page it is now the 2027 view of.

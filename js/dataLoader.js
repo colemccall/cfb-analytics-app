@@ -29,7 +29,10 @@ async function _fetchJson(file) {
   for (let attempt = 0; attempt < LOAD_TRIES; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, LOAD_BACKOFF_MS * attempt * attempt));
     try {
-      const res = await fetch(CONFIG.DATA_BASE + file);
+      // v4.64: menu.html may have started this request already (CFB_EARLY); used once, on the first try only.
+      const early = attempt === 0 && typeof CFB_EARLY !== "undefined" ? CFB_EARLY[file] : null;
+      if (early) delete CFB_EARLY[file];
+      const res = await (early || fetch(CONFIG.DATA_BASE + file));
       if (res.status === 404) { delete _failures[file]; return (_cache[file] = null); }
       if (!res.ok) { why = `HTTP ${res.status}`; continue; }
       const data = await res.json();
@@ -555,6 +558,17 @@ async function fetchSeasonPlayersSlimHead(season = CONFIG.CURRENT_SEASON) {
 // Whether the full slim list of a season is already in memory (so Players need not draw from the head first).
 function seasonPlayersSlimLoaded(season) {
   return !!_slimPlayers[season];
+}
+
+// v4.64: every player's rating after one week, in the full weekly file's shape ({ players: { id: [[week, rating, games]] } }) so
+// menuPlayersAsOf reads it unchanged, from weekly_players/{season}/w{week}.json (utils.store.write_app_weekly_by_week). null when
+// the season or week has no file.
+async function fetchWeeklyPlayersWeek(season, week) {
+  const doc = await _load(`weekly_players/${season}/w${week}.json`);
+  if (!doc || !doc.players) return null;
+  const players = {};
+  for (const [id, r] of Object.entries(doc.players)) players[id] = [[week, r[0], r[1]]];
+  return { season, week, players };
 }
 
 // One team's season-by-season history (newest first): record, conference and ratings, or [].
