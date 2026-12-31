@@ -33,6 +33,55 @@
 
 const CHANGES = [
   {
+    id: "v4.62-accessible-themes-phone-load",
+    version: "v4.62",
+    date: "2026-12-31",
+    title: "Accessible in both themes on every screen; a phone's first visit 1.4-2.2 s faster: images at their drawn size, the Library's code only in the Library",
+    summary: `Owner, 2026-12-31: "make sure the app is accessible and works in all themes. loads well on phone and laptop". Measured first, with
+      two tools: a11y.mjs (now 46 routes, up from 28, including every 2027 screen, Conferences, the map, a game and What If) and a new
+      fitness.mjs (load timing on a laptop and on a throttled phone, theme switching, keyboard focus, 320 px reflow, reduced motion). The site
+      has two themes, dark and light. Theme switching, keyboard focus and 320 px reflow were already clean. The failures were eight contrast
+      pairs, two small targets, two 12px lowercase labels, a slide-in that ignored "reduce motion", a first visit that ignored the device's
+      light or dark setting, and a phone first visit of 4.6-9.0 s, two thirds of it two files only the Library reads and full-size images.`,
+    motivation: `The owner's request. Phone load was measured at Lighthouse's mobile setting (1.6 Mb/s, 150 ms round trip, 4x CPU slowdown),
+      with the server gzipping as GitHub Pages does.`,
+    did: [
+      { what: "ESPN logos and photos through ESPN's resizer at the size they are drawn (espnSized in ui.js): logos 160 px, row photos 96x70, the card photo 280x204", why: "A roster downloaded ~5.6 MB of photos drawn as 32 px thumbnails: each full photo is ~250-280 KB and each logo ~110 KB. Resized: a photo 10 KB, a logo 23 KB. The largest logo is drawn at 74 px and the card photo at 140 px, so each size is twice that for a high-density screen.", cost: "Depends on ESPN's resizer staying up; a failed image still falls back to the monogram or initials, as before." },
+      { what: "changes.js and methods.js load only when a Library reader opens (menuLoadScript); menu.html no longer lists them", why: "They were 314 KB of the 675 KB a first visit downloaded before any screen drew, and only the Build Log, Methods and How It Works readers use them.", cost: "The first open of a Library reader waits for them; a repeat open does not." },
+      { what: "A first visit follows the device's light or dark setting; the mode is saved only when the reader presses the toggle", why: "It opened dark whatever the system asked for, and saving the default would have frozen it.", cost: "None measured; a saved choice still wins." },
+      { what: "Reduce motion: one rule at the end of menu.css stops every animation and transition", why: "fitness.mjs found the 0.22 s screen slide-in still ran with reduce motion on.", cost: "None." },
+      { what: "Contrast: the game page's lead marker, Start Here's step numbers, the front door's Library kicker, the selected row of the conference grid", why: "1.52, 2.00 (large text), 4.26 and 4.16 against 4.5 (3 for large text).", cost: "The lead marker and the Library kicker lose their colour; the arrow and the dot still mark them." },
+      { what: "Targets: the conference grid's name buttons and the front door's app card headings at least 24 px", why: "19x22 and 258x23 (WCAG 2.5.8 asks 24).", cost: "None." },
+      { what: "12px text in capitals: the 'not rated' badge everywhere, and the conference grid's caption at 14px", why: "12px is for uppercase labels (CLAUDE.md, frontend rules).", cost: "The badge reads NOT RATED." },
+      { what: "tools/ui-smoke/fitness.mjs (new) and 18 more routes in a11y.mjs, with a season prefix ('2027 #/portal')", why: "The checks covered 28 of the 46 screens; nothing timed a phone.", cost: "Report-only, not a gate (CLAUDE.md §3)." },
+      { what: "Smoke: the theme check now proves a light device opens light, a dark one dark, and that nothing is saved until the toggle; the photo check expects the resized address", why: "Both expected the old behaviour.", cost: "None." },
+    ],
+    tried: [
+      { what: "Uppercase phone app-bar labels (v4.61) instead of 14px", verdict: "rejected", result: "rejected in v4.61: RECRUITING measured 76 px against a 73 px slot" },
+      { what: "Splitting the player card's league-wide files", verdict: "experiment", result: "not attempted: trajectory.json (323 KB), player_transfers.json (203 KB) and draft.json (112 KB) load before the card draws, trajectory_detail (853 KB) and the weekly and live player files (839 KB) after; splitting them per player is pipeline work for its own pass" },
+    ],
+    measured: [
+      { label: "Phone, first visit, until the screen draws: front door / This Week / Rankings / team / roster / Portal", before: "4.63 / 5.32 / 4.95 / 4.88 / 5.15 / 5.89 s", after: "3.05 / 3.75 / 3.35 / 3.24 / 3.52 / 4.26 s" },
+      { label: "Phone, first visit: Players / player card", before: "8.68 / 9.00 s", after: "6.87 / 7.44 s" },
+      { label: "Laptop, first visit, until the screen draws, 11 screens", before: "180-1,141 ms", after: "155-312 ms" },
+      { label: "Repeat visit, any screen", before: "phone 0.48-1.00 s, laptop 0.12-0.75 s", after: "phone 0.44-0.89 s, laptop 0.11-0.22 s" },
+      { label: "Bytes a first visit downloads, gzipped: front door / roster / player card", before: "859 KB / 6.7 MB / 3.4 MB", after: "489 KB / 710 KB / 2.9 MB" },
+      { label: "a11y.mjs, 46 routes x dark and light x 1280 and 375", before: "8 contrast pairs (246 elements), 2 small targets (104), 2 lowercase 12px (12)", after: "0 on every fixed screen; the faded season arrow at its last season is disabled and exempt" },
+      { label: "Theme switch without a reload, 13 screens with charts or JS colours", before: "-", after: "0 marks kept a dark colour (5,466 marks on the scatter)" },
+      { label: "Keyboard: 30 Tab stops x 8 screens x 2 themes", before: "-", after: "480 of 480 stops show a ring (compared focused against unfocused)" },
+      { label: "Reflow at 320 px, 18 screens", before: "-", after: "0 of 18 scroll sideways" },
+      { label: "Reduce motion, 5 screens: animations over 0.1 s", before: "3 screens (the 0.22 s slide-in)", after: "0" },
+    ],
+    gates: [
+      { check: "pytest", result: "802 passed, 0 failed" },
+      { check: "UI smoke (full)", result: "101/101 (231 s)" },
+      { check: "node --check, contrast, theme, doc-check, registry, prose", result: "pass (doc-check 204/204; registry: 90 CHANGES, 51 warnings, none new)" },
+    ],
+    unfixed: `A phone's first visit to a player card is still 7.4 s and to Players 6.9 s: the card reads three league-wide files before it draws and three more after, and Players reads the season's whole player list (457 KB gzipped). Fonts come from Google (about 90 KB after the first draw). Nothing here tests a screen reader's announcements or a real phone; the phone numbers are an emulation. The faded season arrow fails contrast by design (a disabled control is exempt). The layout items on the review list are untouched.`,
+    methods: [],
+    files: ["js/ui.js", "js/menuCard.js", "js/menuChrome.js", "js/menuScreensPages.js", "menu.html", "css/menu.css", "css/components.css", "tools/ui-smoke/fitness.mjs", "tools/ui-smoke/a11y.mjs", "tools/ui-smoke/smoke.mjs"],
+  },
+  {
     id: "v4.61-rankings-players-slim-weekly",
     version: "v4.61",
     date: "2026-12-30",

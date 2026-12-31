@@ -282,7 +282,7 @@
 
 /* A position we deliberately do not project. Stated, not blank. */
 .unprojected {
-  font-size: var(--fs-label); color: var(--text-muted);
+  font-size: var(--fs-label); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;   /* v4.61: 12px is for uppercase labels */
   border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
   padding: 1px 5px; white-space: nowrap; cursor: help;
 }

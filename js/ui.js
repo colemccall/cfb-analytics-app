@@ -437,13 +437,23 @@ function _monogramHtml(team, cls) {
   return `<span class="team-mark ${_esc(cls)}"${style} role="img" aria-label="${_esc(team.school || "")}">${_esc(label)}</span>`;
 }
 
+// An ESPN image at the size it is drawn, through ESPN's own resizer, instead of the full file (v4.61). The full
+// files are 500 px logos (~110 KB) and 600 px photos (~250 KB); a roster drew ~5.6 MB of them as 28-32 px marks.
+// One size per kind keeps the browser cache shared across screens. Any other address is returned unchanged.
+function espnSized(url, w, h) {
+  const u = _https(url);
+  const m = u.match(/^https:\/\/a\.espncdn\.com(\/i\/[^?#]+)$/);
+  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${w}&h=${h}${w === h ? "" : "&scale=crop"}` : u;
+}
+const ESPN_LOGO_PX = 160;          // the largest logo is drawn at 74 px; twice that for a high-density screen
+
 // Returns the mark for a team object ({ school, abbreviation, color, logo_url }).
 // The <img> carries what the monogram needs so the capture-phase error handler
 // below can swap it in place after a failed load.
 function teamMark(team, cls = "entity-logo") {
   const t = team || {};
   if (!t.logo_url) return _monogramHtml(t, cls);
-  return `<img class="${_esc(cls)}" src="${_esc(_https(t.logo_url))}" alt="" loading="lazy"
+  return `<img class="${_esc(cls)}" src="${_esc(espnSized(t.logo_url, ESPN_LOGO_PX, ESPN_LOGO_PX))}" alt="" loading="lazy"
     data-mark-school="${_esc(t.school || "")}" data-mark-abbr="${_esc(t.abbreviation || "")}"
     data-mark-color="${_esc(t.color || "")}">`;
 }

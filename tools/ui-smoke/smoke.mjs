@@ -434,9 +434,20 @@ check("menu: recruiting class ranks run 1..n and the board counts match the file
 
 
 check("menu: the Light button switches dark and light, and remembers it", async ctx => {
-  const page = await openMenu(ctx);
+  // v4.62: with nothing saved, the first visit follows the device; a light device opens light, a dark one dark
+  await ctx.addInitScript(id => { try { localStorage.setItem("cfb-menu-team", id); } catch (e) {} }, MENU_TEAM_ID);
+  const lightPage = await ctx.newPage();
+  await lightPage.emulateMedia({ colorScheme: "light" });
+  await lightPage.goto(`${BASE}menu.html#/hub`);
+  await waitCount(lightPage, "[data-follow]", 1);
+  assert((await lightPage.locator("#menu-root").getAttribute("data-mode")) === "light", "a light device did not open light");
+  assert(await lightPage.evaluate(() => localStorage.getItem("cfb-menu-mode")) === null, "the device's choice was saved as the reader's");
+  await lightPage.close();
+  const page = await ctx.newPage();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${BASE}menu.html#/hub`);
   await waitCount(page, "[data-follow]", 1);
-  assert((await page.locator("#menu-root").getAttribute("data-mode")) === "dark", "not dark by default");
+  assert((await page.locator("#menu-root").getAttribute("data-mode")) === "dark", "a dark device did not open dark");
   await page.locator("#m-mode").click();
   await page.waitForFunction(() => document.getElementById("menu-root").dataset.mode === "light", null, { timeout: 5000 });
   assert(/dark/i.test(await page.locator("#m-mode").innerText()), "the button does not offer dark mode back");
@@ -1267,7 +1278,9 @@ check("menu: a matched player's card shows his ESPN photo in a fixed frame, and 
   const a = await openMenu(ctx, `#/player/${withPhoto.player_id}/68`);
   await a.waitForSelector(".m-photo img", { timeout: 30000 });
   const src = await a.locator(".m-photo img").getAttribute("src");
-  assert(src === hs.image.replace("{id}", hs.players[String(withPhoto.player_id)]), `photo src ${src}`);
+  // v4.62: the photo comes through ESPN's resizer at the size it is drawn; the path inside is still the mapped one
+  const full = new URL(hs.image.replace("{id}", hs.players[String(withPhoto.player_id)]));
+  assert(src.startsWith("https://a.espncdn.com/combiner/i?img=" + full.pathname + "&w="), `photo src ${src}`);
   assert(await a.locator(".m-photo .m-photo-initials").count() === 1, "the initials are gone from a card with a photo");
   const box = await a.locator(".m-photo").boundingBox();
   assert(Math.abs(box.width - 118) < 1 && Math.abs(box.height - 144) < 1, `the photo frame is ${box.width}x${box.height}`);

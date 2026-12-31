@@ -31,8 +31,12 @@ const OUT = (ARGS.find(a => a.startsWith("--out=")) || "--out=a11y-report.json")
 const ROUTES = ["#/home", "#/team-select", "#/team/52", "#/team/52/ratings", "#/team/52/roster", "#/team/52/depth", "#/team/52/schedule",
   "#/team/52/recruiting", "#/team/52/transfers", "#/team/52/history", "#/standings", "#/rankings", "#/compare", "#/season", "#/playoff",
   "#/players", "#/player/105817/81", "#/player/105817/81/games", "#/player/105817/81/stats", "#/player/105817/81/career", "#/recruiting",
-  "#/recruiting/prospects", "#/portal", "#/scatter", "#/methods/power-rating", "#/changes", "#/guide/numbers", "#/research/team-performance"]
-  .filter(r => !ONLY || r === ONLY);
+  "#/recruiting/prospects", "#/portal", "#/scatter", "#/methods/power-rating", "#/changes", "#/guide/numbers", "#/research/team-performance",
+  // v4.61: the screens built since the list was written. A leading season ("2027 #/portal") sets the stepper first.
+  "#/apps", "#/start", "#/conferences", "#/conferences/teams", "#/conferences/years", "#/map", "#/rankings/polls",
+  "#/game/217712/52", "#/whatif", "2027 #/home", "2027 #/team/52", "2027 #/team/52/roster", "2027 #/team/52/depth", "2027 #/portal",
+  "2027 #/board", "2027 #/recruiting", "2015 #/conferences/years", "2015 #/team/52/history"]
+  .filter(r => !ONLY || r === ONLY || r.endsWith(" " + ONLY));
 const MODES = ["dark", "light"];
 const WIDTHS = [[1280, 800], [375, 740]];
 
@@ -276,8 +280,10 @@ for (const mode of MODES) {
   for (const [width, height] of WIDTHS) {
     const ctx = await browser.newContext({ viewport: { width, height } });
     await ctx.addInitScript(m => { try { localStorage.setItem("cfb-menu-mode", m); } catch (e) { /* default mode */ } }, mode);
-    for (const route of ROUTES) {
+    for (const entry of ROUTES) {
+      const [season, route] = entry.includes(" ") ? entry.split(" ") : ["2026", entry];
       const page = await ctx.newPage();
+      await page.addInitScript(y => { try { localStorage.setItem("cfb-menu-season", y); } catch (e) { /* default season */ } }, season);
       try {
         await page.goto(`${BASE}/menu.html${route}`, { waitUntil: "networkidle", timeout: 60000 });
         await page.waitForFunction(() => document.querySelector("#m-stage")?.children.length > 0, null, { timeout: 30000 });
@@ -296,17 +302,17 @@ for (const mode of MODES) {
           row.median_ratio = +rat(fl, midBg).toFixed(2);
         }
         const counts = Object.fromEntries(Object.entries(found).map(([k, v]) => [k, Object.keys(v).length]));
-        report.views.push({ route, mode, width, counts });
+        report.views.push({ route: entry, mode, width, counts });
         for (const [bucket, rows] of Object.entries(found)) {
           for (const [key, row] of Object.entries(rows)) {
             const k = `${bucket} || ${key}`;
             if (!merged[k]) merged[k] = { bucket, key, ...row, n: 0, where: [] };
             merged[k].n += row.n;
-            if (merged[k].where.length < 6) merged[k].where.push(`${route} ${mode} ${width}`);
+            if (merged[k].where.length < 6) merged[k].where.push(`${entry} ${mode} ${width}`);
           }
         }
       } catch (err) {
-        report.views.push({ route, mode, width, error: String(err).slice(0, 160) });
+        report.views.push({ route: entry, mode, width, error: String(err).slice(0, 160) });
       }
       await page.close();
     }

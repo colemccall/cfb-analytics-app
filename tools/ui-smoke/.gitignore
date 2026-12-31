@@ -4,3 +4,4 @@ shots/
 *.log
 a11y-report.json
 audit-report.json
+fitness-report.json

@@ -323,7 +323,7 @@ function menuSimilarPanel(list) {
 function menuPhotoHtml(p, hs) {
   const initials = String(p.name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
   const espnId = hs && hs.players ? hs.players[String(p.id ?? p.player_id)] : null;
-  const img = espnId ? `<img src="${_esc(String(hs.image).replace("{id}", espnId))}" alt="${_esc(p.name || "Player")}" loading="lazy" referrerpolicy="no-referrer">` : "";
+  const img = espnId ? `<img src="${_esc(espnSized(String(hs.image).replace("{id}", espnId), 280, 204))}" alt="${_esc(p.name || "Player")}" loading="lazy" referrerpolicy="no-referrer">` : "";   // drawn at 140 px
   return `<div class="m-photo"${img ? "" : ' aria-hidden="true"'}><span class="m-photo-initials">${_esc(initials)}</span>${img}</div>`;
 }
 
@@ -332,7 +332,7 @@ function menuPhotoHtml(p, hs) {
 function menuAvatar(playerId, name, hs) {
   const initials = String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
   const espnId = hs && hs.players ? hs.players[String(playerId)] : null;
-  const img = espnId ? `<img src="${_esc(String(hs.image).replace("{id}", espnId))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "";
+  const img = espnId ? `<img src="${_esc(espnSized(String(hs.image).replace("{id}", espnId), 96, 70))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "";   // drawn at 32 px
   return `<span class="m-avatar" aria-hidden="true"><span>${_esc(initials)}</span>${img}</span>`;
 }
 

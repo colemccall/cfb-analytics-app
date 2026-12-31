@@ -295,10 +295,14 @@ menuChrome.toast = function (msg) {
   this.toastTimer = setTimeout(() => el.classList.remove("is-on"), 2400);
 };
 
-// The saved colour mode ("dark" or "light"), or "dark" when nothing is saved or storage is
-// blocked.
+// The saved colour mode ("dark" or "light"). With nothing saved, the device's own setting
+// (v4.61: a first visit used to open dark whatever the reader's system asked for); "dark"
+// when neither can be read.
 menuChrome.savedMode = function () {
-  try { return localStorage.getItem("cfb-menu-mode") === "light" ? "light" : "dark"; } catch (e) { return "dark"; }
+  let saved = null;
+  try { saved = localStorage.getItem("cfb-menu-mode"); } catch (e) { /* storage blocked */ }
+  if (saved === "light" || saved === "dark") return saved;
+  try { return matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; } catch (e) { return "dark"; }
 };
 
 // Switches the menu between its dark (dusk) and light (daylight) look. The rating pills take
@@ -309,7 +313,8 @@ menuChrome.setMode = function (mode, redraw) {
   this.mode = mode;
   this.root.dataset.mode = mode;
   document.documentElement.setAttribute("data-theme", mode === "light" ? "light" : "dark");
-  try { localStorage.setItem("cfb-menu-mode", mode); } catch (e) { /* the mode still applies */ }
+  // Saved only when the reader chooses (v4.61): the first call follows the device, and saving it would freeze that choice.
+  if (redraw) { try { localStorage.setItem("cfb-menu-mode", mode); } catch (e) { /* the mode still applies */ } }
   this.labelMode();
   if (redraw) { menuRouter.render(); this.toast(mode === "light" ? "Light mode" : "Dark mode"); }
 };

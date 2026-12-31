@@ -706,7 +706,7 @@ img.m-bmark { background: var(--m-disc); border-radius: 50%; padding: 2px; }
 .m-gm-val { text-align: center; }
 .m-gm-val small { color: var(--m-muted); font-weight: 600; }
 .m-gm-val.is-lead { color: var(--m-text); }
-.m-gm-val i { font-style: normal; color: var(--m-hot); margin-right: 0.3rem; }
+.m-gm-val i { font-style: normal; color: var(--m-text); margin-right: 0.3rem; }   /* v4.61: --m-hot read 1.52:1 on the panel (a11y.mjs) */
 
 /* ── Home page: quick links, your team, and panels whose every row is a link ─────────── */
 .m-home { display: flex; flex-direction: column; gap: 1rem; }
@@ -903,7 +903,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 
 .m-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
 .m-appcard { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.85rem 1rem 0.7rem; border-top: 3px solid var(--m-dot); }
-.m-apphead { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0; background: none; border: 0; color: var(--m-text); text-align: left; }
+.m-apphead { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0; min-height: 24px; background: none; border: 0; color: var(--m-text); text-align: left; }
 .m-appname { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-xl); line-height: 1.05; letter-spacing: 0.05em; text-transform: uppercase; }
 .m-appopen { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0.06em; text-transform: uppercase; color: var(--m-muted); }
 .m-apphead:hover .m-appopen, .m-apphead.is-selected .m-appopen { color: var(--m-dot); }
@@ -914,7 +914,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-applink { padding: 0.25rem 0; background: transparent; border: 0; color: var(--m-text); font-weight: 600; font-size: var(--fs-sm); }
 .m-applink:hover, .m-applink.is-selected { color: var(--m-dot); text-decoration: underline; }
 .m-libline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1.2rem; margin: 0; }
-.m-libline .m-kicker { color: var(--m-app-library); }
+.m-libline .m-kicker { color: var(--m-text); }   /* v4.61: the library gold read 4.26:1 as 12px text in light mode; its dot carries the colour */
 
 .m-start-intro { max-width: 46rem; color: var(--m-text); font-size: var(--fs-md); line-height: 1.55; }
 .m-start-intro p { margin: 0; }
@@ -922,7 +922,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 .m-startstep { position: relative; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.9rem 1rem; border-top: 3px solid var(--m-dot); }
 .m-startstep p { margin: 0 0 0.3rem; color: var(--m-muted); font-size: var(--fs-sm); line-height: 1.5; }
 .m-startstep .m-btn { margin-top: auto; align-self: flex-start; font-size: var(--fs-sm); }
-.m-startstep-n { position: absolute; top: 0.6rem; right: 0.9rem; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); color: var(--m-line); }
+.m-startstep-n { position: absolute; top: 0.6rem; right: 0.9rem; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); color: var(--m-muted); }   /* v4.61: --m-line read 2.0:1; large text needs 3 */
 .m-startstep-h { margin: 0; font-size: var(--fs-md); line-height: 1.3; color: var(--m-text); }
 .m-connects { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
 .m-connects li { display: grid; grid-template-columns: 7rem 1rem 7rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
@@ -1024,12 +1024,14 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
 /* v4.57 Conferences › By year: the rank grid and one conference's strength over time */
 .m-cyears-wrap { overflow-x: auto; padding: 0.4rem 0.6rem; }
 .m-cyears { min-width: 46rem; }
-.m-cyears caption { text-align: left; padding: 0.2rem 0.3rem 0.5rem; }
+.m-cyears caption { text-align: left; padding: 0.2rem 0.3rem 0.5rem; font-size: var(--fs-sm); letter-spacing: 0; }   /* v4.61: a sentence, not a 12px label */
 .m-cyears td, .m-cyears thead th { text-align: center; padding: 0.3rem 0.15rem; font-variant-numeric: tabular-nums; }
 .m-cyears th[scope="row"] { text-align: left; white-space: nowrap; font-size: var(--fs-sm); text-transform: none; letter-spacing: 0; }
 .m-cyears td.is-none { color: var(--m-muted); }
 .m-cyears td.is-first { font-weight: 800; color: var(--voice); }
 .m-cyears tr.is-sel th, .m-cyears tr.is-sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.m-cyears tr.is-sel td.is-first, .m-cyears tr.is-sel .m-linkbtn { color: var(--m-text); }   /* v4.61: the accent over its own tint read 4.16:1 */
+.m-cyears .m-linkbtn { min-height: 24px; min-width: 24px; }   /* v4.61: a short name (SEC) made a 19x22 target */
 .m-cyears-chart { margin-top: 0.9rem; padding: 0.6rem 0.9rem; }
 .m-cchart-wrap { overflow-x: auto; }
 .m-cchart { width: 100%; min-width: 34rem; height: auto; display: block; }
@@ -1204,3 +1206,7 @@ button.m-vs-side.is-selected { background: linear-gradient(var(--m-hot-hi), var(
   .m-list .m-rowhead.m-row--prospect > span:nth-child(4) { display: block; }  /* STARS: the phone rule hid it from the header only */
 }
 @media (min-width: 901px) and (max-width: 1240px) { .m-brand-name { display: none; } .m-appbar { gap: 0.8rem; padding: 0 1.4rem; } }   /* v4.52: with the season stepper in the app bar, the wordmark gives way below 1240px so every app stays in view */
+/* v4.61: "reduce motion" stops the screen slide-in and every other animation or transition (fitness.mjs found the 0.22 s slide still ran) */
+@media (prefers-reduced-motion: reduce) {
+  .menu-app *, .menu-app *::before, .menu-app *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

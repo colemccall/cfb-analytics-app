@@ -59,11 +59,29 @@ function menuReadFilterSet(key, value) {
 // down the list shows each in turn. LT / RT (or PgUp / PgDn) scroll the entry.
 // v4.26: `def.filters()` (optional) returns [{ id, label, count }]; a row of buttons above the list then shows
 // only the items whose `tag` is that id ("all" shows every item), and `badge` prints a chip on an item's row.
+// The two big registries load when a reader first needs them (v4.61): changes.js and methods.js were 314 KB of the
+// 675 KB a first visit downloaded before any screen drew, and only the Library reads them. One promise per file, so a
+// second reader waits on the same load; a failed load is forgotten, so Retry tries again.
+const _menuScriptLoads = {};
+// Loads js/<name>.js once and resolves when it has run; rejects (and forgets the attempt) if it fails.
+function menuLoadScript(name) {
+  return _menuScriptLoads[name] || (_menuScriptLoads[name] = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = `js/${name}.js?v=${CONFIG.VERSION}`;
+    s.onload = resolve;
+    s.onerror = () => { delete _menuScriptLoads[name]; s.remove(); reject(new Error(`js/${name}.js did not load`)); };
+    document.head.appendChild(s);
+  }));
+}
+
+// Registers a Library reader: a list of a registry's entries on the left, the chosen one drawn on the right. `def.needs`
+// names the registry files it loads first; groups/filters/show come from the registry.
 function menuRegisterReader(id, def) {
   menuRouter.register(id, {
     title: def.title,
     crumb: () => def.crumb,
     async render(ctx) {
+      await Promise.all((def.needs || []).map(menuLoadScript));
       ctx.team = menuMyTeam(await menuTeams(MENU.season));
       const groups = def.groups();
       const filters = def.filters ? def.filters() : null;
@@ -127,7 +145,7 @@ function menuRegisterReader(id, def) {
 const MENU_AVAILABILITY_ID = "api-availability";
 
 menuRegisterReader("methods", {
-  title: "Methods", crumb: "ABOUT › METHODS",
+  title: "Methods", crumb: "ABOUT › METHODS", needs: ["methods"],
   groups: () => METHOD_GROUPS.map(g => ({ label: g.label, items: [
     ...METHODS.filter(m => m.group === g.id).map(m => ({ id: m.id, label: m.title })),
     ...(g.id === "data" ? [{ id: MENU_AVAILABILITY_ID, label: "What the API provides (generated survey)" }] : []),
@@ -143,7 +161,7 @@ menuRegisterReader("methods", {
 });
 
 menuRegisterReader("changes", {
-  title: "Build Log", crumb: "ABOUT › BUILD LOG",
+  title: "Build Log", crumb: "ABOUT › BUILD LOG", needs: ["methods", "changes"],   // an entry links the METHODS it changed
   // v4.26: work Claude did unasked is chipped and can be shown on its own (docs/BUILD_LOG_SPEC.md).
   filters: () => {
     const n = CHANGES.filter(_isInitiative).length;
@@ -156,7 +174,7 @@ menuRegisterReader("changes", {
 });
 
 menuRegisterReader("guide", {
-  title: "How It Works", crumb: "ABOUT › HOW IT WORKS",
+  title: "How It Works", crumb: "ABOUT › HOW IT WORKS", needs: ["methods", "changes"],   // link titles; a live line names the latest release
   groups: () => GUIDE_GROUPS.map(g => ({ label: g.label, items: GUIDE.filter(e => e.group === g.id).map(e => ({ id: e.id, label: e.title })) })).filter(g => g.items.length),
   show: async (id, host) => {
     const e = GUIDE.find(x => x.id === id);
